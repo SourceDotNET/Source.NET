@@ -63,6 +63,8 @@ public struct LoadingProgressDescription
 
 public interface IEngineVGuiInternal : IEngineVGui
 {
+	void Init();
+	void Shutdown();
 	// Level loading
 	void OnLevelLoadingStarted();
 	void OnLevelLoadingFinished();
@@ -277,9 +279,9 @@ public class VisualizeLayoutPanel : Panel
 #endif
 
 public class EngineVGui(
-	Sys Sys, Net Net, IEngineAPI engineAPI, ISurface surface,
+	IEngineAPI engineAPI, ISurface surface,
 	IMaterialSystem materials, ILauncherManager launcherMgr,
-	ICommandLine CommandLine, IFileSystem fileSystem, Cbuf Cbuf, Sound Sound, Host Host
+	ICommandLine CommandLine, IFileSystem fileSystem
 	) : IEngineVGuiInternal
 {
 	public static LoadingProgressDescription[] ListenServerLoadingProgressDescriptions = [
@@ -325,7 +327,6 @@ public class EngineVGui(
 	LoadingProgressDescription[]? activeDescriptions = null;
 
 #pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider declaring as nullable.
-	Common Common;
 	IGameUI staticGameUIFuncs;
 	IGameConsole staticGameConsole;
 	IGame game;
@@ -349,9 +350,6 @@ public class EngineVGui(
 	// VProfPanel VProfPanel;
 	BudgetPanelEngine BudgetPanel;
 	TextureBudgetPanel TextureBudgetPanel;
-
-	CL CL;
-	Con Con;
 
 	EnginePanel staticEngineToolsPanel;
 #pragma warning restore CS8618
@@ -481,7 +479,7 @@ public class EngineVGui(
 
 		perc = perc * (1.0f - ProgressBias) + ProgressBias;
 		if (staticGameUIFuncs.UpdateProgressBar((float)perc, desc.Description))
-			Host.View.RenderGuiOnly();
+			View.RenderGuiOnly();
 
 		LastProgressPoint = progress;
 	}
@@ -496,7 +494,7 @@ public class EngineVGui(
 		}
 
 		if (staticGameUIFuncs.UpdateProgressBar(progress, desc))
-			Host.View.RenderGuiOnly();
+			View.RenderGuiOnly();
 	}
 	public void StartCustomProgress() {
 		if (staticGameUIFuncs == null)
@@ -555,7 +553,6 @@ public class EngineVGui(
 	IBaseClientDLL clientDLL;
 	public void Init() {
 		// Load gameui
-		Common = engineAPI.GetRequiredService<Common>();
 		matSystemSurface = engineAPI.GetRequiredService<ISurface>();
 		game = engineAPI.GetRequiredService<IGame>();
 		staticGameUIFuncs = engineAPI.GetRequiredService<IGameUI>();
@@ -565,8 +562,6 @@ public class EngineVGui(
 		clientDLL = engineAPI.GetRequiredService<IBaseClientDLL>();
 		vguiScheme = engineAPI.GetRequiredService<ISchemeManager>();
 		localize = engineAPI.GetRequiredService<ILocalize>();
-		CL = engineAPI.GetRequiredService<CL>();
-		Con = engineAPI.GetRequiredService<Con>();
 		vguiScheme.Init();
 		// IGameConsole, but later.
 
@@ -1131,7 +1126,7 @@ public class EngineVGui(
 
 	}
 
-	internal void Shutdown() {
+	public void Shutdown() {
 		DestroyVProfPanels();
 
 		// Give panels a chance to settle so things

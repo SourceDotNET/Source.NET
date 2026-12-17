@@ -8,32 +8,21 @@ using Source.Engine.Server;
 
 namespace Source.Engine;
 
-public class Cmd(IEngineAPI provider, IFileSystem fileSystem)
+public static class Cmd
 {
 	public const string CMDSTR_ADD_EXECUTION_MARKER = "[$&*,`]";
 
-	Cbuf Cbuf;
-	Host Host;
-	ICvar cvar;
-	ICommandLine CommandLine;
-	CvarUtilities cv;
-	public void Init() {
-		Cbuf = provider.GetRequiredService<Cbuf>();
-		Host = provider.GetRequiredService<Host>();
-		cvar = provider.GetRequiredService<ICvar>();
-		cv = provider.GetRequiredService<CvarUtilities>();
-		CommandLine = provider.GetRequiredService<ICommandLine>();
-	}
-	public void Shutdown() { }
+	public static void Init() { }
+	public static void Shutdown() { }
 
-	Dictionary<string, string> aliases = [];
+	static Dictionary<string, string> aliases = [];
 
-	public CommandSource Source;
-	public int ClientSlot;
+	public static CommandSource Source;
+	public static int ClientSlot;
 
 	static int InvalidExecutionMarkerCount;
 
-	private void HandleExecutionMarker(ReadOnlySpan<char> command, ReadOnlySpan<char> markerCodeS) {
+	private static void HandleExecutionMarker(ReadOnlySpan<char> command, ReadOnlySpan<char> markerCodeS) {
 		char cCommand = command.IsEmpty ? '\0' : command[0];
 		int markerCode = atoi(markerCodeS);
 
@@ -49,7 +38,7 @@ public class Cmd(IEngineAPI provider, IFileSystem fileSystem)
 		}
 	}
 
-	public ConCommandBase? ExecuteCommand(ref TokenizedCommand command, CommandSource source, int clientSlot = -1) {
+	public static ConCommandBase? ExecuteCommand(ref TokenizedCommand command, CommandSource source, int clientSlot = -1) {
 		if (command.ArgC() == 0)
 			return null;
 
@@ -120,7 +109,7 @@ public class Cmd(IEngineAPI provider, IFileSystem fileSystem)
 			}
 		}
 
-		if (commandBase != null && source == CommandSource.Command && CommandLine.CheckParm("-default") && !commandBase.IsFlagSet(FCvar.ExecDespiteDefault)) {
+		if (commandBase != null && source == CommandSource.Command && commandLine.CheckParm("-default") && !commandBase.IsFlagSet(FCvar.ExecDespiteDefault)) {
 			Dbg.Msg($"Ignoring cvar \"{commandBase.GetName()}\" due to -default on command line\n");
 			return null;
 		}
@@ -137,7 +126,7 @@ public class Cmd(IEngineAPI provider, IFileSystem fileSystem)
 		return null;
 	}
 
-	public void ForwardToServer(in TokenizedCommand command) {
+	public static void ForwardToServer(in TokenizedCommand command) {
 #if !SWDS
 		Span<char> str = stackalloc char[1024];
 		if (command.Arg(0).Equals("cmd", StringComparison.OrdinalIgnoreCase))
@@ -148,16 +137,16 @@ public class Cmd(IEngineAPI provider, IFileSystem fileSystem)
 #endif
 	}
 
-	public void Dispatch(ConCommandBase commandBase, in TokenizedCommand command) {
+	public static void Dispatch(ConCommandBase commandBase, in TokenizedCommand command) {
 		ConCommand conCommand = (ConCommand)commandBase;
 		conCommand.Dispatch(in command, Source, ClientSlot);
 	}
 
-	readonly HashSet<string> ExtraClientCmdCanExecuteCvars = new(StringComparer.OrdinalIgnoreCase);
+	static readonly HashSet<string> ExtraClientCmdCanExecuteCvars = new(StringComparer.OrdinalIgnoreCase);
 
-	public void AddClientCmdCanExecuteVar(string name) => ExtraClientCmdCanExecuteCvars.Add(name);
+	public static void AddClientCmdCanExecuteVar(string name) => ExtraClientCmdCanExecuteCvars.Add(name);
 
-	public bool ShouldPreventClientCommand(ConCommandBase? cmd) {
+	public static bool ShouldPreventClientCommand(ConCommandBase? cmd) {
 		if (filterCommandsByClientCmdCanExecute > 0 && cmd != null && !cmd.IsFlagSet(FCvar.ClientCmdCanExecute) && !ExtraClientCmdCanExecuteCvars.Contains(cmd.GetName())) {
 			// If this command is in the game DLL, don't mention it because we're going to forward this
 			// request to the server and let the server handle it.
@@ -170,10 +159,10 @@ public class Cmd(IEngineAPI provider, IFileSystem fileSystem)
 		return false;
 	}
 
-	int filterCommandsByServerCanExecute = 0;
-	int filterCommandsByClientCmdCanExecute = 0;
+	static int filterCommandsByServerCanExecute = 0;
+	static int filterCommandsByClientCmdCanExecute = 0;
 
-	public bool ShouldPreventServerCommand(ConCommandBase? cmd) {
+	public static bool ShouldPreventServerCommand(ConCommandBase? cmd) {
 		if (!Host.IsSinglePlayerGame()) {
 			if (filterCommandsByServerCanExecute > 0) {
 				if (cmd == null)
@@ -190,12 +179,12 @@ public class Cmd(IEngineAPI provider, IFileSystem fileSystem)
 	}
 
 	[ConCommand(helpText: "Forward command to server.")]
-	void cmd(in TokenizedCommand args) {
+	static void cmd(in TokenizedCommand args) {
 		ForwardToServer(in args);
 	}
 
 	[ConCommand(helpText: "Alias a command.")]
-	void alias(in TokenizedCommand args) {
+	static void alias(in TokenizedCommand args) {
 		int argc = args.ArgC();
 		if (argc == 1) {
 			ConMsg("Current alias commands:\n");
@@ -216,31 +205,31 @@ public class Cmd(IEngineAPI provider, IFileSystem fileSystem)
 		aliases[new string(s)] = new string(restOfCommandLine);
 	}
 	[ConCommand(helpText: "Echo text to console.", flags: FCvar.ServerCanExecute)]
-	void echo(in TokenizedCommand args) {
+	static void echo(in TokenizedCommand args) {
 		for (int i = 1, argc = args.ArgC(); i < argc; i++)
 			ConMsg($"{args[i]} ");
 		ConMsg("\n");
 	}
 	[ConCommand(helpText: "Parses and stuffs command line + commands to command buffer.")]
-	void stuffcmds(in TokenizedCommand args) {
+	static void stuffcmds(in TokenizedCommand args) {
 		if (args.ArgC() != 1) {
 			ConMsg("stuffcmds: execute command line parameters\n");
 			return;
 		}
 
 		string build = "";
-		for (int i = 1; i < CommandLine.ParmCount(); i++) {
-			ReadOnlySpan<char> parm = CommandLine.GetParm(i);
+		for (int i = 1; i < commandLine.ParmCount(); i++) {
+			ReadOnlySpan<char> parm = commandLine.GetParm(i);
 			if (parm.IsEmpty || parm.Length == 0) continue;
 
 			if (parm[0] == '-') {
-				ReadOnlySpan<char> value = CommandLine.ParmValueByIndex(i);
+				ReadOnlySpan<char> value = commandLine.ParmValueByIndex(i);
 				if (!value.IsEmpty)
 					i++;
 				continue;
 			}
 			if (parm[0] == '+') {
-				ReadOnlySpan<char> value = CommandLine.ParmValueByIndex(i);
+				ReadOnlySpan<char> value = commandLine.ParmValueByIndex(i);
 				if (!value.IsEmpty && value.Length > 0) {
 					build += ($"{parm[1..]} {value}\n");
 					i++;
@@ -251,7 +240,7 @@ public class Cmd(IEngineAPI provider, IFileSystem fileSystem)
 				}
 			}
 			else {
-				ReadOnlySpan<char> translated = TranslateFileAssociation(CommandLine.GetParm(i));
+				ReadOnlySpan<char> translated = TranslateFileAssociation(commandLine.GetParm(i));
 				if (!translated.IsEmpty) {
 					build += new string(translated);
 					build += ('\n');
@@ -284,7 +273,7 @@ public class Cmd(IEngineAPI provider, IFileSystem fileSystem)
 	}
 
 	[ConCommand(helpText: "Execute script file.")]
-	void exec(in TokenizedCommand args) {
+	static void exec(in TokenizedCommand args) {
 		lock (Cbuf.Buffer) {
 			int argc = args.ArgC();
 			if (argc != 2) {
@@ -309,8 +298,8 @@ public class Cmd(IEngineAPI provider, IFileSystem fileSystem)
 			}
 
 			if (true) {
-				if (fileSystem.FileExists(file, "MOD")) {
-					long size = fileSystem.Size(file);
+				if (g_pFileSystem.FileExists(file, "MOD")) {
+					long size = g_pFileSystem.Size(file);
 					if (size > 1 * 1024 * 1024) {
 						Dbg.ConMsg($"exec {file}: file size larger than 1 MiB!\n");
 						return;
@@ -323,7 +312,7 @@ public class Cmd(IEngineAPI provider, IFileSystem fileSystem)
 			}
 
 			byte[] buf;
-			using (IFileHandle? execFile = fileSystem.Open(file, FileOpenOptions.Read, pathID)) {
+			using (IFileHandle? execFile = g_pFileSystem.Open(file, FileOpenOptions.Read, pathID)) {
 				if (execFile == null) {
 					Dbg.ConMsg($"exec: couldn't exec {args[1]}\n");
 					return;
@@ -357,7 +346,7 @@ public class Cmd(IEngineAPI provider, IFileSystem fileSystem)
 		}
 	}
 
-	private ReadOnlySpan<char> TranslateFileAssociation(string v) {
+	private static ReadOnlySpan<char> TranslateFileAssociation(string v) {
 		// do later!
 		return null;
 	}

@@ -148,7 +148,7 @@ public static class ViewPostProcess
 			scryMin += skipEdgeY;
 			scrxMax -= skipEdgeX;
 			scryMax -= skipEdgeY;
-			Singleton<RenderUtils>().DrawScreenSpaceRectangle(testMat,
+			RenderUtils.DrawScreenSpaceRectangle(testMat,
 				scrxMin, scryMin,
 				1 + scrxMax - scrxMin,
 				1 + scryMax - scryMin,
@@ -167,7 +167,7 @@ public static class ViewPostProcess
 				renderContext.SetStencilZFailOperation(StencilOperation.Keep);
 				renderContext.SetStencilReferenceValue(1);
 				IMaterial stestMat = materials.FindMaterial("dev/no_pixel_write", MaterialDefines.TEXTURE_GROUP_OTHER, true)!;
-				Singleton<RenderUtils>().DrawScreenSpaceRectangle(stestMat,
+				RenderUtils.DrawScreenSpaceRectangle(stestMat,
 					scrxMin, scryMin,
 					1 + scrxMax - scrxMin,
 					1 + scryMax - scryMin,
@@ -593,22 +593,20 @@ public static class ViewPostProcess
 		Assert(destRt1.GetActualWidth() == src.GetActualWidth() / 4);
 		Assert(destRt1.GetActualHeight() == src.GetActualHeight() / 4);
 
-		RenderUtils renderUtils = Singleton<RenderUtils>();
-
 		SetRenderTargetAndViewPort(destRt0);
-		renderUtils.DrawScreenSpaceRectangle(downsampleMat, 0, 0, srcWidth / 4, srcHeight / 4,
+		RenderUtils.DrawScreenSpaceRectangle(downsampleMat, 0, 0, srcWidth / 4, srcHeight / 4,
 			0, 0, srcWidth - 2, srcHeight - 2,
 			srcWidth, srcHeight, null, 1, 1, 0);
 
 		SetRenderTargetAndViewPort(destRt1);
-		renderUtils.DrawScreenSpaceRectangle(xblurMat, 0, 0, srcWidth / 4, srcHeight / 4,
+		RenderUtils.DrawScreenSpaceRectangle(xblurMat, 0, 0, srcWidth / 4, srcHeight / 4,
 			0, 0, srcWidth / 4 - 1, srcHeight / 4 - 1,
 			srcWidth / 4, srcHeight / 4, null, 1, 1, 0);
 
 		SetRenderTargetAndViewPort(destRt0);
 		IMaterialVar bloomAmountVar = yblurMat.FindVar("$bloomamount", out _);
 		bloomAmountVar.SetFloatValue(bloomScale);
-		renderUtils.DrawScreenSpaceRectangle(yblurMat, 0, 0, srcWidth / 4, srcHeight / 4,
+		RenderUtils.DrawScreenSpaceRectangle(yblurMat, 0, 0, srcWidth / 4, srcHeight / 4,
 			0, 0, srcWidth / 4 - 1, srcHeight / 4 - 1,
 			srcWidth / 4, srcHeight / 4, null, 1, 1, 0);
 
@@ -708,13 +706,12 @@ public static class ViewPostProcess
 						}
 
 						IMaterial bloomMat = materials.FindMaterial("dev/bloomadd", MaterialDefines.TEXTURE_GROUP_OTHER, true)!;
-						RenderUtils renderUtils = Singleton<RenderUtils>();
 
 						if (splitScreenHDR)
 							renderContext.SetScissorRect(partialViewportPostDestRect.Width / 2, 0, partialViewportPostDestRect.Width, partialViewportPostDestRect.Height, true);
 
 						if (mat_postprocessing_combine.GetInt() != 0) {
-							renderUtils.DrawScreenSpaceRectangle(bloomMat,
+							RenderUtils.DrawScreenSpaceRectangle(bloomMat,
 								0, 0,
 								partialViewportPostDestRect.Width, partialViewportPostDestRect.Height,
 								partialViewportPostSrcCorners.X, partialViewportPostSrcCorners.Y,
@@ -724,7 +721,7 @@ public static class ViewPostProcess
 								mat_postprocess_x.GetInt(), mat_postprocess_y.GetInt(), 0);
 						}
 						else {
-							renderUtils.DrawScreenSpaceRectangle(bloomMat,
+							RenderUtils.DrawScreenSpaceRectangle(bloomMat,
 								partialViewportPostDestRect.X, partialViewportPostDestRect.Y,
 								partialViewportPostDestRect.Width, partialViewportPostDestRect.Height,
 								partialViewportPostSrcCorners.X, partialViewportPostSrcCorners.Y,

@@ -29,9 +29,7 @@ public ref struct MapLoadHelper
 	internal static string? MapName;
 	internal static Stream? MapFileHandle;
 	internal static BSPDHeader MapHeader;
-	static Host? Host;
 	public static bool Init(Model? model, ReadOnlySpan<char> loadName) {
-		Host = Singleton<Host>();
 		ModelLoader ModelLoader = (ModelLoader)Singleton<IModelLoader>();
 		IFileSystem fileSystem = Singleton<IFileSystem>();
 
@@ -162,7 +160,7 @@ public ref struct MapLoadHelper
 		if (sysErrorIfOOB)
 			Sys.Error(error);
 		else
-			Host!.Error(error);
+			Host.Error(error);
 		return [];
 	}
 
@@ -264,11 +262,9 @@ public class MDLCacheNotify : IMDLCacheNotify
 	public static readonly MDLCacheNotify s = new();
 }
 
-public class ModelLoader(IFileSystem fileSystem, Host Host,
-						 MatSysInterface materials,
+public class ModelLoader(IFileSystem fileSystem,
 						 IMaterialSystemHardwareConfig materialSystemHardwareConfig,
 						 IMDLCache MDLCache,
-						 MatSysInterface matSys,
 						 IServiceProvider services) : IModelLoader
 {
 
@@ -433,7 +429,7 @@ public class ModelLoader(IFileSystem fileSystem, Host Host,
 		// TODO: videos
 
 		IMaterial? pMaterial = null;
-		pMaterial = matSys.GL_LoadMaterial(pName, MaterialDefines.TEXTURE_GROUP_OTHER);
+		pMaterial = MatSysInterface.GL_LoadMaterial(pName, MaterialDefines.TEXTURE_GROUP_OTHER);
 		if (pMaterial != null) {
 			// Store off our source height, width, frame count
 			nWidth = (int)pMaterial.GetMappingWidth();
@@ -441,7 +437,7 @@ public class ModelLoader(IFileSystem fileSystem, Host Host,
 			nFrameCount = pMaterial.GetNumAnimationFrames();
 		}
 
-		if (pMaterial == matSys.MaterialEmpty)
+		if (pMaterial == MatSysInterface.MaterialEmpty)
 			DevMsg($"Missing sprite material {pName}\n");
 	}
 
@@ -2056,7 +2052,7 @@ public class ModelLoader(IFileSystem fileSystem, Host Host,
 			ref ModelTexInfo tex = ref lh.GetMap().TexInfo![ti];
 
 			if (tex.Material == null)
-				tex.Material = materials.MaterialEmpty;
+				tex.Material = MatSysInterface.MaterialEmpty;
 
 			if (Mod_LoadSurfaceLightingV1(ref _light, in _in, lh.GetMap().LightData))
 				MSurf_Flags(ref surfID) |= SurfDraw.HasLightStyles;
@@ -2175,18 +2171,18 @@ public class ModelLoader(IFileSystem fileSystem, Host Host,
 
 			if (loadtextures) {
 				if (_in.TexData >= 0)
-					_out.Material = materials.GL_LoadMaterial(lh.GetMap().TexData![_in.TexData].Name, MaterialDefines.TEXTURE_GROUP_WORLD);
+					_out.Material = MatSysInterface.GL_LoadMaterial(lh.GetMap().TexData![_in.TexData].Name, MaterialDefines.TEXTURE_GROUP_WORLD);
 				else {
 					DevMsg($"Mod_LoadTexinfo: texdata < 0 (index=={i}/{outTexInfo.Length})\n");
 					_out.Material = null;
 				}
 				if (_out.Material == null) {
 					DevWarning($"Mod_LoadTexInfo: cannot find material named {lh.GetMap().TexData![_in.TexData].Name}\n");
-					_out.Material = materials.MaterialEmpty;
+					_out.Material = MatSysInterface.MaterialEmpty;
 				}
 			}
 			else
-				_out.Material = materials.MaterialEmpty;
+				_out.Material = MatSysInterface.MaterialEmpty;
 		}
 	}
 

@@ -24,8 +24,6 @@ static class DispHelpers
 
 public static class DispMapload
 {
-	static readonly MatSysInterface MatSys = Singleton<MatSysInterface>();
-
 	static void BuildDispGetSurfNormals(Vector3[] points, Vector3[] normals) {
 		Vector3[] tmp = new Vector3[2];
 		Vector3 normal;
@@ -68,7 +66,7 @@ public static class DispMapload
 		if (MSurf_VertCount(ref worldSurfID) != 4) return;
 
 #if !SWDS
-		MatSys.BuildMSurfaceVerts(world.Brush.Shared, ref worldSurfID, surfPoints, surfTexCoords, surfLightCoords);
+		MatSysInterface.BuildMSurfaceVerts(world.Brush.Shared, ref worldSurfID, surfPoints, surfTexCoords, surfLightCoords);
 #endif
 		BuildDispGetSurfNormals(surfPoints, surfNormals);
 
@@ -104,7 +102,7 @@ public static class DispMapload
 
 #if !SWDS
 		MatSysInterface.SurfaceCtx ctx = default;
-		MatSys.SurfSetupSurfaceContext(ref ctx, ref worldSurfID);
+		MatSysInterface.SurfSetupSurfaceContext(ref ctx, ref worldSurfID);
 		int lightmapWidth = MSurf_LightmapExtents(ref worldSurfID)[0];
 		int lightmapHeight = MSurf_LightmapExtents(ref worldSurfID)[1];
 
@@ -193,7 +191,7 @@ public static class DispMapload
 		builder.BeginModify(mesh.Mesh!, disp.VertOffset, nVerts, 0, 0);
 
 		MatSysInterface.SurfaceCtx ctx = default;
-		MatSys.SurfSetupSurfaceContext(ref ctx, ref disp.GetParent());
+		MatSysInterface.SurfSetupSurfaceContext(ref ctx, ref disp.GetParent());
 
 		for (int i = 0; i < nVerts; i++) {
 			Vector3 pos = coreDisp.GetVert(i);
@@ -220,7 +218,7 @@ public static class DispMapload
 			builder.Color4f(1.0f, 1.0f, 1.0f, alpha);
 
 			if (lightmaps > 1) {
-				MatSys.SurfComputeLightmapCoordinate(ref ctx, ref disp.GetParent(), ref disp.GetVertex(i).Pos, ref lightCoord);
+				MatSysInterface.SurfComputeLightmapCoordinate(ref ctx, ref disp.GetParent(), ref disp.GetVertex(i).Pos, ref lightCoord);
 				builder.TexCoord2f(2, ctx.BumpSTexCoordOffset, 0.0f);
 			}
 

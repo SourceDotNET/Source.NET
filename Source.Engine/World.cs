@@ -14,7 +14,7 @@ using System.Threading.Channels;
 
 namespace Source.Engine;
 
-public partial class SV
+public static partial class SV
 {
 	internal static void StartSound<T>(T filter, Edict? soundEmittingEntity, int channel, ReadOnlySpan<char> sample, float volume, SoundLevel soundLevel, SoundFlags flags, int pitch, int specialDSP, Vector3? origin, double soundTime, int speakerEntity, List<Vector3> origins) where T : IRecipientFilter {
 		SoundInfo sound = default;
@@ -85,7 +85,7 @@ public partial class SV
 		sv.BroadcastSound(sound, filter);
 	}
 
-	public void ClearWorld() {
+	public static void ClearWorld() {
 #if !SWDS
 		g_ShadowMgr.LevelShutdown();
 #endif

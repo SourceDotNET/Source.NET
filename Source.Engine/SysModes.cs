@@ -18,7 +18,7 @@ using System.Drawing;
 namespace Source.Engine;
 
 
-public class VideoMode_Common(Sys Sys, IServiceProvider services, IFileSystem fileSystem, IMaterialSystem materials, RenderUtils renderUtils, ICommandLine CommandLine) : IVideoMode
+public class VideoMode_Common(IServiceProvider services, IFileSystem fileSystem, IMaterialSystem materials, ICommandLine CommandLine) : IVideoMode
 {
 	static readonly ConVar cl_savescreenshotstosteam = new("cl_savescreenshotstosteam", "0", FCvar.Hidden, "Saves screenshots to the Steam's screenshot library");
 	static readonly ConVar cl_screenshotusertag = new("cl_screenshotusertag", "", FCvar.Hidden, "User to tag in the screenshot");
@@ -202,8 +202,8 @@ public class VideoMode_Common(Sys Sys, IServiceProvider services, IFileSystem fi
 					// stop sliding about
 					slide = 0;
 
-					renderUtils.DrawScreenSpaceRectangle(material, 0, 0 + slide, w, h - 50, 0, 0, tw - 1, th - 1, tw, th, null, 1, 1, depth);
-					renderUtils.DrawScreenSpaceRectangle(loadingMaterial, w - lw, h - lh + slide / 2, lw, lh, 0, 0, lw - 1, lh - 1, lw, lh, null, 1, 1, depth - 0.1f);
+					RenderUtils.DrawScreenSpaceRectangle(material, 0, 0 + slide, w, h - 50, 0, 0, tw - 1, th - 1, tw, th, null, 1, 1, depth);
+					RenderUtils.DrawScreenSpaceRectangle(loadingMaterial, w - lw, h - lh + slide / 2, lw, lh, 0, 0, lw - 1, lh - 1, lw, lh, null, 1, 1, depth - 0.1f);
 				}
 
 				if (true) {
@@ -218,7 +218,7 @@ public class VideoMode_Common(Sys Sys, IServiceProvider services, IFileSystem fi
 						for (int y = 0; y < grid_size; y++) {
 							float cornery = ((float)y) * 20.0f;
 
-							renderUtils.DrawScreenSpaceRectangle(material, 10 + (int)cornerx, 10 + (int)cornery, 15, 15, 0, 0, tw - 1, th - 1, tw, th, null, 1, 1, depthacc);
+							RenderUtils.DrawScreenSpaceRectangle(material, 10 + (int)cornerx, 10 + (int)cornery, 15, 15, 0, 0, tw - 1, th - 1, tw, th, null, 1, 1, depthacc);
 
 							depthacc += depthinc;
 						}
@@ -236,16 +236,16 @@ public class VideoMode_Common(Sys Sys, IServiceProvider services, IFileSystem fi
 			float depth = 0.5f;
 
 #if !SWDS
-			renderUtils.DrawScreenSpaceRectangle(material, 0, 0, w, h, 0, 0, tw - 1, th - 1, tw, th, null, 1, 1, depth);
-			renderUtils.DrawScreenSpaceRectangle(loadingMaterial, w - lw, h - lh, lw, lh, 0, 0, lw - 1, lh - 1, lw, lh, null, 1, 1, depth);
+			RenderUtils.DrawScreenSpaceRectangle(material, 0, 0, w, h, 0, 0, tw - 1, th - 1, tw, th, null, 1, 1, depth);
+			RenderUtils.DrawScreenSpaceRectangle(loadingMaterial, w - lw, h - lh, lw, lh, 0, 0, lw - 1, lh - 1, lw, lh, null, 1, 1, depth);
 			Singleton<IShaderSystem>().WaitForPendingCompiles(null);
 #endif
 
 			for (int i = 0; i < 2; i++) {
 				renderContext.ClearColor3ub(0, 0, 0);
 				renderContext.ClearBuffers(true, true, true);
-				renderUtils.DrawScreenSpaceRectangle(material, 0, 0, w, h, 0, 0, tw - 1, th - 1, tw, th, null, 1, 1, depth);
-				renderUtils.DrawScreenSpaceRectangle(loadingMaterial, w - lw, h - lh, lw, lh, 0, 0, lw - 1, lh - 1, lw, lh, null, 1, 1, depth);
+				RenderUtils.DrawScreenSpaceRectangle(material, 0, 0, w, h, 0, 0, tw - 1, th - 1, tw, th, null, 1, 1, depth);
+				RenderUtils.DrawScreenSpaceRectangle(loadingMaterial, w - lw, h - lh, lw, lh, 0, 0, lw - 1, lh - 1, lw, lh, null, 1, 1, depth);
 				materials.SwapBuffers();
 			}
 		}
@@ -346,8 +346,8 @@ public class VideoMode_Common(Sys Sys, IServiceProvider services, IFileSystem fi
 		}
 	}
 }
-public class VideoMode_MaterialSystem(Sys Sys, IMaterialSystem materials, IGame game, IServiceProvider services, IFileSystem fileSystem, RenderUtils renderUtils, ICommandLine commandLine, MatSysInterface matSys)
-	: VideoMode_Common(Sys, services, fileSystem, materials, renderUtils, commandLine)
+public class VideoMode_MaterialSystem(IMaterialSystem materials, IGame game, IServiceProvider services, IFileSystem fileSystem, ICommandLine commandLine)
+	: VideoMode_Common(services, fileSystem, materials, commandLine)
 {
 	MaterialSystem_Config config = services.GetRequiredService<MaterialSystem_Config>();
 
@@ -401,7 +401,7 @@ public class VideoMode_MaterialSystem(Sys Sys, IMaterialSystem materials, IGame 
 			return true;
 		}
 
-		matSys.OverrideMaterialSystemConfig(newConfig);
+		MatSysInterface.OverrideMaterialSystemConfig(newConfig);
 
 		return true;
 	}
@@ -454,7 +454,7 @@ public class VideoMode_MaterialSystem(Sys Sys, IMaterialSystem materials, IGame 
 		// todo: g_LostVideoMemory
 		bool readPixelsFromFrontBuffer = HardwareConfig.ReadPixelsFromFrontBuffer();
 		if (readPixelsFromFrontBuffer)
-			Singleton<Shader>().SwapBuffers();
+			Shader.SwapBuffers();
 
 		using MatRenderContextPtr renderContext = new(materials);
 
@@ -462,6 +462,6 @@ public class VideoMode_MaterialSystem(Sys Sys, IMaterialSystem materials, IGame 
 		renderContext.ReadPixelsAndStretch(ref rect, ref rect, buffer, format, w * format.SizeInBytes());
 
 		if (readPixelsFromFrontBuffer)
-			Singleton<Shader>().SwapBuffers();
+			Shader.SwapBuffers();
 	}
 }

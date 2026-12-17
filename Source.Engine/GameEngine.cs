@@ -25,9 +25,7 @@ public class GameEngine : IEngine
 		}
 	}
 
-	readonly Sys Sys;
 	readonly IHostState HostState;
-	readonly Host Host;
 	IGame Game => field ??= Singleton<IGame>();
 	private bool FilterTime(double dt) {
 		if (sv.IsDedicated()) {
@@ -76,10 +74,8 @@ public class GameEngine : IEngine
 	double LastRemainder;
 	bool CatchupTime;
 
-	public GameEngine(Sys Sys, IHostState HostState, Host Host) {
-		this.Sys = Sys;
+	public GameEngine(IHostState HostState) {
 		this.HostState = HostState;
-		this.Host = Host;
 
 		State = IEngine.State.Inactive;
 		NextState = IEngine.State.Inactive;

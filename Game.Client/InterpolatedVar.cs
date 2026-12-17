@@ -793,13 +793,12 @@ public class InterpolatedVarArray<T> : InterpolatedVarArrayBase<T>
 }
 
 
-[EngineComponent]
-public class Interpolation
+public static class Interpolation
 {
 	internal static ConVar cl_extrapolate_amount = new("0.25", FCvar.Cheat, "Set how many seconds the client will extrapolate entities for.");
 
 	public static TimeUnit_t LastPacketTimestamp;
-	internal void SetLastPacketTimeStamp(TimeUnit_t timestamp) {
+	internal static void SetLastPacketTimeStamp(TimeUnit_t timestamp) {
 		LastPacketTimestamp = timestamp;
 	}
 }

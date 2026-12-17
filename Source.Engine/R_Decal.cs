@@ -177,7 +177,7 @@ public struct DecalContext(IMatRenderContext renderContext, in Vector3 modelOrg)
 		ref BSPMSurface2 surf = ref ModelLoader.SurfaceHandleFromIndex(surfID);
 		ref ModelTexInfo texInfo = ref ModelLoader.MSurf_TexInfo(ref surf);
 
-		materials.GetLightmapPageSize(MatSys.SortInfoToLightmapPage(ModelLoader.MSurf_MaterialSortID(ref surf)), out int lightmapPageWidth, out int lightmapPageHeight);
+		materials.GetLightmapPageSize(MatSysInterface.SortInfoToLightmapPage(ModelLoader.MSurf_MaterialSortID(ref surf)), out int lightmapPageWidth, out int lightmapPageHeight);
 
 		SScale = 1.0f / lightmapPageWidth;
 		TScale = 1.0f / lightmapPageHeight;
@@ -376,7 +376,7 @@ public class DecalVertCache
 	}
 }
 
-public partial class Render
+public static partial class Render
 {
 	public const int DECAL_DISTANCE = 4;
 	public const int DECALCACHE_ENTRY_COUNT = 1024;
@@ -490,7 +490,7 @@ public partial class Render
 		float offset;
 		ref BSPMSurface2 surf = ref ModelLoader.SurfaceHandleFromIndex(surfID);
 		if ((ModelLoader.MSurf_Flags(ref surf) & SurfDraw.BumpLight) != 0) {
-			materials.GetLightmapPageSize(MatSys.SortInfoToLightmapPage(ModelLoader.MSurf_MaterialSortID(ref surf)), out int width, out int height);
+			materials.GetLightmapPageSize(MatSysInterface.SortInfoToLightmapPage(ModelLoader.MSurf_MaterialSortID(ref surf)), out int width, out int height);
 			int xExtent = ModelLoader.MSurf_LightmapExtents(ref surf)[0] + 1;
 
 			offset = width != 0 ? (float)xExtent / (float)width : 0.0f;
@@ -1092,7 +1092,7 @@ public partial class Render
 			sort.Material = decal.Material.GetMaterialPage();
 		else
 			sort.Material = decal.Material;
-		sort.LightmapPage = MatSys.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref ModelLoader.SurfaceHandleFromIndex(surfID))].LightmapPageID;
+		sort.LightmapPage = MatSysInterface.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref ModelLoader.SurfaceHandleFromIndex(surfID))].LightmapPageID;
 
 		VertexFormat vertexFormat = GetUncompressedFormat(sort.Material!);
 		nint format = 0;
@@ -1365,9 +1365,9 @@ public partial class Render
 
 			VertexFormat vertexFormat = 0;
 			if (wireframe)
-				renderContext.Bind(MatSys.MaterialDecalWireframe!, null);
+				renderContext.Bind(MatSysInterface.MaterialDecalWireframe!, null);
 			else {
-				renderContext.BindLightmapPage(MatSys.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surf)].LightmapPageID);
+				renderContext.BindLightmapPage(MatSysInterface.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surf)].LightmapPageID);
 				renderContext.Bind(decal.Material!, decal.UserData);
 				vertexFormat = GetUncompressedFormat(decal.Material!);
 			}
@@ -1471,9 +1471,9 @@ public partial class Render
 
 					VertexFormat vertexFormat = 0;
 					if (wireframe)
-						renderContext.Bind(MatSys.MaterialDecalWireframe!, null);
+						renderContext.Bind(MatSysInterface.MaterialDecalWireframe!, null);
 					else {
-						renderContext.BindLightmapPage(MatSys.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surf)].LightmapPageID);
+						renderContext.BindLightmapPage(MatSysInterface.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surf)].LightmapPageID);
 						renderContext.Bind(decal.Material!, decal.UserData);
 						vertexFormat = GetUncompressedFormat(decal.Material!);
 					}
@@ -1668,7 +1668,7 @@ public partial class Render
 						meshList.BatchCount = 0;
 
 						if (wireframe)
-							meshList.Mesh = renderContext.GetDynamicMesh(false, null, null, MatSys.MaterialDecalWireframe);
+							meshList.Mesh = renderContext.GetDynamicMesh(false, null, null, MatSysInterface.MaterialDecalWireframe);
 						else
 							meshList.Mesh = renderContext.GetDynamicMesh(false, null, null, decalHead.Material);
 						meshBuilder.Begin(meshList.Mesh, MaterialPrimitiveType.Triangles, decalSortMaxVerts, decalSortMaxIndices);
@@ -1693,11 +1693,11 @@ public partial class Render
 						};
 
 						if (wireframe)
-							newBatch.Material = MatSys.MaterialDecalWireframe;
+							newBatch.Material = MatSysInterface.MaterialDecalWireframe;
 						else {
 							newBatch.Material = decalHead.Material;
 							newBatch.Proxy = decalHead.UserData;
-							newBatch.LightmapPage = MatSys.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref ModelLoader.SurfaceHandleFromIndex(decalHead.SurfID))].LightmapPageID;
+							newBatch.LightmapPage = MatSysInterface.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref ModelLoader.SurfaceHandleFromIndex(decalHead.SurfID))].LightmapPageID;
 						}
 
 						meshList.Batches[meshList.BatchCount++] = newBatch;

@@ -28,16 +28,11 @@ public enum RedirectType
 /// Various serverside methods. In Source, these would mostly be represented by
 /// SV_MethodName's in the static global namespace
 /// </summary>
-public partial class SV(IServiceProvider services, Cbuf Cbuf, ED ED, Host Host, CommonHostState host_state, ICvar cvar, IModelLoader modelloader, ServerGlobalVariables serverGlobalVariables, [FromKeyedServices(Realm.Server)] NetworkStringTableContainer networkStringTableContainerServer, IHostState HostState, ServerPlugin serverPluginHandler)
+public static partial class SV
 {
 	public static IServerGameDLL? ServerGameDLL;
 	public static IServerGameEnts? ServerGameEnts;
 	public static IServerGameClients? ServerGameClients;
-
-#if !SWDS
-	Con Con => field ??= Singleton<Con>();
-	EngineVGui EngineVGui => field ??= Singleton<EngineVGui>();
-#endif
 
 	public static readonly ConVar sv_pure_kick_clients = new("sv_pure_kick_clients", "1", 0, "If set to 1, the server will kick clients with mismatching files. Otherwise, it will issue a warning to the client.");
 	public static readonly ConVar sv_pure_trace = new("sv_pure_trace", "0", 0, "If set to 1, the server will print a message whenever a client is verifying a CRC for a file.");
@@ -89,35 +84,35 @@ public partial class SV(IServiceProvider services, Cbuf Cbuf, ED ED, Host Host, 
 		g_AreasNetworked.Add(area);
 	}
 
-	internal void DumpStringTables() {
+	internal static void DumpStringTables() {
 
 	}
 
-	internal bool InitGameDLL() {
+	internal static bool InitGameDLL() {
 		Cbuf.Execute();
 		if (sv.DLLInitialized)
 			return true;
 
-		ServerGameDLL = services.GetService<IServerGameDLL>();
+		ServerGameDLL = OptionalSingleton<IServerGameDLL>();
 		if (ServerGameDLL == null) {
 			Warning("Failed to load server binary\n");
 			goto IgnoreThisDLL;
 		}
 
-		ServerGameEnts = services.GetService<IServerGameEnts>();
+		ServerGameEnts = OptionalSingleton<IServerGameEnts>();
 		if (ServerGameEnts == null) {
 			Warning("Could not get IServerGameEnts interface\n");
 			goto IgnoreThisDLL;
 		}
 
-		ServerGameClients = services.GetService<IServerGameClients>();
+		ServerGameClients = OptionalSingleton<IServerGameClients>();
 		if (ServerGameClients == null) {
 			Warning("Could not get IServerGameClients interface\n");
 			goto IgnoreThisDLL;
 		}
 
 		sv.DLLInitialized = true;
-		if (!ServerGameDLL.DLLInit(services))
+		if (!ServerGameDLL.DLLInit(Singleton<IServiceProvider>()))
 			Host.Error("IDLLFunctions.DLLInit returned false.\n");
 
 		if (Host.host_name.GetString().Length == 0)
@@ -136,17 +131,17 @@ public partial class SV(IServiceProvider services, Cbuf Cbuf, ED ED, Host Host, 
 		return false;
 	}
 
-	private void InitSendTables(ServerClass? classes) {
+	private static void InitSendTables(ServerClass? classes) {
 		SendTable[] tables = new SendTable[Constants.MAX_DATATABLES];
 		int numTables = BuildSendTablesArray(classes, tables);
 		EngineSendTable.Init(tables.AsSpan()[..numTables]);
 	}
 
-	readonly ConVar tv_enable = new("tv_enable", "0", FCvar.Notify, "Activates SourceTV on server.");
+	static readonly ConVar tv_enable = new("tv_enable", "0", FCvar.Notify, "Activates SourceTV on server.");
 
 
 	[ConCommand(helpText: "Change the maximum number of players allowed on this server.")]
-	void maxplayers(in TokenizedCommand args) {
+	static void maxplayers(in TokenizedCommand args) {
 		if (args.ArgC() != 2) {
 			ConMsg($"\"maxplayers\" is \"{sv.GetMaxClients()}\"\n");
 			return;
@@ -160,7 +155,7 @@ public partial class SV(IServiceProvider services, Cbuf Cbuf, ED ED, Host Host, 
 		SetupMaxPlayers(int.TryParse(args[1], out int i) ? i : 0);
 	}
 
-	public void SetupMaxPlayers(int desiredMaxPlayers) {
+	public static void SetupMaxPlayers(int desiredMaxPlayers) {
 		int minmaxplayers = 1;
 		int maxmaxplayers = Constants.ABSOLUTE_PLAYER_LIMIT;
 		int defaultmaxplayers = 1;
@@ -205,7 +200,7 @@ public partial class SV(IServiceProvider services, Cbuf Cbuf, ED ED, Host Host, 
 			sv.SetMaxClients(newmaxplayers);
 	}
 
-	private int BuildSendTablesArray(ServerClass? classes, SendTable[] tables) {
+	private static int BuildSendTablesArray(ServerClass? classes, SendTable[] tables) {
 		int i = 0;
 		while (classes != null) {
 			tables[i++] = classes.Table;
@@ -214,11 +209,11 @@ public partial class SV(IServiceProvider services, Cbuf Cbuf, ED ED, Host Host, 
 		return i;
 	}
 
-	internal void ShutdownGameDLL() {
+	internal static void ShutdownGameDLL() {
 
 	}
 
-	public void AllocateEdicts() {
+	public static void AllocateEdicts() {
 		sv.Edicts = new Edict[sv.MaxEdicts];
 		for (int i = 0; i < sv.MaxEdicts; i++) {
 			sv.Edicts[i] = new();
@@ -231,7 +226,7 @@ public partial class SV(IServiceProvider services, Cbuf Cbuf, ED ED, Host Host, 
 			sv.EdictChangeInfo[i] = new IChangeInfoAccessor();
 	}
 
-	internal void InitGameServerSteam() {
+	internal static void InitGameServerSteam() {
 		if (sv.IsMultiplayer()) {
 			Steam3Server().Activate(ServerType.Normal);
 			sv.SetQueryPortFromSteamServer();
@@ -239,10 +234,10 @@ public partial class SV(IServiceProvider services, Cbuf Cbuf, ED ED, Host Host, 
 		}
 	}
 
-	internal bool ActivateServer() {
+	internal static bool ActivateServer() {
 		Common.TimestampedLog("SV.ActivateServer");
 #if !SWDS
-		EngineVGui.UpdateProgressBar(LevelLoadingProgress.ActivateServer);
+		EngineVGui().UpdateProgressBar(LevelLoadingProgress.ActivateServer);
 #endif
 
 		Common.TimestampedLog("serverGameDLL.ServerActivate");
@@ -359,7 +354,7 @@ public partial class SV(IServiceProvider services, Cbuf Cbuf, ED ED, Host Host, 
 		}
 	}
 
-	private void CreateBaseline() {
+	private static void CreateBaseline() {
 		WriteVoiceCodec(sv.Signon);
 
 		ServerClass? pClasses = serverGameDLL.GetAllServerClasses();
@@ -428,7 +423,7 @@ public partial class SV(IServiceProvider services, Cbuf Cbuf, ED ED, Host Host, 
 		// gameEventManager.WriteEventList(&gameevents);
 		gameevents.WriteToBuffer(sv.Signon);
 	}
-	public bool HasPlayers() {
+	public static bool HasPlayers() {
 #if GMOD_DLL
 		for (int i = 0; i < sv.GetClientCount(); i++) {
 			if (sv.Client(i).IsConnected())
@@ -441,20 +436,20 @@ public partial class SV(IServiceProvider services, Cbuf Cbuf, ED ED, Host Host, 
 #endif
 	}
 
-	public bool IsSimulating() {
+	public static bool IsSimulating() {
 		if (sv.IsPaused())
 			return false;
 
 #if !SWDS
 		if (!sv.IsMultiplayer()) {
-			if (cl.IsActive() && (Con.IsVisible() || EngineVGui.ShouldPause()))
+			if (cl.IsActive() && (Con.IsVisible() || EngineVGui().ShouldPause()))
 				return false;
 		}
 #endif
 		return true;
 	}
-	ConVar? sv_noclipduringpause;
-	internal void Frame(bool finalTick) {
+	static ConVar? sv_noclipduringpause;
+	internal static void Frame(bool finalTick) {
 		if (ServerGameDLL != null && finalTick)
 			ServerGameDLL.Think(finalTick);
 
@@ -503,9 +498,9 @@ public partial class SV(IServiceProvider services, Cbuf Cbuf, ED ED, Host Host, 
 			Steam3Server().RunFrame();
 	}
 
-	public bool ForcedSend;
+	public static bool ForcedSend;
 
-	private void SendClientUpdates(bool isSimulating, bool sendDuringPause) {
+	private static void SendClientUpdates(bool isSimulating, bool sendDuringPause) {
 		bool forcedSend = ForcedSend;
 		ForcedSend = false;
 
@@ -514,18 +509,18 @@ public partial class SV(IServiceProvider services, Cbuf Cbuf, ED ED, Host Host, 
 		networkStringTableContainerServer.SetTick(sv.TickCount + 1);
 	}
 
-	private void PreClientUpdate(bool isSimulating) {
+	private static void PreClientUpdate(bool isSimulating) {
 		ServerGameDLL?.PreClientUpdate(isSimulating);
 	}
 
 	public static readonly ConVar sv_shutdown_timeout_minutes = new("sv_shutdown_timeout_minutes", "360", FCvar.Replicated, "If sv_shutdown is pending, wait at most N minutes for server to drain before forcing shutdown.");
 	public static readonly ConVar sv_memlimit = new("sv_memlimit", "0", FCvar.Cheat, "If set, whenever the server is empty, if the total memory used by the server is greater than this # of megabytes, the server will exit.");
 
-	public bool ExitWhenEmpty;
-	public double TimeForceShutdown;
+	public static bool ExitWhenEmpty;
+	public static double TimeForceShutdown;
 
 	[ConCommand(helpText: "Sets the server to shutdown next time it's empty")]
-	void sv_shutdown() {
+	static void sv_shutdown() {
 		ExitWhenEmpty = true;
 		Warning("sv_shutdown command received.\n");
 
@@ -533,7 +528,7 @@ public partial class SV(IServiceProvider services, Cbuf Cbuf, ED ED, Host Host, 
 		if (sv.IsHibernating()) {
 			Warning("Server is hibernating. Shutting down right now\n");
 			TimeForceShutdown = timeCurrent + 5.0;
-			HostState.Shutdown();
+			Host.HostState.Shutdown();
 		}
 		else {
 			if (TimeForceShutdown == 0.0 && sv_shutdown_timeout_minutes.GetInt() > 0)
@@ -570,7 +565,7 @@ public partial class SV(IServiceProvider services, Cbuf Cbuf, ED ED, Host Host, 
 		return null;
 	}
 
-	private void Think(bool isSimulating) {
+	private static void Think(bool isSimulating) {
 		sv.UpdateHibernationState();
 
 		serverGlobalVariables.TickCount = sv.TickCount;
@@ -586,7 +581,7 @@ public partial class SV(IServiceProvider services, Cbuf Cbuf, ED ED, Host Host, 
 	public static readonly ConVar sv_precache_soundbits = new("sv_precache_soundbits", "14", 0, "number of bits to use for the soundprecache stringtable", 4, 15);
 	public static readonly ConVar sv_precache_decalbits = new("sv_precache_decalbits", "9", 0, "number of bits to use for the decalprecache stringtable", 4, 15);
 
-	internal void CreateNetworkStringTables() {
+	internal static void CreateNetworkStringTables() {
 		networkStringTableContainerServer.RemoveAllTables();
 
 		networkStringTableContainerServer.SetAllowCreation(true);

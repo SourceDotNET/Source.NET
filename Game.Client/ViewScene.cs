@@ -89,7 +89,7 @@ public static class ViewScene
 		UpdateScreenEffectTexture(0, x, y, w, h, false, out System.Drawing.Rectangle actualRect);
 		ITexture texture = RenderTexture.GetFullFrameFrameBufferTexture(0)!;
 
-		Singleton<RenderUtils>().DrawScreenSpaceRectangle(material, x, y, w, h,
+		RenderUtils.DrawScreenSpaceRectangle(material, x, y, w, h,
 			actualRect.X, actualRect.Y, actualRect.X + actualRect.Width - 1, actualRect.Y + actualRect.Height - 1,
 			texture.GetActualWidth(), texture.GetActualHeight(), null, 1, 1, 0);
 	}

@@ -7,7 +7,7 @@ using System.Text;
 
 namespace Source.Engine;
 
-public partial class SV
+public static partial class SV
 {
 	static RedirectType Redirected;
 	static NetAddress? RedirectTo;

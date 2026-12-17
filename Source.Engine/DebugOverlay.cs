@@ -610,13 +610,13 @@ public class DebugOverlay : IVDebugOverlay
 				for (int j = 0; j < numHorzSpaces + 1; j++) {
 					MathLib.VectorCopy(startLine, out Vector3 endLine);
 					endLine[0] += gridSpacing * numHorzSpaces;
-					renderUtils.RenderLine(startLine, endLine, new Color((int)color.X, (int)color.Y, (int)color.Z, 255), true);
+					RenderUtils.RenderLine(startLine, endLine, new Color((int)color.X, (int)color.Y, (int)color.Z, 255), true);
 
 					MathLib.VectorCopy(startLine, out Vector3 bottomStartLine);
 					for (int k = 0; k < numHorzSpaces + 1; k++) {
 						MathLib.VectorCopy(bottomStartLine, out Vector3 bottomEndLine);
 						bottomEndLine[2] -= gridSpacing;
-						renderUtils.RenderLine(bottomStartLine, bottomEndLine, new Color((int)color.X, (int)color.Y, (int)color.Z, 255), true);
+						RenderUtils.RenderLine(bottomStartLine, bottomEndLine, new Color((int)color.X, (int)color.Y, (int)color.Z, 255), true);
 						bottomStartLine[0] += gridSpacing;
 					}
 					startLine[1] += gridSpacing;
@@ -627,7 +627,7 @@ public class DebugOverlay : IVDebugOverlay
 					MathLib.VectorCopy(startLine, out Vector3 endLine);
 
 					endLine[1] += gridSpacing * numHorzSpaces;
-					renderUtils.RenderLine(startLine, endLine, new Color((int)color.X, (int)color.Y, (int)color.Z, 255), true);
+					RenderUtils.RenderLine(startLine, endLine, new Color((int)color.X, (int)color.Y, (int)color.Z, 255), true);
 					startLine[0] += gridSpacing;
 				}
 				color *= 0.7f;
@@ -670,38 +670,38 @@ public class DebugOverlay : IVDebugOverlay
 		switch (overlay.Type) {
 			case OverlayType.Line:
 				OverlayLine line = (OverlayLine)overlay;
-				renderUtils.RenderLine(line.Start, line.End, new Color(line.R, line.G, line.B, line.A), !line.NoDepthTest);
+				RenderUtils.RenderLine(line.Start, line.End, new Color(line.R, line.G, line.B, line.A), !line.NoDepthTest);
 				break;
 			case OverlayType.Box:
 				OverlayBox box = (OverlayBox)overlay;
 
 				if (box.A > 0)
-					renderUtils.RenderBox(box.Origin, box.Angles, box.Mins, box.Maxs, new Color(box.R, box.G, box.B, box.A), false);
+					RenderUtils.RenderBox(box.Origin, box.Angles, box.Mins, box.Maxs, new Color(box.R, box.G, box.B, box.A), false);
 
-				renderUtils.RenderWireframeBox(box.Origin, box.Angles, box.Mins, box.Maxs, new Color(box.R, box.G, box.B, 255), true);
+				RenderUtils.RenderWireframeBox(box.Origin, box.Angles, box.Mins, box.Maxs, new Color(box.R, box.G, box.B, 255), true);
 				break;
 			case OverlayType.Box2:
 				OverlayBox2 box2 = (OverlayBox2)overlay;
 
 				if (box2.FaceColor.A > 0)
-					renderUtils.RenderBox(box2.Origin, box2.Angles, box2.Mins, box2.Maxs, box2.FaceColor, false);
+					RenderUtils.RenderBox(box2.Origin, box2.Angles, box2.Mins, box2.Maxs, box2.FaceColor, false);
 
 				if (box2.EdgeColor.A > 0)
-					renderUtils.RenderWireframeBox(box2.Origin, box2.Angles, box2.Mins, box2.Maxs, box2.EdgeColor, false);
+					RenderUtils.RenderWireframeBox(box2.Origin, box2.Angles, box2.Mins, box2.Maxs, box2.EdgeColor, false);
 				break;
 #if !SWDS
 			case OverlayType.Sphere:
 				OverlaySphere sphere = (OverlaySphere)overlay;
-				renderUtils.RenderSphere(sphere.Origin, sphere.Radius, sphere.Theta, sphere.Phi, new Color(sphere.R, sphere.G, sphere.B, sphere.A), MatSys.MaterialAmbientCube!);
+				RenderUtils.RenderSphere(sphere.Origin, sphere.Radius, sphere.Theta, sphere.Phi, new Color(sphere.R, sphere.G, sphere.B, sphere.A), MatSysInterface.MaterialAmbientCube!);
 				break;
 #endif
 			case OverlayType.SweptBox:
 				OverlaySweptBox sweptBox = (OverlaySweptBox)overlay;
-				renderUtils.RenderWireframeSweptBox(sweptBox.Start, sweptBox.End, sweptBox.Angles, sweptBox.Mins, sweptBox.Maxs, new Color(sweptBox.R, sweptBox.G, sweptBox.B, sweptBox.A), true);
+				RenderUtils.RenderWireframeSweptBox(sweptBox.Start, sweptBox.End, sweptBox.Angles, sweptBox.Mins, sweptBox.Maxs, new Color(sweptBox.R, sweptBox.G, sweptBox.B, sweptBox.A), true);
 				break;
 			case OverlayType.Triangle:
 				OverlayTriangle tri = (OverlayTriangle)overlay;
-				renderUtils.RenderTriangle(tri.P1, tri.P2, tri.P3, new Color(tri.R, tri.G, tri.B, tri.A), !tri.NoDepthTest);
+				RenderUtils.RenderTriangle(tri.P1, tri.P2, tri.P3, new Color(tri.R, tri.G, tri.B, tri.A), !tri.NoDepthTest);
 				break;
 		}
 	}

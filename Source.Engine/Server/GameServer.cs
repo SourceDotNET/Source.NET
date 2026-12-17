@@ -25,9 +25,6 @@ public class GameServer : BaseServer
 	internal readonly ConVar sv_hibernate_think = new("sv_hibernate_think", "0", 0, "Forces the server to think even when hibernating");
 	readonly ConVar sv_hibernate_drop_bots = new("sv_hibernate_drop_bots", "1", 0, "Kicks bots when the server enters hibernation");
 #endif
-	protected readonly ED ED = Singleton<ED>();
-	protected readonly Scr Scr = Singleton<Scr>();
-	protected readonly SV SV = Singleton<SV>();
 	protected readonly ICommandLine CommandLine = Singleton<ICommandLine>();
 	public readonly FrameSnapshotManager FrameSnapshotManager = Singleton<FrameSnapshotManager>();
 

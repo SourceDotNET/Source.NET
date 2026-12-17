@@ -4,7 +4,7 @@ using Source.Common.Input;
 
 namespace Source.Engine;
 
-public class GameUIFuncs(Key Key, IInputSystem inputsystem, IGame game) : IGameUIFuncs
+public class GameUIFuncs(IInputSystem inputsystem, IGame game) : IGameUIFuncs
 {
 	public ReadOnlySpan<char> GetBindingForButtonCode(ButtonCode code) => Key.BindingForKey(code);
 

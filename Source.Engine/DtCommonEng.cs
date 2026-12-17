@@ -7,11 +7,7 @@ using Source.Engine.Client;
 
 namespace Source.Engine;
 
-public class DtCommonEng(Host Host, Sys Sys, IServerGameDLL serverGameDLL
-#if !SWDS
-, IBaseClientDLL clientDLL
-#endif
-, ICommandLine CommandLine)
+public static class DtCommonEng
 {
 
 	public const int PROPINFOBITS_NUMPROPS = 10;
@@ -23,15 +19,12 @@ public class DtCommonEng(Host Host, Sys Sys, IServerGameDLL serverGameDLL
 	public const int PROPINFOBITS_NUMELEMENTS = 10;
 
 
-#if SWDS
-	public readonly IBaseClientDLL clientDLL = null!;
-#endif
-	public readonly LinkedList<RecvTable> RecvTables = [];
-	public readonly LinkedList<RecvDecoder> RecvDecoders = [];
-	public readonly LinkedList<ClientSendTable> ClientSendTables = [];
-	public int PropsDecoded = 0;
+	public static readonly LinkedList<RecvTable> RecvTables = [];
+	public static readonly LinkedList<RecvDecoder> RecvDecoders = [];
+	public static readonly LinkedList<ClientSendTable> ClientSendTables = [];
+	public static int PropsDecoded = 0;
 
-	internal void CreateClientTablesFromServerTables() {
+	internal static void CreateClientTablesFromServerTables() {
 		if (serverGameDLL == null)
 			Sys.Error("DataTable_CreateClientTablesFromServerTables:  No serverGameDLL loaded!");
 
@@ -47,7 +40,7 @@ public class DtCommonEng(Host Host, Sys Sys, IServerGameDLL serverGameDLL
 			MaybeCreateReceiveTable_R(visited, cur.Table);
 	}
 
-	private void MaybeCreateReceiveTable_R(HashSet<SendTable> visited, SendTable table) {
+	private static void MaybeCreateReceiveTable_R(HashSet<SendTable> visited, SendTable table) {
 		MaybeCreateReceiveTable(visited, table, false);
 
 		for (int i = 0; i < (table.Props?.Length ?? 0); i++) {
@@ -57,7 +50,7 @@ public class DtCommonEng(Host Host, Sys Sys, IServerGameDLL serverGameDLL
 		}
 	}
 
-	private void MaybeCreateReceiveTable(HashSet<SendTable> visited, SendTable table, bool needDecoder) {
+	private static void MaybeCreateReceiveTable(HashSet<SendTable> visited, SendTable table, bool needDecoder) {
 		if (visited.Contains(table))
 			return;
 
@@ -66,11 +59,11 @@ public class DtCommonEng(Host Host, Sys Sys, IServerGameDLL serverGameDLL
 		SetupReceiveTableFromSendTable(table, needDecoder);
 	}
 
-	public RecvTable? FindRecvTable(string? name) {
+	public static RecvTable? FindRecvTable(string? name) {
 		return RecvTables.FirstOrDefault(x => x.GetName().Equals(name, StringComparison.OrdinalIgnoreCase));
 	}
 
-	public bool SetupReceiveTableFromSendTable(SendTable sendTable, bool needsDecoder) {
+	public static bool SetupReceiveTableFromSendTable(SendTable sendTable, bool needsDecoder) {
 		ClientSendTable clientSendTable = new ClientSendTable();
 		SendTable table = clientSendTable.SendTable;
 		ClientSendTables.AddLast(clientSendTable);
@@ -118,7 +111,7 @@ public class DtCommonEng(Host Host, Sys Sys, IServerGameDLL serverGameDLL
 			prop.NameOverride = sendTableProp.NameOverride;
 			prop.SetFlags(sendTableProp.GetFlags());
 
-			if (CommandLine.FindParm("-dti") != 0 && !sendTableProp.GetParentArrayPropName().IsEmpty) {
+			if (commandLine.FindParm("-dti") != 0 && !sendTableProp.GetParentArrayPropName().IsEmpty) {
 				prop.ParentArrayPropName = new(sendTableProp.GetParentArrayPropName());
 			}
 
@@ -153,8 +146,8 @@ public class DtCommonEng(Host Host, Sys Sys, IServerGameDLL serverGameDLL
 		return true;
 	}
 
-	private RecvTable? FindRenamedTable(string? oldTableName) {
-		RenamedRecvTableInfo cur = clientDLL.GetRenamedRecvTableInfos();
+	private static RecvTable? FindRenamedTable(string? oldTableName) {
+		RenamedRecvTableInfo cur = g_ClientDLL!.GetRenamedRecvTableInfos();
 
 		while (cur != null && (cur.OldName != null && cur.NewName != null)) {
 			if (cur.OldName.Equals(oldTableName, StringComparison.OrdinalIgnoreCase))
@@ -166,7 +159,7 @@ public class DtCommonEng(Host Host, Sys Sys, IServerGameDLL serverGameDLL
 		return null;
 	}
 
-	internal void CreateClientClassInfosFromServerClasses(BaseClientState state) {
+	internal static void CreateClientClassInfosFromServerClasses(BaseClientState state) {
 		ServerClass? classes = serverGameDLL.GetAllServerClasses();
 
 		int nClasses = 0;

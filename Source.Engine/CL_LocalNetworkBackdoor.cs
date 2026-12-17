@@ -1,12 +1,12 @@
 ﻿namespace Source.Engine;
 
 
-public partial class CL
+public static partial class CL
 {
-	readonly LocalNetworkBackdoor localNetworkBackdoor = new();
+	static readonly LocalNetworkBackdoor localNetworkBackdoor = new();
 	public static LocalNetworkBackdoor? LocalNetworkBackdoor;
 
-	public void SetupLocalNetworkBackDoor(bool useBackdoor) {
+	public static void SetupLocalNetworkBackDoor(bool useBackdoor) {
 		if (useBackdoor) {
 			if (LocalNetworkBackdoor == null) {
 				LocalNetworkBackdoor = localNetworkBackdoor;

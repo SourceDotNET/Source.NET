@@ -644,7 +644,7 @@ public class GameClient : BaseClient
 			return false;
 
 		if (IsEngineClientCommand(args)) {
-			cmd.ExecuteCommand(ref args, CommandSource.Client, ClientSlot);
+			Cmd.ExecuteCommand(ref args, CommandSource.Client, ClientSlot);
 			return true;
 		}
 
@@ -669,7 +669,7 @@ public class GameClient : BaseClient
 
 			serverPluginHandler.SetCommandClient(ClientSlot);
 
-			cmd.Dispatch(command, args);
+			Cmd.Dispatch(command, args);
 		}
 		else
 			serverPluginHandler.ClientCommand(Edict, args);
@@ -717,8 +717,6 @@ public class GameClient : BaseClient
 	// void FileDenied(ReadOnlySpan<char> fileName, uint transferID) { }
 
 	// void FileSent(ReadOnlySpan<char> fileName, uint transferID) { }
-
-	readonly Host Host = Singleton<Host>();
 
 	public override void PacketStart(int incoming_sequence, int outgoing_acknowledged) {
 		LastMovementTick = (int)(sv.TickCount - 1);

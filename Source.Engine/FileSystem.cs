@@ -1,5 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
-
 using Source.Common;
 using Source.Common.Commands;
 using Source.Common.Filesystem;
@@ -28,13 +26,13 @@ public enum FSReturnCode
 /// <summary>
 /// Internal engine filesystem initializer.
 /// </summary>
-public class FileSystem(IFileSystem fileSystem, IServiceProvider services)
+public static class FileSystem
 {
-	FSReturnCode SetupFileSystemError(bool run, FSReturnCode ret, ReadOnlySpan<char> msg) {
+	static FSReturnCode SetupFileSystemError(bool run, FSReturnCode ret, ReadOnlySpan<char> msg) {
 		Dbg.Error($"{msg}\n");
 		return ret;
 	}
-	public FSReturnCode LoadSearchPaths(ref CFSSearchPathsInit initInfo) {
+	public static FSReturnCode LoadSearchPaths(ref CFSSearchPathsInit initInfo) {
 		if (initInfo.FileSystem == null || initInfo.DirectoryName == null)
 			return SetupFileSystemError(false, FSReturnCode.InvalidParameters, "FileSystem.LoadSearchPaths: Invalid parameters specified.");
 
@@ -98,14 +96,14 @@ public class FileSystem(IFileSystem fileSystem, IServiceProvider services)
 		return FSReturnCode.OK;
 	}
 
-	private bool GetBaseDir(out string baseDir) {
+	private static bool GetBaseDir(out string baseDir) {
 		baseDir = AppContext.BaseDirectory;
 		return true;
 	}
 
 	public const string GAMEINFO_FILENAME = "gameinfo.txt";
 
-	public FSReturnCode LoadGameInfoFile(string directoryName, out KeyValues? mainFile, out KeyValues? fileSystemInfo, out KeyValues? searchPaths) {
+	public static FSReturnCode LoadGameInfoFile(string directoryName, out KeyValues? mainFile, out KeyValues? fileSystemInfo, out KeyValues? searchPaths) {
 		mainFile = null;
 		fileSystemInfo = null;
 		searchPaths = null;
@@ -116,7 +114,7 @@ public class FileSystem(IFileSystem fileSystem, IServiceProvider services)
 			return SetupFileSystemError(true, FSReturnCode.MissingGameInfoFile, $"{gameInfoFilename} is missing.");
 
 		// Load ModInfo for other things so everything else doesn't need to parse gameinfo.txt.
-		services.GetRequiredService<ModInfo>().LoadGameInfoFromKeyValues(mainFile);
+		Singleton<ModInfo>().LoadGameInfoFromKeyValues(mainFile);
 
 		fileSystemInfo = mainFile.FindKey("FileSystem");
 		if (fileSystemInfo == null)
@@ -129,7 +127,7 @@ public class FileSystem(IFileSystem fileSystem, IServiceProvider services)
 		return FSReturnCode.OK;
 	}
 
-	private KeyValues? ReadKeyValuesFile(string filename) {
+	private static KeyValues? ReadKeyValuesFile(string filename) {
 		KeyValues kv = new("");
 		if (!kv.LoadFromFile(filename)) {
 			return null;
@@ -140,37 +138,37 @@ public class FileSystem(IFileSystem fileSystem, IServiceProvider services)
 
 
 	[ConCommand]
-	void whereis(in TokenizedCommand args) {
-		ReadOnlySpan<char> where = fileSystem.WhereIsFile(args.ArgS(1), "GAME");
+	static void whereis(in TokenizedCommand args) {
+		ReadOnlySpan<char> where = g_pFileSystem.WhereIsFile(args.ArgS(1), "GAME");
 		if (where.IsEmpty)
 			ConWarning($"File '{args.ArgS(1)}' not found\n");
 		else
 			ConMsg($"{where}\n");
 	}
 	[ConCommand]
-	void dir(in TokenizedCommand args) {
+	static void dir(in TokenizedCommand args) {
 		ReadOnlySpan<char> input = args.Arg(1);
 
-		ReadOnlySpan<char> filename = fileSystem.FindFirstEx(input, args.Arg(2), out FileFindHandle_t findHandle);
+		ReadOnlySpan<char> filename = g_pFileSystem.FindFirstEx(input, args.Arg(2), out FileFindHandle_t findHandle);
 		while (!filename.IsEmpty) {
 			Msg(filename);
 			Msg("\n");
-			filename = fileSystem.FindNext(findHandle);
+			filename = g_pFileSystem.FindNext(findHandle);
 		}
-		fileSystem.FindClose(findHandle);
+		g_pFileSystem.FindClose(findHandle);
 	}
 	[ConCommand]
-	void path(in TokenizedCommand args) {
-		fileSystem.PrintSearchPaths();
+	static void path(in TokenizedCommand args) {
+		g_pFileSystem.PrintSearchPaths();
 	}
 
 	[ConCommand(helpText: "Show all files currently opened by the engine.")]
-	void fs_printopenfiles() {
-		fileSystem.PrintOpenedFiles();
+	static void fs_printopenfiles() {
+		g_pFileSystem.PrintOpenedFiles();
 	}
 
 	[ConCommand(helpText: "Set the filesystem warning level.")]
-	void fs_warning_level(in TokenizedCommand args) {
+	static void fs_warning_level(in TokenizedCommand args) {
 		if (args.ArgC() != 2) {
 			Warning("\"fs_warning_level n\" where n is one of:\n");
 			Warning("\t0:\tFILESYSTEM_WARNING_QUIET\n");
@@ -211,7 +209,7 @@ public class FileSystem(IFileSystem fileSystem, IServiceProvider services)
 				return;
 		}
 
-		fileSystem.SetWarningLevel((FileWarningLevel)level);
+		g_pFileSystem.SetWarningLevel((FileWarningLevel)level);
 	}
 
 }

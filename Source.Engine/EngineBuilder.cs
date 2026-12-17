@@ -136,37 +136,13 @@ public class EngineBuilder(ICommandLine cmdLine) : ServiceCollection
 						 // We got the ICommandLine from EngineBuilder, insert it into the app system
 		ConVar.Register = ConVar_Register;
 		this.AddSingleton(cmdLine);
-		// Internal methods. These are class instances for better restart
-		// support, and I feel like every time I try this, I end up getting
-		// "static creep" where I start to revert like a primate into using
-		// static singletons/god classes - if we're gonna use DI we might as
-		// well go all the way with it...
-		this.AddSingleton<Cbuf>();
-		this.AddSingleton<CL>();
-		this.AddSingleton<Cmd>();
-		this.AddSingleton<Common>();
-		this.AddSingleton<Con>();
 		this.AddSingleton<Cvar>();
 		this.AddSingleton<CvarUtilities>();
-		this.AddSingleton<ED>();
-		this.AddSingleton<FileSystem>();
-		this.AddSingleton<Key>();
-		this.AddSingleton<Host>();
-		this.AddSingleton<MatSysInterface>();
 		this.AddSingleton<MaterialSystem_Config>();
-		this.AddSingleton<Net>();
 		this.AddKeyedSingleton<NetworkStringTableContainer>(Realm.Client);
 		this.AddKeyedSingleton(typeof(INetworkStringTableContainer), Realm.Client, (x, _) => x.GetRequiredKeyedService<NetworkStringTableContainer>(Realm.Client));
 		this.AddKeyedSingleton<NetworkStringTableContainer>(Realm.Server);
 		this.AddKeyedSingleton(typeof(INetworkStringTableContainer), Realm.Server, (x, _) => x.GetRequiredKeyedService<NetworkStringTableContainer>(Realm.Server));
-		this.AddSingleton<Render>();
-		this.AddSingleton<RenderUtils>();
-		this.AddSingleton<Scr>();
-		this.AddSingleton<Shader>();
-		this.AddSingleton<Sound>();
-		this.AddSingleton<SV>();
-		this.AddSingleton<Sys>();
-		this.AddSingleton<View>();
 		this.AddSingleton<IVEfx, VEfx>();
 		this.AddSingleton<IServerPluginHelpers, ServerPlugin>(_ => g_pServerPluginHandler);
 		// Engine components that we provide.
@@ -175,9 +151,8 @@ public class EngineBuilder(ICommandLine cmdLine) : ServiceCollection
 		this.AddSingleton<IHostState, HostState>();
 		this.AddSingleton<CommonHostState>();
 		this.AddSingleton<EngineParms>();
-		this.AddSingleton<ClientDLL>();
 		this.AddSingleton<IVideoMode, VideoMode_MaterialSystem>();
-		this.AddSingleton<IRender, Render>(x => x.GetRequiredService<Render>());
+		this.AddSingleton<IRender, EngineRenderer>();
 		this.AddSingleton<IRegistry, Registry>();
 #if GMOD_DLL
 		this.AddSingleton<Source.Common.GarrysMod.IGet, GarrysMod.Get>();
@@ -211,7 +186,6 @@ public class EngineBuilder(ICommandLine cmdLine) : ServiceCollection
 		this.AddSingleton<IServerPluginHelpers, ServerPlugin>(x => x.GetRequiredService<ServerPlugin>());
 		this.AddSingleton<IUniformRandomStream, UniformRandomStream>();
 		this.AddSingleton<ISoundServices, EngineSoundServices>();
-		this.AddSingleton<DtCommonEng>();
 		this.AddSingleton<EngineToolImpl>();
 		this.AddSingleton<IEngineToolInternal>(x => x.GetRequiredService<EngineToolImpl>());
 		this.AddSingleton<IEngineTool>(x => x.GetRequiredService<EngineToolImpl>());

@@ -119,6 +119,8 @@ public class Texture(MaterialSystem materials) : ITextureInternal
 
 	public void DecrementReferenceCount() => Interlocked.Decrement(ref RefCount);
 
+	public int GetReferenceCount() => RefCount;
+
 	public bool IsCubeMap() => ((TextureFlags)Flags & TextureFlags.EnvMap) != 0;
 	public bool IsError() => ((InternalTextureFlags)InternalFlags & InternalTextureFlags.Error) != 0;
 	public bool IsMipmapped() => ((TextureFlags)Flags & TextureFlags.NoMip) == 0;

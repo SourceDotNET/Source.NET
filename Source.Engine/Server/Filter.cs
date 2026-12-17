@@ -20,8 +20,7 @@ public struct UserFilter {
 	public TimeUnit_t BanTime;
 }
 
-[EngineComponent]
-public class Filter(Host Host)
+public static class Filter
 {
 	public const int MAX_IPFILTERS = 32768;
 	public const int MAX_USERFILTERS	    = 32768;
@@ -32,10 +31,10 @@ public class Filter(Host Host)
 	public const string STEAM_PREFIX = "STEAM_";
 	
 	static ConVar sv_filterban = new("sv_filterban", "1", 0, "Set packet filtering by IP mode");
-	readonly List<IPFilter> IPFilters = [];
-	readonly List<UserFilter> UserFilters = [];
+	static readonly List<IPFilter> IPFilters = [];
+	static readonly List<UserFilter> UserFilters = [];
 
-	public bool IsUserBanned(USERID userid) {
+	public static bool IsUserBanned(USERID userid) {
 		if (sv_filterban.GetInt() == 0)
 			return false;
 

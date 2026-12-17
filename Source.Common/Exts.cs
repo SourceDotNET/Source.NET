@@ -2,7 +2,6 @@
 
 using K4os.Hash.xxHash;
 
-using Microsoft.Extensions.DependencyInjection;
 
 using Source.Common;
 using Source.Common.Engine;
@@ -13,7 +12,6 @@ using Source.Common.Utilities;
 using System.Buffers;
 using System.Collections;
 using System.Collections.Concurrent;
-using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
@@ -23,7 +21,6 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime;
 using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -800,61 +797,6 @@ public static class ClassUtils
 		T[] ret = new T[length];
 		ClearInstantiatedReferences(ret);
 		return ret;
-	}
-
-	private static bool ParametersMatch(ParameterInfo[] parameters, ImmutableArray<Type> argTypes) {
-		if (parameters.Length != argTypes.Length)
-			return false;
-
-		for (int i = 0; i < parameters.Length; i++) {
-			Type paramType = parameters[i].ParameterType;
-			Type argType = argTypes[i];
-
-			// Allow for null arguments and assignable types
-			if (argType == typeof(object))
-				continue;
-
-			if (!paramType.IsAssignableFrom(argType))
-				return false;
-		}
-
-		return true;
-	}
-
-	public static T? InitSubsystem<T>(this IEngineAPI api, params object?[] parms) where T : class
-		=> InitSubsystem<T>(api, out _, parms);
-	public static T? InitSubsystem<T>(this IEngineAPI api, out string? error, params object?[] parms)
-		where T : class {
-		// Argument types for the method call.
-		var argTypes = parms.Select(arg => arg?.GetType() ?? typeof(object)).ToImmutableArray();
-		// The instance from IEngineAPI
-		var instance = api.GetRequiredService<T>();
-		// Find a method that has
-		//     1. "Init" as the name.
-		//     2. Matches the parameters the callee provided.
-		var method = instance.GetType()
-			.GetMethods()
-			.Where(x => x.Name == "Init")
-			.FirstOrDefault(m => ParametersMatch(m.GetParameters(), argTypes));
-		// If the method returns booleans, return whatever the call provides
-		if (method != null && method.ReturnType == typeof(bool)) {
-			bool ok = (bool)(method.Invoke(instance, parms) ?? true);
-			error = ok ? null : $"The subsystem '{typeof(T).Name}' failed to initialize.";
-			return ok ? instance : null;
-		}
-		// Method invoke, return true
-		try {
-			method?.Invoke(instance, parms);
-		}
-		// If we don't do this try catch block then we don't get the inner exception in call stacks
-		// and instead get the call stack of the target invocation exception (which is pretty useless
-		// in this case)
-		catch (TargetInvocationException ex) when (ex.InnerException != null) {
-			ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
-			throw;
-		}
-		error = null;
-		return instance;
 	}
 
 	// Some methods for reading binary data into arrays/value references

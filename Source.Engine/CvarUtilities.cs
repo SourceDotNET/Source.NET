@@ -8,7 +8,7 @@ using System.Text;
 
 namespace Source.Engine;
 
-public class CvarUtilities(ICvar cvar, Host Host, Cmd cmd)
+public class CvarUtilities(ICvar cvar)
 {
 	public static void ConVarNetworkChangeCallback(IConVar conVar, in ConVarChangeContext ctx) {
 		ConVar var = (ConVar)conVar;
@@ -114,12 +114,12 @@ public class CvarUtilities(ICvar cvar, Host Host, Cmd cmd)
 		}
 
 		if (v.IsFlagSet(FCvar.Replicated)) {
-			if (!sv.IsActive() && !sv.IsLoading() && (cmd.Source == CommandSource.Command) && cl.IsConnected()) {
+			if (!sv.IsActive() && !sv.IsLoading() && (Cmd.Source == CommandSource.Command) && cl.IsConnected()) {
 				Dbg.ConMsg($"Can't change replicated ConVar {v.GetName()} from console of client, only server operator can change its value\n");
 				return true;
 			}
 
-			Dbg.Assert(cmd.Source != CommandSource.Client);
+			Dbg.Assert(Cmd.Source != CommandSource.Client);
 		}
 
 		const int LEN_REMAINING = 1024;

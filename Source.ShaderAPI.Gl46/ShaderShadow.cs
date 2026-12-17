@@ -429,6 +429,10 @@ public class ShadowStateGl46 : IShaderShadow
 		else
 			State.SRGBWriteEnable = false;
 	}
+
+	public void ClearContextData(){
+		ContextData = null;
+	}
 }
 
 internal sealed class ShaderComboState(IShaderSystemInternal shaders, ShaderType type)

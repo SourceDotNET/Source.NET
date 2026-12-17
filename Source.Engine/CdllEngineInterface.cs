@@ -25,9 +25,8 @@ using System.Numerics;
 namespace Source.Engine;
 
 #if !SWDS
-public class EngineClient(Cbuf Cbuf, Scr Scr, Con Con, Key Key, IGame game, Host Host,
-							MaterialSystem_Config MaterialSystemConfig,
-							MatSysInterface MatSys, ModelLoader modelloader, CL CL, Cmd Cmd, Render Render) : IEngineClient
+public class EngineClient(IGame game,
+							MaterialSystem_Config MaterialSystemConfig, ModelLoader modelloader) : IEngineClient
 {
 	public ReadOnlySpan<char> Key_LookupBinding(ReadOnlySpan<char> binding) => Key.NameForBinding(binding);
 	public void GetMainMenuBackgroundName(Span<char> dest) {
@@ -158,7 +157,7 @@ public class EngineClient(Cbuf Cbuf, Scr Scr, Con Con, Key Key, IGame game, Host
 	}
 
 	public float GetScreenAspectRatio() {
-		return MatSys.GetScreenAspect();
+		return MatSysInterface.GetScreenAspect();
 	}
 
 	public bool IsPlayingDemo() => false; // Demos arent implemented yet
@@ -264,7 +263,7 @@ public class EngineClient(Cbuf Cbuf, Scr Scr, Con Con, Key Key, IGame game, Host
 	}
 
 	public void Sound_ExtraUpdate() {
-		Host.Sound.ExtraUpdate();
+		Sound.ExtraUpdate();
 	}
 
 	public ReadOnlySpan<char> GetGameDirectory() {
@@ -294,7 +293,7 @@ public class EngineClient(Cbuf Cbuf, Scr Scr, Con Con, Key Key, IGame game, Host
 	public void ComputeDynamicLighting(in Vector3 pt, in Vector3 normal, out Vector3 color) => Render.ComputeDynamicLighting(pt, normal, out color);
 
 	public void GetAmbientLightColor(out Vector3 color) {
-		BSPDWorldLight? worldLight = ((Render)g_EngineRenderer).FindAmbientLight();
+		BSPDWorldLight? worldLight = Render.FindAmbientLight();
 		if (worldLight == null)
 			color = new(0, 0, 0);
 		else

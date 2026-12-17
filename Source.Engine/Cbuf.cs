@@ -291,27 +291,22 @@ public class CommandBuffer
 	public bool IsWaitEnabled() => waitEnabled;
 }
 
-public class Cbuf(IServiceProvider provider)
+public static class Cbuf
 {
-	public readonly CommandBuffer Buffer = new();
-
-	Cmd Cmd;
-	Host Host;
+	public static readonly CommandBuffer Buffer = new();
 
 	static bool WarnedOutsideMainThread;
 
-	public void Init() {
-		Cmd = provider.GetRequiredService<Cmd>();
-		Host = provider.GetRequiredService<Host>();
+	public static void Init() {
 		Buffer.SetWaitDelayTime(1);
 	}
-	public void Shutdown() { }
+	public static void Shutdown() { }
 
-	public void ExecuteCommand(ref TokenizedCommand command, CommandSource source, int clientSlot = -1) {
+	public static void ExecuteCommand(ref TokenizedCommand command, CommandSource source, int clientSlot = -1) {
 		Cmd.ExecuteCommand(ref command, source);
 	}
 
-	public void AddText(ReadOnlySpan<char> text) {
+	public static void AddText(ReadOnlySpan<char> text) {
 		lock (Buffer) {
 			if (!Buffer.AddText(text))
 				Dbg.ConMsg("Cbuf_AddText: buffer overflow\n");
@@ -319,7 +314,7 @@ public class Cbuf(IServiceProvider provider)
 	}
 
 #if GMOD_DLL
-	public void AddRawText(ReadOnlySpan<char> text) {
+	public static void AddRawText(ReadOnlySpan<char> text) {
 		lock (Buffer) {
 			if (!Buffer.AddRawText(text))
 				Dbg.ConWarning("Cbuf_AddRawText: buffer overflow\n");
@@ -327,14 +322,14 @@ public class Cbuf(IServiceProvider provider)
 	}
 #endif
 
-	public void InsertText(ReadOnlySpan<char> text) {
+	public static void InsertText(ReadOnlySpan<char> text) {
 		lock (Buffer) {
 			Dbg.Assert(Buffer.IsProcessingCommands());
 			AddText(text);
 		}
 	}
 
-	public void Execute() {
+	public static void Execute() {
 		if (!ThreadInMainThread()) {
 			Dbg.Warning("Executing command outside main loop thread\n");
 			if (!WarnedOutsideMainThread) {
@@ -362,11 +357,11 @@ public class Cbuf(IServiceProvider provider)
 
 	public const string CMDSTR_ADD_EXECUTION_MARKER = "[$&*,`]";
 	public const int MAX_EXECUTION_MARKERS = 2048;
-	List<int> ExecutionMarkers = [];
-	public bool HasRoomForExecutionMarkers(int executionMarkersCount) {
+	static List<int> ExecutionMarkers = [];
+	public static bool HasRoomForExecutionMarkers(int executionMarkersCount) {
 		return ExecutionMarkers.Count + executionMarkersCount < MAX_EXECUTION_MARKERS;
 	}
-	public bool AddTextWithMarkers(CmdExecutionMarker markerLeft, ReadOnlySpan<char> text, CmdExecutionMarker markerRight) {
+	public static bool AddTextWithMarkers(CmdExecutionMarker markerLeft, ReadOnlySpan<char> text, CmdExecutionMarker markerRight) {
 		if (!HasRoomForExecutionMarkers(2)) {
 			Dbg.ConMsg("Cbuf_AddTextWithMarkers: execution marker overflow\n");
 			return false;
@@ -397,7 +392,7 @@ public class Cbuf(IServiceProvider provider)
 		}
 	}
 
-	private bool AddExecutionMarker(CmdExecutionMarker marker, ReadOnlySpan<char> markerCode) {
+	private static bool AddExecutionMarker(CmdExecutionMarker marker, ReadOnlySpan<char> markerCode) {
 		if (marker == CmdExecutionMarker.EnableServerCanExecute) {
 			Buffer.SetWaitEnabled(false);
 		}
@@ -408,9 +403,9 @@ public class Cbuf(IServiceProvider provider)
 		return Buffer.AddText(markerCode);
 	}
 
-	public bool FindAndRemoveExecutionMarker(int code) => ExecutionMarkers.Remove(code);
+	public static bool FindAndRemoveExecutionMarker(int code) => ExecutionMarkers.Remove(code);
 
-	public int CreateExecutionMarker() {
+	public static int CreateExecutionMarker() {
 		if (ExecutionMarkers.Count >= MAX_EXECUTION_MARKERS)
 			Host.Error("CreateExecutionMarker called, but the max has already been reached.");
 
@@ -453,7 +448,7 @@ public class Cbuf(IServiceProvider provider)
 		return true;
 	}
 
-	internal void Clear() {
+	internal static void Clear() {
 		Init();
 	}
 }

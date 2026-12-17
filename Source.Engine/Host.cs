@@ -42,14 +42,14 @@ public class CommonHostState
 	}
 }
 
-public partial class Host
+public static partial class Host
 {
-	public int TimeToTicks(TimeUnit_t dt) => (int)(0.5 + dt / host_state.IntervalPerTick);
-	public TimeUnit_t TicksToTime(int dt) => host_state.IntervalPerTick * dt;
+	public static int TimeToTicks(TimeUnit_t dt) => (int)(0.5 + dt / host_state.IntervalPerTick);
+	public static TimeUnit_t TicksToTime(int dt) => host_state.IntervalPerTick * dt;
 
-	public string GetCurrentMod() => host_parms.Mod;
-	public string GetCurrentGame() => host_parms.Game;
-	public string GetBaseDirectory() => host_parms.BaseDir;
+	public static string GetCurrentMod() => host_parms.Mod;
+	public static string GetCurrentGame() => host_parms.Game;
+	public static string GetBaseDirectory() => host_parms.BaseDir;
 
 	public static readonly ConVar host_name = new("hostname", "", 0, "Hostname for server.");
 	public static readonly ConVar host_map = new("host_map", "", 0, "Current map name.");
@@ -57,60 +57,33 @@ public partial class Host
 	public static readonly ConVar host_timescale = new("host_timescale", "1.0", FCvar.Replicated, "Prescale the clock by this amount.");
 	public static readonly ConVar host_limitlocal = new("host_limitlocal", "0", 0, "Apply cl_cmdrate and cl_updaterate to loopback connection");
 
-#pragma warning disable CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
 	public static GameClient? Client;
-	public ClientGlobalVariables clientGlobalVariables = null!;
-	public CL CL = null!;
-	public MatSysInterface MatSysInterface = null!;
-	public IModelLoader modelloader = null!;
-	public SV SV = null!;
-	public ServerGlobalVariables serverGlobalVariables = null!;
-	public Cbuf Cbuf = null!;
-	public Cmd Cmd = null!;
-	public Con Con = null!;
-	public Key Key = null!;
-#if !SWDS
-	public EngineVGui EngineVGui = null!;
-#endif
-	public Cvar Cvar = null!;
-	public View View = null!;
-	public Render Render = null!;
-	public Common Common = null!;
-	public IEngine Engine = null!;
-	public Scr Scr = null!;
-	public Net Net = null!;
-	public Sys Sys = null!;
-	public ISoundServices soundServices = null!;
-	public ClientDLL ClientDLL = null!;
-	public Sound Sound = null!;
-	public IHostState HostState = null!;
-	public IBaseClientDLL? clientDLL;
-	public IGameEventManager2 GameEventManager = null!;
-	public IServerGameDLL? serverDLL;
-#pragma warning restore CS8618 // Non-nullable field must contain a non-null value when exiting constructor. Consider adding the 'required' modifier or declaring as nullable.
+	public static IEngine Engine = null!;
+	public static IHostState HostState = null!;
+	public static IServerGameDLL? serverDLL;
 
-	public bool Initialized;
-	public TimeUnit_t Time;
-	public TimeUnit_t FrameTime;
-	public TimeUnit_t FrameTimeUnbounded;
-	public TimeUnit_t FrameTimeStandardDeviation;
-	public TimeUnit_t RealTime;
-	public TimeUnit_t IdealTime;
-	public TimeUnit_t NextTick;
-	public TimeUnit_t[] JitterHistory = new TimeUnit_t[128];
-	public int JitterHistoryPos;
-	public long FrameCount;
-	public int HunkLevel;
-	public int FrameTicks;
-	public int TickCount;
-	public int CurrentFrameTick;
+	public static bool Initialized;
+	public static TimeUnit_t Time;
+	public static TimeUnit_t FrameTime;
+	public static TimeUnit_t FrameTimeUnbounded;
+	public static TimeUnit_t FrameTimeStandardDeviation;
+	public static TimeUnit_t RealTime;
+	public static TimeUnit_t IdealTime;
+	public static TimeUnit_t NextTick;
+	public static TimeUnit_t[] JitterHistory = new TimeUnit_t[128];
+	public static int JitterHistoryPos;
+	public static long FrameCount;
+	public static int HunkLevel;
+	public static int FrameTicks;
+	public static int TickCount;
+	public static int CurrentFrameTick;
 
-	public int NumTicksLastFrame;
-	public TimeUnit_t RemainderLastFrame;
-	public TimeUnit_t PrevRemainderLastFrame;
-	public TimeUnit_t LastFrameTime;
+	public static int NumTicksLastFrame;
+	public static TimeUnit_t RemainderLastFrame;
+	public static TimeUnit_t PrevRemainderLastFrame;
+	public static TimeUnit_t LastFrameTime;
 
-	public bool IsSinglePlayerGame() {
+	public static bool IsSinglePlayerGame() {
 		if (sv.IsActive())
 			return !sv.IsMultiplayer();
 		else
@@ -119,7 +92,7 @@ public partial class Host
 
 	const TimeUnit_t MAX_FRAMETIME = 0.1;
 
-	void AccumulateTime(TimeUnit_t dt) {
+	static void AccumulateTime(TimeUnit_t dt) {
 		RealTime += dt;
 		FrameTime = dt;
 		FrameTimeUnbounded = FrameTime;
@@ -130,12 +103,12 @@ public partial class Host
 			FrameTime = Math.Min(FrameTime, MAX_FRAMETIME * fullscale);
 		}
 
-		soundServices.SetSoundFrametime(dt, FrameTime);
+		g_SoundServices.SetSoundFrametime(dt, FrameTime);
 	}
 
-	internal int gHostSpawnCount;
+	internal static int gHostSpawnCount;
 
-	public int GetServerCount() {
+	public static int GetServerCount() {
 		if (cl.SignOnState >= SignOnState.New)
 			return cl.ServerCount;
 		else if (sv.State >= ServerState.Loading)
@@ -144,7 +117,7 @@ public partial class Host
 		return gHostSpawnCount;
 	}
 
-	void _SetGlobalTime() {
+	static void _SetGlobalTime() {
 		serverGlobalVariables.RealTime = RealTime;
 		serverGlobalVariables.FrameCount = FrameCount;
 		serverGlobalVariables.AbsoluteFrameTime = FrameTime;
@@ -158,10 +131,10 @@ public partial class Host
 #endif
 	}
 
-	TimeUnit_t Remainder;
-	public TimeUnit_t FramesPerSecond;
+	static TimeUnit_t Remainder;
+	public static TimeUnit_t FramesPerSecond;
 
-	void _RunFrame(TimeUnit_t time) {
+	static void _RunFrame(TimeUnit_t time) {
 		int numticks;
 		TimeUnit_t prevRemainder;
 		bool shouldRender;
@@ -213,7 +186,7 @@ public partial class Host
 
 			if (!EngineThreads.IsEngineThreaded()) {
 #if !SWDS
-				clientDLL?.IN_SetSampleTime(FrameTime);
+				g_ClientDLL?.IN_SetSampleTime(FrameTime);
 				clientGlobalVariables.SimTicksThisFrame = 1;
 #endif
 
@@ -309,13 +282,13 @@ public partial class Host
 	}
 	const TimeUnit_t FPS_AVG_FRAC = 0.9;
 
-	private void PostFrameRate(TimeUnit_t frameTime) {
+	private static void PostFrameRate(TimeUnit_t frameTime) {
 		frameTime = Math.Clamp(frameTime, 0.0001, 1.0);
 		TimeUnit_t fps = 1.0 / frameTime;
 		FramesPerSecond = FramesPerSecond * FPS_AVG_FRAC + (1.0 - FPS_AVG_FRAC) * fps;
 	}
 
-	public void GetHostInfo(out float fps, out int active, out int maxPlayers, Span<char> map) {
+	public static void GetHostInfo(out float fps, out int active, out int maxPlayers, Span<char> map) {
 		int clients = sv.GetNumClients();
 
 		fps = (float)FramesPerSecond;
@@ -327,34 +300,34 @@ public partial class Host
 		maxPlayers = sv.GetMaxClients();
 	}
 
-	private void UpdateMapList() {
+	private static void UpdateMapList() {
 
 	}
 
-	private void Speeds() {
+	private static void Speeds() {
 
 	}
 
-	public void UpdateScreen() {
+	public static void UpdateScreen() {
 		Scr.UpdateScreen();
 	}
 
-	private void _RunFrame_Render() {
+	private static void _RunFrame_Render() {
 		UpdateScreen();
 		CL.DecayLights();
 	}
 
-	private void _RunFrame_Sound() {
+	private static void _RunFrame_Sound() {
 		UpdateSounds();
 	}
 
-	AudioState audioState;
+	static AudioState audioState;
 
-	public void SetAudioState(in AudioState state) => audioState = state;
+	public static void SetAudioState(in AudioState state) => audioState = state;
 
 #if !SWDS
 	[ConCommand(helpText: "Fade client volume.", flags: FCvar.ServerCanExecute)]
-	void soundfade(in TokenizedCommand args) {
+	static void soundfade(in TokenizedCommand args) {
 		if (args.ArgC() != 3 && args.ArgC() != 5) {
 			Msg("soundfade <percent> <hold> [<out> <int>]\n");
 			return;
@@ -376,7 +349,7 @@ public partial class Host
 #endif
 
 	[ConCommand("snd_restart", "Restart sound system.")]
-	public void Snd_Restart_f() {
+	public static void Snd_Restart_f() {
 #if !SWDS
 		Span<char> szVoiceCodec = stackalloc char[MAX_PATH];
 		szVoiceCodec.Clear();
@@ -413,7 +386,7 @@ public partial class Host
 #endif
 	}
 
-	public void UpdateSounds() {
+	public static void UpdateSounds() {
 		if (cl.IsActive()) {
 			Sound.Update(in audioState);
 		}
@@ -422,13 +395,13 @@ public partial class Host
 		}
 	}
 
-	public void SetClientInSimulation(bool inSimulation) {
+	public static void SetClientInSimulation(bool inSimulation) {
 		cl.InSimulation = inSimulation || cl.IsPaused();
 		clientGlobalVariables.CurTime = cl.GetTime();
 		clientGlobalVariables.FrameTime = cl.GetFrameTime();
 	}
 
-	private void _RunFrame_Client(bool finalTick) {
+	private static void _RunFrame_Client(bool finalTick) {
 #if !SWDS
 		CL.ReadPackets(finalTick);
 		CL.ProcessVoiceData();
@@ -441,15 +414,15 @@ public partial class Host
 #endif
 	}
 
-	private void _RunFrame_Server(bool finalTick) {
+	private static void _RunFrame_Server(bool finalTick) {
 		SV.Frame(finalTick);
 	}
 
-	private bool input_firstFrame = true;
+	private static bool input_firstFrame = true;
 
-	public bool LowViolence { get; set; } = false;
+	public static bool LowViolence { get; set; } = false;
 
-	private void _RunFrame_Input(TimeUnit_t accumulatedExtraSamples, bool finalTick) {
+	private static void _RunFrame_Input(TimeUnit_t accumulatedExtraSamples, bool finalTick) {
 		if (input_firstFrame) {
 			input_firstFrame = false;
 			// test script?
@@ -462,34 +435,31 @@ public partial class Host
 #endif
 	}
 
-	public void RunFrame(TimeUnit_t frameTime) {
+	public static void RunFrame(TimeUnit_t frameTime) {
 		_RunFrame(frameTime);
 	}
 
-	public void PostInit() {
+	public static void PostInit() {
 		if (SV.ServerGameDLL != null)
 			SV.ServerGameDLL.PostInit();
 		serverDLL = SV.ServerGameDLL;
 
-		var clientDLL = services.GetService<IBaseClientDLL>();
-		if (clientDLL != null)
-			clientDLL.PostInit();
-		this.clientDLL = clientDLL;
+		g_ClientDLL?.PostInit();
 	}
 
-	IInputSystem? inputSystem { get => field ??= services.GetService<IInputSystem>(); }
+	static IInputSystem? inputSystem { get => field ??= OptionalSingleton<IInputSystem>(); }
 
-	bool ConfigCfgExecuted = false;
-	public void ReadConfiguration() {
+	static bool ConfigCfgExecuted = false;
+	public static void ReadConfiguration() {
 		if (sv.IsDedicated())
 			return;
 
-		if (fileSystem == null)
+		if (g_pFileSystem == null)
 			Sys.Error("Host_ReadConfiguration:  g_pFileSystem == NULL\n");
 
 		bool saveconfig = false;
 
-		if (fileSystem!.FileExists("cfg/config.cfg", "MOD"))
+		if (g_pFileSystem.FileExists("cfg/config.cfg", "MOD"))
 			Cbuf.AddText("exec config.cfg\n");
 		else {
 			Cbuf.AddText("exec config_default.cfg\n");
@@ -535,11 +505,11 @@ public partial class Host
 	];
 #endif
 
-	private void SetupNewBindings() {
+	private static void SetupNewBindings() {
 #if !SWDS
 		const string filename = "scripts\\newbindings.txt";
 		KeyValues newBindingsData = new(filename);
-		if (!newBindingsData.LoadFromFile(fileSystem, filename))
+		if (!newBindingsData.LoadFromFile(g_pFileSystem, filename))
 			return;
 
 		for (KeyValues? subKey = newBindingsData.GetFirstTrueSubKey(); subKey != null; subKey = subKey.GetNextTrueSubKey()) {
@@ -591,7 +561,7 @@ public partial class Host
 #endif
 	}
 
-	private void BindNewBinding(string idealKey, string binding) {
+	private static void BindNewBinding(string idealKey, string binding) {
 #if GMOD_DLL
 		if (idealKey.AsSpan().IndexOfAny(";\"\n\r") >= 0 || binding.AsSpan().IndexOfAny(";\"\n\r") >= 0)
 			return;
@@ -599,9 +569,9 @@ public partial class Host
 		Cbuf.AddText($"bind \"{idealKey}\" \"{binding}\"");
 	}
 
-	private void UseDefaultBindings() {
+	private static void UseDefaultBindings() {
 		const string fileName = "scripts/kb_def.lst";
-		using IFileHandle? f = fileSystem.Open(fileName, FileOpenOptions.Read);
+		using IFileHandle? f = g_pFileSystem.Open(fileName, FileOpenOptions.Read);
 		if (f == null) {
 #if GMOD_DLL
 			ConMsg("Couldn't open kb_def.lst\n");
@@ -631,14 +601,14 @@ public partial class Host
 		}
 	}
 
-	private void SetupDefaultAskConnectAcceptKey() {
+	private static void SetupDefaultAskConnectAcceptKey() {
 		if (Key.NameForBinding("askconnect_accept").IsEmpty) {
 			if (Key.BindingForKey(ButtonCode.KeyF3) == null)
 				Key.SetBinding(ButtonCode.KeyF3, "askconnect_accept");
 		}
 	}
 
-	public void WriteConfiguration(ReadOnlySpan<char> filename = default, bool allVars = false) {
+	public static void WriteConfiguration(ReadOnlySpan<char> filename = default, bool allVars = false) {
 #if !GMOD_DLL
 		bool isUserRequested = !filename.IsEmpty;
 #endif
@@ -667,8 +637,8 @@ public partial class Host
 		MatSysInterface.UpdateMaterialSystemConfig();
 
 		string fileName = $"cfg/{filename}";
-		fileSystem.CreateDirHierarchy("cfg", "MOD");
-		if (fileSystem.FileExists(fileName, "MOD") && !fileSystem.IsFileWritable(fileName, "MOD")) {
+		g_pFileSystem.CreateDirHierarchy("cfg", "MOD");
+		if (g_pFileSystem.FileExists(fileName, "MOD") && !g_pFileSystem.IsFileWritable(fileName, "MOD")) {
 			ConMsg($"Config file {fileName} is read-only!!\n");
 			return;
 		}
@@ -677,10 +647,10 @@ public partial class Host
 		configBuff.Append("unbindall\n");
 
 		Key.WriteBindings(configBuff);
-		services.GetRequiredService<CvarUtilities>().WriteVariables(configBuff, allVars);
+		cv.WriteVariables(configBuff, allVars);
 
 #if !SWDS
-		if (clientDLL != null && clientDLL.IN_IsKeyDown("in_jlook", out bool down) && down)
+		if (g_ClientDLL != null && g_ClientDLL.IN_IsKeyDown("in_jlook", out bool down) && down)
 			configBuff.Append("+jlook\n");
 #endif
 
@@ -688,18 +658,18 @@ public partial class Host
 			return;
 
 		// todo: see if we are doing the steam cloud logic
-		fileSystem.WriteFile(fileName, "MOD", Encoding.UTF8.GetBytes(configBuff.ToString()));
+		g_pFileSystem.WriteFile(fileName, "MOD", Encoding.UTF8.GetBytes(configBuff.ToString()));
 
 		ConMsg($"Host_WriteConfiguration: Wrote {fileName}\n");
 	}
 
 #if GMOD_DLL
 	[ConCommand(helpText: "Write Lua-defined FCVAR_ARCHIVE convars to disk.")]
-	void host_writeconfig_lua() => get.LuaConVars()?.SaveManagedConVars();
+	static void host_writeconfig_lua() => get.LuaConVars()?.SaveManagedConVars();
 #endif
 
 	[ConCommand(helpText: "Store current settings to config.cfg (or specified .cfg file).")]
-	void host_writeconfig(in TokenizedCommand args) {
+	static void host_writeconfig(in TokenizedCommand args) {
 #if GMOD_DLL
 		if (args.ArgC() >= 3) {
 			ConMsg("Usage:  writeconfig <filename.cfg>\n");
@@ -741,9 +711,9 @@ public partial class Host
 #endif
 	}
 
-	public bool IsSecureServerAllowed() => true;
+	public static bool IsSecureServerAllowed() => true;
 
-	public void Init(bool dedicated) {
+	public static void Init(bool dedicated) {
 		RealTime = 0;
 		IdealTime = 0;
 
@@ -752,33 +722,17 @@ public partial class Host
 
 		host_state.IntervalPerTick = DEFAULT_TICK_INTERVAL;
 
-		Engine = services.GetRequiredService<IEngine>();
-		var engineAPI = services.GetRequiredService<IEngineAPI>();
-		var hostState = services.GetRequiredService<IHostState>();
-		Sys = services.GetRequiredService<Sys>();
+		Engine = Singleton<IEngine>();
+		HostState = Singleton<IHostState>();
 
-		clientGlobalVariables = services.GetRequiredService<ClientGlobalVariables>();
-		serverGlobalVariables = services.GetRequiredService<ServerGlobalVariables>();
-
-		Con = engineAPI.InitSubsystem<Con>()!;
-		Cbuf = engineAPI.InitSubsystem<Cbuf>()!;
-		Cmd = engineAPI.InitSubsystem<Cmd>()!;
-		Cvar = engineAPI.InitSubsystem<Cvar>()!;
-		Cvar.Changed += CvarUtilities.ConVarNetworkChangeCallback; // TODO CvarQuery
-		soundServices = engineAPI.GetRequiredService<ISoundServices>();
-#if !SWDS
-		View = engineAPI.InitSubsystem<View>()!;
-#endif
-		Common = engineAPI.InitSubsystem<Common>()!;
-		Key = engineAPI.InitSubsystem<Key>()!;
-		engineAPI.InitSubsystem<Filter>();
-#if !SWDS
-		engineAPI.InitSubsystem<Key>();
-#endif
-		Net = engineAPI.InitSubsystem<Net>(dedicated)!;
-		GameEventManager = engineAPI.InitSubsystem<IGameEventManager2>()!;
+		Con.Init();
+		Cbuf.Init();
+		Cmd.Init();
+		cvar.Changed += CvarUtilities.ConVarNetworkChangeCallback; // TODO CvarQuery
+		Common.Init();
+		Net.Init(dedicated);
+		g_GameEventManager.Init();
 		sv.Init(dedicated);
-		SV = services.GetRequiredService<SV>();
 #if GMOD_DLL
 		g_pFileSystem.SetGet(get);
 		get.Initialize(g_pFileSystem);
@@ -786,16 +740,15 @@ public partial class Host
 		SV.InitGameDLL();
 #if !SWDS
 		if (!dedicated) {
-			CL = engineAPI.InitSubsystem<CL>()!;
-			MatSysInterface = engineAPI.InitSubsystem<MatSysInterface>()!;
-			modelloader = engineAPI.InitSubsystem<IModelLoader>()!;
+			CL.Init();
+			MatSysInterface.Init();
+			modelloader.Init();
 			StaticPropMgr().Init();
-			EngineVGui = engineAPI.InitSubsystem<EngineVGui>()!;
-			ClientDLL = engineAPI.InitSubsystem<ClientDLL>()!;
-			HostState = engineAPI.GetRequiredService<IHostState>();
-			Scr = engineAPI.InitSubsystem<Scr>()!;
-			Render = engineAPI.InitSubsystem<Render>()!;
-			// engineAPI.InitSubsystem<Decal>();
+			EngineVGui().Init();
+			ClientDLL.Init();
+			Scr.Init();
+			Render.Init();
+			// Render.Decal_Init();
 #if GMOD_DLL
 			get.MenuSystem()?.StartLua();
 #endif
@@ -804,9 +757,8 @@ public partial class Host
 			cl.SignOnState = SignOnState.None;
 		}
 #else
-		modelloader = engineAPI.InitSubsystem<IModelLoader>()!;
-		HostState = engineAPI.GetRequiredService<IHostState>();
-		MatSysInterface = engineAPI.InitSubsystem<MatSysInterface>()!;
+		modelloader.Init();
+		MatSysInterface.Init();
 #endif
 #if GMOD_DLL
 		g_pFileSystem.Gamemodes().Refresh();
@@ -814,7 +766,7 @@ public partial class Host
 
 #if !SWDS
 		ReadConfiguration();
-		Sound = engineAPI.InitSubsystem<Sound>()!;
+		Sound.Init();
 #endif
 		Cbuf.AddText("exec valve.rc");
 
@@ -823,12 +775,12 @@ public partial class Host
 		g_Log.Init();
 
 		Initialized = true;
-		hostState.Init();
+		HostState.Init();
 
 		PostInit();
 	}
 
-	public void Shutdown() {
+	public static void Shutdown() {
 		OverlayText.IsDeadFn -= OverlayText_IsDeadFn;
 		OverlayText.SetEndTimeFn -= OverlayText_SetEndTimeFn;
 
@@ -843,13 +795,13 @@ public partial class Host
 #if !SWDS
 		Scr.DisabledForLoading = true;
 		if (!sv.IsDedicated()) {
-			// Decal.Shutdown();
+			// Render.Decal_Shutdown();
 			Render.Shutdown();
 			Scr.Shutdown();
 			Sound.Shutdown();
 			ClientDLL.Shutdown();
 			// TextMessageShutdown();
-			EngineVGui.Shutdown();
+			EngineVGui().Shutdown();
 			g_StaticPropMgr.Shutdown();
 			modelloader.Shutdown();
 			// ShutdownStudioRender();
@@ -859,7 +811,7 @@ public partial class Host
 		else
 #endif
 		{
-			// Decal.Shutdown();
+			// Render.Decal_Shutdown();
 			modelloader.Shutdown();
 			// ShutdownStudioRender();
 			// StaticPropMgr.Shutdown();
@@ -885,13 +837,13 @@ public partial class Host
 		View.Shutdown();
 #endif
 
-		Cvar.Shutdown();
+		((Cvar)cvar).Shutdown();
 		Cmd.Shutdown();
 		Cbuf.Shutdown();
 		Con.Shutdown();
 	}
 
-	private void OverlayText_SetEndTimeFn(OverlayText text, TimeUnit_t duration) {
+	private static void OverlayText_SetEndTimeFn(OverlayText text, TimeUnit_t duration) {
 		text.ServerCount = cl.ServerCount;
 
 		if (duration <= 0.0f) {
@@ -906,7 +858,7 @@ public partial class Host
 			text.EndTime = cl.GetTime() + duration;
 	}
 
-	private bool OverlayText_IsDeadFn(OverlayText text) {
+	private static bool OverlayText_IsDeadFn(OverlayText text) {
 		if (text.ServerCount != cl.ServerCount)
 			return true;
 
@@ -919,13 +871,13 @@ public partial class Host
 		return cl.GetTime() >= text.EndTime;
 	}
 
-	private long GetOverlayTick() {
+	private static long GetOverlayTick() {
 		if (sv.IsActive())
 			return sv.TickCount;
 		return cl.GetClientTickCount();
 	}
 
-	public void Disconnect(bool showMainMenu, ReadOnlySpan<char> reason = default) {
+	public static void Disconnect(bool showMainMenu, ReadOnlySpan<char> reason = default) {
 #if !SWDS
 		if (!sv.IsDedicated())
 			cl.Disconnect(reason, showMainMenu);
@@ -933,20 +885,20 @@ public partial class Host
 		HostState.GameShutdown();
 	}
 
-	public void Disconnect() {
+	public static void Disconnect() {
 		Disconnect(true);
 	}
 
 	[ConCommand(helpText: "Print version info string.")]
-	void version() {
+	static void version() {
 		// todo
 		// We should probably just use the steam inf information. Right now build_number is implemented to use a custom solution in the meantime.
 		// Can we use that + add some custom stuff for Source.NET?
 	}
 
 	[ConCommand]
-	void disconnect(in TokenizedCommand args) {
-		if (clientDLL == null || !clientDLL.DisconnectAttempt()) {
+	static void disconnect(in TokenizedCommand args) {
+		if (g_ClientDLL == null || !g_ClientDLL.DisconnectAttempt()) {
 			string test = args.ArgS(1).ToString();
 			if (string.IsNullOrEmpty(test))
 				Disconnect();
@@ -956,7 +908,7 @@ public partial class Host
 	}
 
 	[ConCommand("pause", "Toggle the server pause state.")]
-	void pause(in TokenizedCommand args, CommandSource source, int clientSlot) {
+	static void pause(in TokenizedCommand args, CommandSource source, int clientSlot) {
 #if !SWDS
 		if (!sv.IsDedicated()) {
 			if (cl.LevelFileName.IsEmpty)
@@ -978,7 +930,7 @@ public partial class Host
 	}
 
 	[ConCommand("setpause", "Set the pause state of the server.")]
-	void setpause(in TokenizedCommand args, CommandSource source, int clientSlot) {
+	static void setpause(in TokenizedCommand args, CommandSource source, int clientSlot) {
 #if !SWDS
 		if (cl.LevelFileName.IsEmpty)
 			return;
@@ -993,7 +945,7 @@ public partial class Host
 	}
 
 	[ConCommand("unpause", "Unpause the game.")]
-	void unpause(in TokenizedCommand args, CommandSource source, int clientSlot) {
+	static void unpause(in TokenizedCommand args, CommandSource source, int clientSlot) {
 #if !SWDS
 		if (cl.LevelFileName.IsEmpty)
 			return;
@@ -1011,11 +963,11 @@ public partial class Host
 		return SV.sv_cheats.GetBool();
 	}
 
-	internal void CheckGore() {
+	internal static void CheckGore() {
 		// todo
 	}
 
-	public bool ChangeLevel(bool loadFromSavedGame, ReadOnlySpan<char> levelName, ReadOnlySpan<char> landmarkName) {
+	public static bool ChangeLevel(bool loadFromSavedGame, ReadOnlySpan<char> levelName, ReadOnlySpan<char> landmarkName) {
 		if (!sv.IsActive()) {
 			Dbg.ConMsg("Only the server may changelevel\n");
 			return false;
@@ -1031,12 +983,12 @@ public partial class Host
 		return true;
 	}
 
-	IEnumerable<string> Map_CompletionFunc(string partial) { // todo: properly implement this once host maplist stuff is done
+	static IEnumerable<string> Map_CompletionFunc(string partial) { // todo: properly implement this once host maplist stuff is done
 		int space = partial.IndexOf(' ');
 		string prefix = space >= 0 ? partial[..(space + 1)] : "map ";
 		string arg = space >= 0 ? partial[(space + 1)..] : "";
 
-		ReadOnlySpan<char> filename = fileSystem.FindFirstEx("maps/*.bsp", null, out FileFindHandle_t findHandle);
+		ReadOnlySpan<char> filename = g_pFileSystem.FindFirstEx("maps/*.bsp", null, out FileFindHandle_t findHandle);
 		while (!filename.IsEmpty) {
 #pragma warning disable CA2014 // Do not use stackalloc in loops
 			ReadOnlySpan<char> mapName = filename.StripExtension(stackalloc char[256]);
@@ -1044,12 +996,12 @@ public partial class Host
 			string name = mapName.SliceNullTerminatedString().ToString();
 			if (name.StartsWith(arg, StringComparison.OrdinalIgnoreCase))
 				yield return prefix + name;
-			filename = fileSystem.FindNext(findHandle);
+			filename = g_pFileSystem.FindNext(findHandle);
 		}
-		fileSystem.FindClose(findHandle);
+		g_pFileSystem.FindClose(findHandle);
 	}
 
-	private void Map_Helper(in TokenizedCommand args, CommandSource source, bool editmode, bool background, bool commentary) {
+	private static void Map_Helper(in TokenizedCommand args, CommandSource source, bool editmode, bool background, bool commentary) {
 		if (source != CommandSource.Command)
 			return;
 
@@ -1112,10 +1064,10 @@ public partial class Host
 	}
 
 #if GMOD_DLL
-	public bool HostingGame;
+	public static bool HostingGame;
 #endif
 
-	public bool NewGame(ReadOnlySpan<char> mapName, bool loadGame, bool backgroundLevel, ReadOnlySpan<char> oldMap = default, ReadOnlySpan<char> landmark = default, bool oldSave = false) {
+	public static bool NewGame(ReadOnlySpan<char> mapName, bool loadGame, bool backgroundLevel, ReadOnlySpan<char> oldMap = default, ReadOnlySpan<char> landmark = default, bool oldSave = false) {
 		Common.TimestampedLog("Host_NewGame");
 		Span<char> previousMapName = stackalloc char[MAX_PATH];
 		host_map.GetString().CopyTo(previousMapName);
@@ -1168,7 +1120,7 @@ public partial class Host
 
 		Common.TimestampedLog("serverGameDLL.LevelInit");
 #if !SWDS
-		EngineVGui.UpdateProgressBar(LevelLoadingProgress.LevelInit);
+		EngineVGui().UpdateProgressBar(LevelLoadingProgress.LevelInit);
 #endif
 
 		serverPluginHandler.LevelInit(mapName, GetCollisionBSPData().MapEntityData, oldMap, landmark, loadGame && !oldSave, backgroundLevel);
@@ -1199,7 +1151,7 @@ public partial class Host
 	}
 
 
-	public EUniverse GetSteamUniverse() {
+	public static EUniverse GetSteamUniverse() {
 #if !SWDS
 		return Steam3Client().SteamUtils()?.GetConnectedUniverse() ?? EUniverse.k_EUniverseInvalid;
 #else
@@ -1212,7 +1164,7 @@ public partial class Host
 
 	static ConVarRef sv_tags;
 	[ConCommand(helpText: "Display map and connection status.")]
-	void status(in TokenizedCommand args, CommandSource source, int clientslot) {
+	static void status(in TokenizedCommand args, CommandSource source, int clientslot) {
 		PrinterFn print;
 		if (source == CommandSource.Command) {
 			if (!sv.IsActive()) {
@@ -1314,7 +1266,7 @@ public partial class Host
 		}
 	}
 
-	private void Status_PrintClient(IClient client, bool showAddress, PrinterFn print) {
+	private static void Status_PrintClient(IClient client, bool showAddress, PrinterFn print) {
 		INetChannelInfo? nci = client.GetNetChannel();
 
 		ReadOnlySpan<char> state = "challenging";
@@ -1349,11 +1301,11 @@ public partial class Host
 		print($"{builder.GetLine()}\n");
 	}
 
-	public void Client_Print(ReadOnlySpan<char> text) {
+	public static void Client_Print(ReadOnlySpan<char> text) {
 		Client?.ClientPrintf(text);
 	}
 
-	public void BuildConVarUpdateMessage(NET_SetConVar convars, FCvar flags, bool nonDefault) {
+	public static void BuildConVarUpdateMessage(NET_SetConVar convars, FCvar flags, bool nonDefault) {
 		int count = CountVariablesWithFlags(flags, nonDefault);
 		if (count <= 0)
 			return;
@@ -1367,7 +1319,7 @@ public partial class Host
 			Sys.Error($"Engine only supported {MAX_CONVARS} ConVars marked {flags}\n");
 		}
 
-		foreach (var var in Cvar.GetCommands()) {
+		foreach (var var in cvar.GetCommands()) {
 			if (var.IsCommand())
 				continue;
 
@@ -1387,7 +1339,7 @@ public partial class Host
 	}
 
 #if GMOD_DLL
-	public void GMOD_BuildConVarUpdateMessage(INetChannel chan, FCvar flags, bool nonDefault) {
+	public static void GMOD_BuildConVarUpdateMessage(INetChannel chan, FCvar flags, bool nonDefault) {
 		int count = CountVariablesWithFlags(flags, nonDefault);
 		if (count <= 0)
 			return;
@@ -1395,7 +1347,7 @@ public partial class Host
 		NET_SetConVar convars = new();
 		count = 0;
 
-		foreach (var var in Cvar.GetCommands()) {
+		foreach (var var in cvar.GetCommands()) {
 			if (count > 32) {
 				chan.SendNetMsg(convars);
 				convars.ConVars.Clear();
@@ -1423,7 +1375,7 @@ public partial class Host
 			chan.SendNetMsg(convars);
 	}
 
-	public void GMOD_BuildConVarUpdateMessageBF(bf_write buf, FCvar flags, bool nonDefault) {
+	public static void GMOD_BuildConVarUpdateMessageBF(bf_write buf, FCvar flags, bool nonDefault) {
 		int count = CountVariablesWithFlags(flags, nonDefault);
 		if (count <= 0)
 			return;
@@ -1431,7 +1383,7 @@ public partial class Host
 		NET_SetConVar convars = new();
 		count = 0;
 
-		foreach (var var in Cvar.GetCommands()) {
+		foreach (var var in cvar.GetCommands()) {
 			if (count > 128) {
 				convars.WriteToBuffer(buf);
 				convars.ConVars.Clear();
@@ -1461,7 +1413,7 @@ public partial class Host
 #endif
 
 	[ConCommand(helpText: "Exits the engine")]
-	void quit(in TokenizedCommand args) {
+	static void quit(in TokenizedCommand args) {
 #if !SWDS
 		if (!args.FindArg("prompt").IsEmpty) {
 			// EngineVGui.ConfirmQuit();
@@ -1482,13 +1434,13 @@ public partial class Host
 	}
 
 	[ConCommand("exit", "Exit the engine.")]
-	void exit(in TokenizedCommand args) => quit(in args);
+	static void exit(in TokenizedCommand args) => quit(in args);
 
-	readonly ConVar voice_recordtofile = new("voice_recordtofile", "0", 0, "Record mic data and decompressed voice data into 'voice_micdata.wav' and 'voice_decompressed.wav'");
-	readonly ConVar voice_inputfromfile;
-	readonly ConVar sv_allow_voice_from_file;
+	static readonly ConVar voice_recordtofile = new("voice_recordtofile", "0", 0, "Record mic data and decompressed voice data into 'voice_micdata.wav' and 'voice_decompressed.wav'");
+	static readonly ConVar voice_inputfromfile = new("voice_inputfromfile", "0", 0, "Get voice input from 'voice_input.wav' rather than from the microphone.", callback: voiceconvar_file_changed_f);
+	static readonly ConVar sv_allow_voice_from_file = new("sv_allow_voice_from_file", "1", FCvar.Replicated, "Allow or disallow clients from using voice_inputfromfile on this server.", callback: voiceconvar_file_changed_f);
 
-	private void voiceconvar_file_changed_f(IConVar conVar, in ConVarChangeContext ctx) {
+	private static void voiceconvar_file_changed_f(IConVar conVar, in ConVarChangeContext ctx) {
 #if !SWDS
 		ConVarRef var = new(conVar);
 		if (var.GetInt() == 0)
@@ -1499,7 +1451,7 @@ public partial class Host
 
 #if !SWDS
 	[ConCommand(name: "+voicerecord")]
-	public void Host_VoiceRecordStart() {
+	public static void Host_VoiceRecordStart() {
 		if (cl.IsActive()) {
 			ReadOnlySpan<char> uncompressedFile = null;
 			ReadOnlySpan<char> decompressedFile = null;
@@ -1524,7 +1476,7 @@ public partial class Host
 	}
 
 	[ConCommand(name: "-voicerecord")]
-	public void Host_VoiceRecordStop() {
+	public static void Host_VoiceRecordStop() {
 		if (cl.IsActive()) {
 #if !NO_VOICE
 			if (Voice.IsRecording()) {
@@ -1538,14 +1490,14 @@ public partial class Host
 	}
 #endif
 
-	public string CleanupConVarStringValue(string v) {
+	public static string CleanupConVarStringValue(string v) {
 		// todo.
 		return v;
 	}
 
-	public int CountVariablesWithFlags(FCvar flags, bool nonDefault) {
+	public static int CountVariablesWithFlags(FCvar flags, bool nonDefault) {
 		int count = 0;
-		foreach (var var in Cvar.GetCommands()) {
+		foreach (var var in cvar.GetCommands()) {
 			if (var.IsCommand())
 				continue;
 
@@ -1563,14 +1515,14 @@ public partial class Host
 		return count;
 	}
 
-	internal bool AllowQueuedMaterialSystem(bool v) {
-		return services.GetRequiredService<Source.Common.MaterialSystem.IMaterialSystem>().AllowThreading(v, MaterialSystemThread);
+	internal static bool AllowQueuedMaterialSystem(bool v) {
+		return materials.AllowThreading(v, MaterialSystemThread);
 	}
 
 	public static int MaterialSystemThread = 0;
 
 	[ConCommand(helpText: "Reload the most recent saved game (add setpos to jump to current view position on reload).")]
-	void reload(in TokenizedCommand args, CommandSource source, int clientSlot = -1) {
+	static void reload(in TokenizedCommand args, CommandSource source, int clientSlot = -1) {
 		if (
 #if !SWDS
 #endif
@@ -1591,7 +1543,7 @@ public partial class Host
 		Dbg.Msg("reload incomplete!\n");
 	}
 
-	public void ShutdownServer() {
+	public static void ShutdownServer() {
 		if (!sv.IsActive())
 			return;
 
@@ -1619,7 +1571,7 @@ public partial class Host
 	}
 
 	[ConCommand(helpText: "Increment specified convar value.", flags: FCvar.DontRecord)]
-	void incrementvar(in TokenizedCommand args) {
+	static void incrementvar(in TokenizedCommand args) {
 		if (args.ArgC() != 5) {
 			Warning("Usage: incrementvar varName minValue maxValue delta\n");
 			return;
@@ -1655,7 +1607,7 @@ public partial class Host
 	}
 
 	[ConCommand(helpText: "Multiply specified convar value.", flags: FCvar.DontRecord)]
-	void multvar(in TokenizedCommand args) {
+	static void multvar(in TokenizedCommand args) {
 		if (args.ArgC() != 5) {
 			Warning("Usage: multvar varName minValue maxValue factor\n");
 			return;
@@ -1691,17 +1643,17 @@ public partial class Host
 	}
 
 	[ConCommand]
-	void dumpstringtables() {
+	static void dumpstringtables() {
 		SV.DumpStringTables();
 #if !SWDS
 		CL.DumpStringTables();
 #endif
 	}
 
-	bool inerror;
+	static bool inerror;
 
 	[DoesNotReturn]
-	public void Error(ReadOnlySpan<char> error) {
+	public static void Error(ReadOnlySpan<char> error) {
 		if (inerror)
 			Sys.Error("Host_Error: recursively entered");
 		inerror = true;
@@ -1726,9 +1678,9 @@ public partial class Host
 	static readonly ConVar singlestep = new("singlestep", "0", FCvar.Cheat, "Run engine in single step mode ( set next to 1 to advance a frame )");
 	static readonly ConVar cvarNext = new("next", "0", FCvar.Cheat, "Set to 1 to advance to next frame ( when singlestep == 1 )");
 
-	int ShouldRun_CurrentTick;
+	static int ShouldRun_CurrentTick;
 
-	public bool ShouldRun() {
+	public static bool ShouldRun() {
 		if (singlestep.GetInt() == 0)
 			return true;
 
@@ -1746,7 +1698,7 @@ public partial class Host
 		}
 	}
 
-	public void EndGame(bool showMainMenu, ReadOnlySpan<char> message) {
+	public static void EndGame(bool showMainMenu, ReadOnlySpan<char> message) {
 		ConMsg($"Host_EndGame: {message}");
 		Disconnect(showMainMenu);
 		if (sv.IsDedicated()) {
@@ -1755,30 +1707,11 @@ public partial class Host
 		}
 	}
 
-	public readonly ConVar skill = new("skill", "1", FCvar.Archive, "Game skill level (1-3).", 1, 3);
-	public readonly ConVar deathmatch = new("deathmatch", "0", FCvar.Notify | FCvar.InternalUse, "Running a deathmatch server.");
-	public readonly ConVar coop = new("coop", "0", FCvar.Notify, "Cooperative play.");
-	private readonly EngineParms host_parms;
-	private readonly CommonHostState host_state;
-	private readonly IServiceProvider services;
-	private readonly ICommandLine commandLine;
-	private readonly IFileSystem fileSystem;
+	public static readonly ConVar skill = new("skill", "1", FCvar.Archive, "Game skill level (1-3).", 1, 3);
+	public static readonly ConVar deathmatch = new("deathmatch", "0", FCvar.Notify | FCvar.InternalUse, "Running a deathmatch server.");
+	public static readonly ConVar coop = new("coop", "0", FCvar.Notify, "Cooperative play.");
 
-	public Host(
-		EngineParms host_parms, CommonHostState host_state,
-		IServiceProvider services, ICommandLine CommandLine, IFileSystem fileSystem
-	) {
-		this.host_parms = host_parms;
-		this.host_state = host_state;
-		this.services = services;
-		commandLine = CommandLine;
-		this.fileSystem = fileSystem;
-
-		voice_inputfromfile = new("voice_inputfromfile", "0", 0, "Get voice input from 'voice_input.wav' rather than from the microphone.", callback: voiceconvar_file_changed_f);
-		sv_allow_voice_from_file = new("sv_allow_voice_from_file", "1", FCvar.Replicated, "Allow or disallow clients from using voice_inputfromfile on this server.", callback: voiceconvar_file_changed_f);
-	}
-
-	internal bool ValidGame() {
+	internal static bool ValidGame() {
 		if (sv.IsMultiplayer()) {
 			if (deathmatch.GetInt() != 0)
 				return true;
@@ -1790,7 +1723,7 @@ public partial class Host
 		return false;
 	}
 
-	internal void FreeStateAndWorld(bool server) {
+	internal static void FreeStateAndWorld(bool server) {
 		bool needsPurge = false;
 
 		Assert(Initialized);
@@ -1825,7 +1758,7 @@ public partial class Host
 		// TimeLastMemTest = 0;
 	}
 
-	internal void FreeToLowMark(bool server) {
+	internal static void FreeToLowMark(bool server) {
 		Assert(Initialized);
 		Assert(HunkLevel != 0);
 
@@ -1858,7 +1791,7 @@ public partial class Host
 		public bool Enabled;
 	};
 
-	internal bool Changelevel(bool loadfromsavedgame, ReadOnlySpan<char> mapname, ReadOnlySpan<char> start) {
+	internal static bool Changelevel(bool loadfromsavedgame, ReadOnlySpan<char> mapname, ReadOnlySpan<char> start) {
 		Span<char> _startspot = stackalloc char[MAX_PATH];
 		scoped Span<char> startspot;
 		Span<char> oldlevel = stackalloc char[MAX_PATH];

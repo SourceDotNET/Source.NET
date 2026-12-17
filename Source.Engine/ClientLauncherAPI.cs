@@ -14,7 +14,7 @@ using System.Runtime.ExceptionServices;
 
 namespace Source.Engine;
 
-public class ClientLauncherAPI(IGame game, IServiceProvider services, Common COM, Sys Sys, EngineParms host_parms, SV SV, IInputSystem inputSystem, MatSysInterface matSys) : IClientLauncherAPI
+public class ClientLauncherAPI(IGame game, IServiceProvider services, EngineParms host_parms, IInputSystem inputSystem) : IClientLauncherAPI
 {
 	public void Dispose() {
 		((IDisposable)services).Dispose();
@@ -95,7 +95,7 @@ public class ClientLauncherAPI(IGame game, IServiceProvider services, Common COM
 		Steam3Client().Activate();
 #endif
 
-		COM.InitFilesystem(info.InitialMod);
+		Common.InitFilesystem(info.InitialMod);
 	}
 
 	public IClientLauncherAPI.Result Run() {
@@ -125,7 +125,7 @@ public class ClientLauncherAPI(IGame game, IServiceProvider services, Common COM
 		materials.ModInit();
 
 #if !SWDS
-		matSys.InitMaterialSystemConfig(InEditMode());
+		MatSysInterface.InitMaterialSystemConfig(InEditMode());
 #endif
 
 		ShutdownRegistry();

@@ -332,4 +332,6 @@ public interface IShaderShadow
 	void SetFlags(ShaderRenderStateFlags flags);
 	void EnableSRGBRead(Sampler sampler, bool state);
 	void EnableSRGBWrite(bool state);
+
+	void ClearContextData();
 }
