@@ -221,3 +221,60 @@ public sealed class C_INIT_VelocityFromCP : ParticleOperatorInstance
 			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_PREV_XYZ, p, particles.GetVectorAttributeValue(PARTICLE_ATTRIBUTE_PREV_XYZ, p) - step);
 	}
 }
+
+public sealed class C_INIT_AssignTargetCP : ParticleOperatorInstance
+{
+	public int StartCP;
+	public int EndCP;
+
+	public static readonly ParticleOperatorDefinition<C_INIT_AssignTargetCP> Definition = new("Assign target CP", ParticleOperatorId.Generic, false,
+		ParticleOperatorUnpack.Begin<C_INIT_AssignTargetCP>()
+			.Int("starting control point", "0", (o, v) => o.StartCP = v)
+			.Int("maximum end control point", "10", (o, v) => o.EndCP = v));
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_TARGET_CP_MASK;
+	public override uint GetReadAttributes() => 0;
+	public override ulong GetReadControlPointMask() => ParticleInitUtil.ControlPointRangeMask(StartCP, EndCP);
+	public override bool IsScrubSafe() => true;
+
+	public override void InitParams(ParticleSystemDefinition def, Element element) {
+		StartCP = Math.Clamp(StartCP, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+		EndCP = Math.Clamp(EndCP, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+	}
+
+	public override void InitNewParticlesScalar(ParticleCollection particles, int firstParticle, int numParticles, int attributeWriteMask, Span<byte> context) {
+		int target = StartCP >= 1 ? StartCP : EndCP < 0 ? EndCP : 0;
+		for (int p = firstParticle; p < firstParticle + numParticles; p++)
+			particles.GetIntAttributeRefForWrite(PARTICLE_ATTRIBUTE_TARGET_CP, p) = target;
+	}
+}
+
+public sealed class C_INIT_ControlPointLifeTime : ParticleOperatorInstance
+{
+	public int StartCP;
+	public int EndCP;
+
+	public static readonly ParticleOperatorDefinition<C_INIT_ControlPointLifeTime> Definition = new("Lifetime From Control Point Life Time", ParticleOperatorId.Generic, false,
+		ParticleOperatorUnpack.Begin<C_INIT_ControlPointLifeTime>()
+			.Int("starting control point", "0", (o, v) => o.StartCP = v)
+			.Int("maximum end control point", "10", (o, v) => o.EndCP = v));
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_LIFE_DURATION_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_TARGET_CP_MASK;
+	public override ulong GetReadControlPointMask() => ParticleInitUtil.ControlPointRangeMask(StartCP, EndCP);
+	public override bool InitMultipleOverride() => true;
+	public override bool IsScrubSafe() => true;
+
+	public override void InitParams(ParticleSystemDefinition def, Element element) {
+		StartCP = Math.Clamp(StartCP, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+		EndCP = Math.Clamp(EndCP, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+	}
+
+	public override void InitNewParticlesScalar(ParticleCollection particles, int firstParticle, int numParticles, int attributeWriteMask, Span<byte> context) {
+		for (int p = firstParticle; p < firstParticle + numParticles; p++) {
+			int target = particles.GetIntAttributeValue(PARTICLE_ATTRIBUTE_TARGET_CP, p);
+			int cp = target < StartCP ? StartCP : target > EndCP ? EndCP : target;
+			particles.GetFloatAttributeRefForWrite(PARTICLE_ATTRIBUTE_LIFE_DURATION, p) = particles.GetControlPointDurationAtCurrentTime(ParticleInitUtil.CheckControlPointParent(cp));
+		}
+	}
+}

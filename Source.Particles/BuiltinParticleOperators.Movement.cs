@@ -378,3 +378,74 @@ public sealed class C_OP_ControlpointLight : ParticleOperatorInstance
 		return desc.Color * (strength * falloff);
 	}
 }
+
+public sealed class C_OP_MovementFollowCP : ParticleOperatorInstance
+{
+	const float FLT_EPSILON = 1.1920929e-07f;
+
+	public int StartCP;
+	public int EndCP;
+	public float CatchUpSpeed;
+	public float RadiusLerpSpeed;
+	public bool UpdateLifeTime;
+
+	public static readonly ParticleOperatorDefinition<C_OP_MovementFollowCP> Definition = new("Movement Follow CP", ParticleOperatorId.Generic, false,
+		ParticleOperatorUnpack.Begin<C_OP_MovementFollowCP>()
+			.Int("starting control point", "0", (o, v) => o.StartCP = v)
+			.Int("maximum end control point", "10", (o, v) => o.EndCP = v)
+			.Float("catch up speed", "0", (o, v) => o.CatchUpSpeed = v)
+			.Float("lerp to CP radius speed", "0", (o, v) => o.RadiusLerpSpeed = v)
+			.Bool("update particle life time", "0", (o, v) => o.UpdateLifeTime = v));
+
+	public override uint GetWrittenAttributes() {
+		int mask = PARTICLE_ATTRIBUTE_XYZ_MASK | PARTICLE_ATTRIBUTE_PREV_XYZ_MASK;
+		if (RadiusLerpSpeed > 0.0f)
+			mask |= PARTICLE_ATTRIBUTE_RADIUS_MASK;
+		if (UpdateLifeTime)
+			mask |= PARTICLE_ATTRIBUTE_LIFE_DURATION_MASK;
+		return (uint)mask;
+	}
+
+	public override uint GetReadAttributes() => GetWrittenAttributes() | PARTICLE_ATTRIBUTE_TARGET_CP_MASK;
+	public override ulong GetReadControlPointMask() => ParticleInitUtil.ControlPointRangeMask(StartCP, EndCP);
+
+	public override void InitParams(ParticleSystemDefinition def, Element element) {
+		StartCP = Math.Clamp(StartCP, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+		EndCP = Math.Clamp(EndCP, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+	}
+
+	public override void Operate(ParticleCollection particles, float opStrength, Span<byte> context) {
+		float step = particles.Dt * opStrength;
+		float radiusStep = RadiusLerpSpeed * particles.Dt;
+		int count = particles.PaddedActiveParticles * 4;
+		for (int p = 0; p < count; p++) {
+			int target = particles.GetIntAttributeValue(PARTICLE_ATTRIBUTE_TARGET_CP, p);
+			Vector3 cpPos = particles.GetControlPointAtCurrentTime(ParticleInitUtil.CheckControlPoint(target));
+			Vector3 cpVel = particles.GetControlPointVelocityAtCurrentTime(ParticleInitUtil.CheckControlPointParent(target));
+			Vector3 xyz = particles.GetVectorAttributeValue(PARTICLE_ATTRIBUTE_XYZ, p);
+			Vector3 delta = cpPos - xyz;
+
+			float speed = MathF.Sqrt(cpVel.Y * cpVel.Y + cpVel.X * cpVel.X + cpVel.Z * cpVel.Z);
+			if (delta.Y * cpVel.Y + delta.X * cpVel.X + delta.Z * cpVel.Z > 0.0f)
+				speed += CatchUpSpeed;
+			speed *= step;
+
+			float lenSq = delta.Y * delta.Y + delta.X * delta.X + delta.Z * delta.Z;
+			float inv = MathF.ReciprocalSqrtEstimate(lenSq);
+			inv = (3.0f - inv * inv * lenSq) * inv * 0.5f;
+			Vector3 dir = FLT_EPSILON <= lenSq ? new(delta.X * inv, delta.Y * inv, delta.Z * inv) : Vector3.Zero;
+
+			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_PREV_XYZ, p, xyz);
+			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_XYZ, p, new Vector3(dir.X * speed + xyz.X, dir.Y * speed + xyz.Y, dir.Z * speed + xyz.Z));
+
+			if (RadiusLerpSpeed > 0.0f) {
+				ref float radius = ref particles.GetFloatAttributeRefForWrite(PARTICLE_ATTRIBUTE_RADIUS, p);
+				float diff = particles.GetControlPointRadiusAtCurrentTime(ParticleInitUtil.CheckControlPointParent(target)) - radius;
+				radius += 0.0f <= diff ? (diff < radiusStep ? diff : radiusStep) : (diff > -radiusStep ? diff : -radiusStep);
+			}
+
+			if (UpdateLifeTime)
+				particles.GetFloatAttributeRefForWrite(PARTICLE_ATTRIBUTE_LIFE_DURATION, p) = particles.GetControlPointDurationAtCurrentTime(ParticleInitUtil.CheckControlPointParent(target));
+		}
+	}
+}

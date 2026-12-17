@@ -98,12 +98,13 @@ public static class BuiltinParticleOperators
 		mgr.AddParticleOperator(ParticleFunctionType.Operator, C_OP_LockToSavedSequentialPath.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Operator, C_OP_NormalLock.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Operator, C_OP_SetControlPointToImpactPoint.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Operator, C_OP_MovementFollowCP.Definition);
 	}
 }
 
 internal static class ParticleOpUtil
 {
-	public const int MAX_GMOD_ATTRIBUTE = 21;
+	public const int MAX_GMOD_ATTRIBUTE = 22;
 	public const int ATTRIBUTES_WHICH_ARE_0_TO_1 = 0x10080;
 	public const int ATTRIBUTES_WHICH_ARE_SIZE = 0x408;
 	public const int ATTRIBUTES_WHICH_ARE_COLOR_AND_OPACITY = 0x100c0;

@@ -60,7 +60,7 @@ public sealed class C_OP_RenderModels : ParticleRenderOperatorInstance
 		IParticleSystemQuery query = particles.Mgr!.Query();
 		query.SetUpLightingEnvironment(particles.Center);
 
-		bool validScaleField = (uint)AnimationScaleField < 22;
+		bool validScaleField = (uint)AnimationScaleField < 23;
 		if (!validScaleField)
 			Warning($"GetFloatAttributePtrForWrite invalid attribute {AnimationScaleField}\n");
 

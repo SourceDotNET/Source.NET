@@ -72,6 +72,10 @@ public static class BuiltinParticleInitializers
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_ModelCull.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RemapCPtoVector.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RemapSpeedToScalar.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_DistanceToCPToVector.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_GeneralCylinder.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_AssignTargetCP.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_ControlPointLifeTime.Definition);
 	}
 }
 
@@ -79,12 +83,12 @@ internal static class ParticleInitUtil
 {
 	public const int ROTATION_ATTRIBUTES_MASK = 0x101010;
 	public const int ALPHA_ATTRIBUTES_MASK = 0x10080;
-	public const int INT_ATTRIBUTES_MASK = 0x4800;
+	public const int INT_ATTRIBUTES_MASK = 0x404800;
 	public const float DEG2RAD = 0.017453292f;
 	public const float INV_255 = 0.003921569f;
 	public static readonly Vector3 Vec3Invalid = new(float.MaxValue, float.MaxValue, float.MaxValue);
 
-	public const int GMOD_ATTRIBUTE_COUNT = 22;
+	public const int GMOD_ATTRIBUTE_COUNT = 23;
 
 	public static int ClampFieldUpper(int field) => field > GMOD_ATTRIBUTE_COUNT - 1 ? GMOD_ATTRIBUTE_COUNT - 1 : field;
 
@@ -100,6 +104,20 @@ internal static class ParticleInitUtil
 			return controlPoint;
 		Warning($"GetControlPointAtCurrentTime invalid control point {controlPoint}\n");
 		return 0;
+	}
+
+	public static int CheckControlPointParent(int controlPoint) {
+		if ((uint)controlPoint < MAX_PARTICLE_CONTROL_POINTS)
+			return controlPoint;
+		Warning($"GetControlPointParent invalid control point {controlPoint}\n");
+		return 0;
+	}
+
+	public static ulong ControlPointRangeMask(int start, int end) {
+		ulong mask = 0;
+		for (int i = start; i <= end; i++)
+			mask |= 1UL << (i & 63);
+		return mask;
 	}
 
 	public static float ReadScalar(ParticleCollection particles, int attribute, int particle)
@@ -383,7 +401,7 @@ public sealed class C_INIT_RandomColor : ParticleOperatorInstance
 		FieldOutput = Math.Clamp(FieldOutput, 0, MAX_PARTICLE_ATTRIBUTES_GMOD - 1);
 	}
 
-	const int MAX_PARTICLE_ATTRIBUTES_GMOD = 22;
+	const int MAX_PARTICLE_ATTRIBUTES_GMOD = 23;
 
 	Vector3 ComputeTint(ParticleCollection particles, Span<byte> context) {
 		Color tint;
@@ -1493,9 +1511,10 @@ public sealed class C_INIT_CreationNoise : ParticleOperatorInstance
 
 	public override uint GetWrittenAttributes() => 1u << FieldOutput;
 	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK | PARTICLE_ATTRIBUTE_CREATION_TIME_MASK;
+	public override bool IsScrubSafe() => true;
 
 	public override void InitParams(ParticleSystemDefinition def, Element element)
-		=> FieldOutput = Math.Clamp(FieldOutput, 0, 21);
+		=> FieldOutput = Math.Clamp(FieldOutput, 0, 22);
 
 	public override void InitNewParticlesScalar(ParticleCollection particles, int firstParticle, int numParticles, int attributeWriteMask, Span<byte> context) {
 		float valueScale = AbsVal ? 1.0f : 0.5f;
@@ -1602,9 +1621,9 @@ public sealed class C_INIT_RemapScalar : ParticleOperatorInstance
 	public override bool InitMultipleOverride() => true;
 
 	public override void InitParams(ParticleSystemDefinition def, Element element) {
-		FieldInput = Math.Clamp(FieldInput, 0, 21);
-		if (FieldOutput < 0 || FieldOutput > 21) {
-			FieldOutput = Math.Clamp(FieldOutput, 0, 21);
+		FieldInput = Math.Clamp(FieldInput, 0, 22);
+		if (FieldOutput < 0 || FieldOutput > 22) {
+			FieldOutput = Math.Clamp(FieldOutput, 0, 22);
 			return;
 		}
 		if ((ParticleInitUtil.ALPHA_ATTRIBUTES_MASK & (1 << FieldOutput)) != 0) {
@@ -1661,7 +1680,7 @@ public sealed class C_INIT_RemapCPtoScalar : ParticleOperatorInstance
 	public override bool InitMultipleOverride() => true;
 
 	public override void InitParams(ParticleSystemDefinition def, Element element) {
-		FieldOutput = Math.Clamp(FieldOutput, 0, 21);
+		FieldOutput = Math.Clamp(FieldOutput, 0, 22);
 		CPInput = Math.Clamp(CPInput, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
 		Field = Math.Clamp(Field, 0, 2);
 		if ((ParticleInitUtil.ALPHA_ATTRIBUTES_MASK & (1 << FieldOutput)) != 0) {

@@ -441,3 +441,152 @@ public sealed class C_INIT_MoveBetweenPoints : ParticleOperatorInstance
 		}
 	}
 }
+
+public sealed class C_INIT_GeneralCylinder : ParticleOperatorInstance
+{
+	const int MAX_SEGMENTS = 32;
+
+	public int StartCP;
+	public int EndCP;
+	public float VelocityScaleMin;
+	public float VelocityScaleMax;
+	public float PathVelocityScaleMin;
+	public float PathVelocityScaleMax;
+
+	struct Segment
+	{
+		public float Weight;
+		public Vector3 Start;
+		public Vector3 End;
+		public Vector3 StartVelocity;
+		public Vector3 EndVelocity;
+		public float StartRadius;
+		public float EndRadius;
+	}
+
+	public static readonly ParticleOperatorDefinition<C_INIT_GeneralCylinder> Definition = new("Random position within a curved cylinder", ParticleOperatorId.Generic, false,
+		ParticleOperatorUnpack.Begin<C_INIT_GeneralCylinder>()
+			.Int("starting control point for cylinder", "0", (o, v) => o.StartCP = v)
+			.Int("maximum end control point for cylinder", "10", (o, v) => o.EndCP = v)
+			.Float("min scale factor for mapping cp velocity to particle velocity", "0", (o, v) => o.VelocityScaleMin = v)
+			.Float("max scale factor for mapping cp velocity to particle velocity", "0", (o, v) => o.VelocityScaleMax = v)
+			.Float("min scale factor for particle velocity along path", "0", (o, v) => o.PathVelocityScaleMin = v)
+			.Float("max scale factor for particle velocity along path", "0", (o, v) => o.PathVelocityScaleMax = v));
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK | PARTICLE_ATTRIBUTE_PREV_XYZ_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_CREATION_TIME_MASK;
+	public override ulong GetReadControlPointMask() => ParticleInitUtil.ControlPointRangeMask(StartCP, EndCP);
+	public override bool IsScrubSafe() => true;
+
+	public override void InitParams(ParticleSystemDefinition def, Element element) {
+		StartCP = Math.Clamp(StartCP, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+		EndCP = Math.Clamp(EndCP, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+	}
+
+	static void AddSegment(ParticleCollection particles, Span<Segment> segments, ref int count, ref float totalWeight, int end, int start) {
+		if (count > MAX_SEGMENTS - 1) {
+			Error("C_INIT_GeneralCylinder overflow\n");
+			return;
+		}
+
+		ref Segment segment = ref segments[count];
+		segment.StartVelocity = particles.GetControlPointVelocityAtCurrentTime(ParticleInitUtil.CheckControlPointParent(start));
+		segment.EndVelocity = particles.GetControlPointVelocityAtCurrentTime(ParticleInitUtil.CheckControlPointParent(end));
+		segment.Start = particles.GetControlPointAtCurrentTime(ParticleInitUtil.CheckControlPoint(start));
+		segment.End = particles.GetControlPointAtCurrentTime(ParticleInitUtil.CheckControlPoint(end));
+		segment.StartRadius = particles.GetControlPointRadiusAtCurrentTime(ParticleInitUtil.CheckControlPointParent(start));
+		float endRadius = particles.GetControlPointRadiusAtCurrentTime(ParticleInitUtil.CheckControlPointParent(end));
+		segment.EndRadius = 0.1f <= endRadius ? endRadius : 0.1f;
+
+		Vector3 d = segment.End - segment.Start;
+		float length = MathF.Sqrt(d.Y * d.Y + d.X * d.X + d.Z * d.Z);
+		float volume = ((segment.StartRadius + segment.EndRadius) * segment.StartRadius + segment.EndRadius * segment.EndRadius) * length * 1.0471976f;
+		if (volume <= 0.01f)
+			volume = 0.01f;
+
+		float density = particles.GetControlPointDensityAtCurrentTime(ParticleInitUtil.CheckControlPointParent(start));
+		segment.Weight = (density + particles.GetControlPointDensityAtCurrentTime(ParticleInitUtil.CheckControlPointParent(end))) * volume;
+		totalWeight += segment.Weight;
+		count++;
+	}
+
+	static float RadiusAt(in Segment segment, float distance, float t) {
+		if (segment.Weight == 0.0f)
+			return distance < segment.Weight ? segment.StartRadius : segment.EndRadius;
+		return Math.Clamp(t, 0.0f, 1.0f) * (segment.EndRadius - segment.StartRadius) + segment.StartRadius;
+	}
+
+	public override void InitNewParticlesScalar(ParticleCollection particles, int firstParticle, int numParticles, int attributeWriteMask, Span<byte> context) {
+		Span<Segment> segments = stackalloc Segment[MAX_SEGMENTS];
+		int count = 0;
+		float totalWeight = 0.0f;
+
+		if (particles.GetHighestControlPoint() == 0)
+			AddSegment(particles, segments, ref count, ref totalWeight, 0, 0);
+		else {
+			for (int i = StartCP + 1; i <= EndCP; i++) {
+				if (i < 0 || particles.GetHighestControlPoint() < i)
+					break;
+				AddSegment(particles, segments, ref count, ref totalWeight, i, i - 1);
+			}
+		}
+
+		if (count == 0)
+			return;
+
+		for (int p = firstParticle; p < firstParticle + numParticles; p++) {
+			float distance = totalWeight * particles.RandomFloat(0.0f, 1.0f);
+			for (int i = 0; i < count; i++) {
+				ref Segment segment = ref segments[i];
+				if (i != count - 1 && !(distance < segment.Weight)) {
+					distance -= segment.Weight;
+					continue;
+				}
+
+				Vector3 dir = segment.End - segment.Start;
+				float t = distance / segment.Weight;
+				float radius = RadiusAt(segment, distance, t);
+
+				Vector3 forward = dir;
+				MathLib.VectorNormalize(ref forward);
+				MathLib.VectorVectors(forward, out Vector3 right, out Vector3 up);
+				(float sin, float cos) = MathF.SinCos(particles.RandomFloat(0.0f, 1.0f) * 6.2831855f);
+				Vector3 offset = new(right.X * cos + up.X * sin, right.Y * cos + up.Y * sin, right.Z * cos + up.Z * sin);
+				float radiusScale = particles.RandomFloat(0.0f, 1.0f);
+				radius *= radiusScale;
+
+				Vector3 pos = new(
+					radius * offset.X + dir.X * t + segment.Start.X,
+					radius * offset.Y + dir.Y * t + segment.Start.Y,
+					radius * offset.Z + dir.Z * t + segment.Start.Z);
+				particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_XYZ, p, pos);
+
+				Vector3 velocity = Vector3.Zero;
+				float velocityScale = particles.RandomFloat(VelocityScaleMin, VelocityScaleMax);
+				if (velocityScale != 0.0f) {
+					velocity = new(
+						((segment.EndVelocity.X - segment.StartVelocity.X) * t + segment.StartVelocity.X) * velocityScale,
+						((segment.EndVelocity.Y - segment.StartVelocity.Y) * t + segment.StartVelocity.Y) * velocityScale,
+						((segment.EndVelocity.Z - segment.StartVelocity.Z) * t + segment.StartVelocity.Z) * velocityScale);
+				}
+
+				float pathScale = particles.RandomFloat(PathVelocityScaleMin, PathVelocityScaleMax);
+				if (pathScale != 0.0f) {
+					float nextDistance = distance + 0.1f;
+					float nextT = nextDistance / segment.Weight;
+					float nextRadius = RadiusAt(segment, nextDistance, nextT) * radiusScale;
+					Vector3 next = new(
+						offset.X * nextRadius + nextT * dir.X + segment.Start.X - pos.X,
+						offset.Y * nextRadius + nextT * dir.Y + segment.Start.Y - pos.Y,
+						offset.Z * nextRadius + nextT * dir.Z + segment.Start.Z - pos.Z);
+					MathLib.VectorNormalize(ref next);
+					velocity += next * pathScale;
+				}
+
+				float dt = particles.PreviousDt;
+				particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_PREV_XYZ, p, new Vector3(pos.X - velocity.X * dt, pos.Y - velocity.Y * dt, pos.Z - velocity.Z * dt));
+				break;
+			}
+		}
+	}
+}

@@ -175,6 +175,69 @@ public sealed class C_INIT_DistanceToCPInit : ParticleOperatorInstance
 	}
 }
 
+public sealed class C_INIT_DistanceToCPToVector : ParticleOperatorInstance
+{
+	public int FieldOutput;
+	public float InputMin;
+	public float InputMax;
+	public Vector3 OutputMin;
+	public Vector3 OutputMax;
+	public int StartCP;
+	public bool ActiveRange;
+	public int LocalSpaceCP;
+
+	public static readonly ParticleOperatorDefinition<C_INIT_DistanceToCPToVector> Definition = new("Remap Distance to Control Point to Vector", ParticleOperatorId.Generic, false,
+		ParticleOperatorUnpack.Begin<C_INIT_DistanceToCPToVector>()
+			.Float("distance minimum", "0", (o, v) => o.InputMin = v)
+			.Float("distance maximum", "128", (o, v) => o.InputMax = v)
+			.Int("output field", "3", (o, v) => o.FieldOutput = v)
+			.Vector3("output minimum", "0 0 0", (o, v) => o.OutputMin = v)
+			.Vector3("output maximum", "0 0 0", (o, v) => o.OutputMax = v)
+			.Int("control point", "0", (o, v) => o.StartCP = v)
+			.Bool("only active within specified distance", "0", (o, v) => o.ActiveRange = v)
+			.Int("local space CP", "-1", (o, v) => o.LocalSpaceCP = v));
+
+	public override uint GetWrittenAttributes() => (1u << (FieldOutput & 31)) | PARTICLE_ATTRIBUTE_PREV_XYZ_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK;
+	public override ulong GetReadControlPointMask() => 1UL << (StartCP & 63);
+	public override bool InitMultipleOverride() => true;
+
+	public override void InitParams(ParticleSystemDefinition def, Element element) {
+		StartCP = Math.Clamp(StartCP, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+		LocalSpaceCP = Math.Clamp(LocalSpaceCP, -1, MAX_PARTICLE_CONTROL_POINTS - 1);
+		FieldOutput = Math.Clamp(FieldOutput, 0, ParticleInitUtil.GMOD_ATTRIBUTE_COUNT - 1);
+	}
+
+	public override void InitNewParticlesScalar(ParticleCollection particles, int firstParticle, int numParticles, int attributeWriteMask, Span<byte> context) {
+		if ((ATTRIBUTES_WHICH_ARE_VEC3S_MASK & (1 << FieldOutput)) == 0)
+			return;
+
+		Vector3 cp = particles.GetControlPointAtCurrentTime(ParticleInitUtil.CheckControlPoint(StartCP));
+		Vector3 outputMin = OutputMin;
+		Vector3 outputMax = OutputMax;
+		if (LocalSpaceCP != -1) {
+			particles.GetControlPointTransformAtTime(LocalSpaceCP, particles.CurTime, out Matrix3x4 mat);
+			MathLib.VectorRotate(OutputMin, mat, out outputMin);
+			MathLib.VectorRotate(OutputMax, mat, out outputMax);
+		}
+
+		for (int p = firstParticle; p < firstParticle + numParticles; p++) {
+			Vector3 d = cp - particles.GetVectorAttributeValue(PARTICLE_ATTRIBUTE_XYZ, p);
+			float distance = MathF.Sqrt(d.Y * d.Y + d.X * d.X + d.Z * d.Z);
+			if (ActiveRange && !(InputMin <= distance && distance <= InputMax))
+				continue;
+
+			Vector3 output = new(
+				ParticleInitUtil.RemapClamped(distance, InputMin, InputMax, outputMin.X, outputMax.X),
+				ParticleInitUtil.RemapClamped(distance, InputMin, InputMax, outputMin.Y, outputMax.Y),
+				ParticleInitUtil.RemapClamped(distance, InputMin, InputMax, outputMin.Z, outputMax.Z));
+			if (FieldOutput == PARTICLE_ATTRIBUTE_TINT_RGB)
+				output = new(Math.Clamp(output.X, 0.0f, 1.0f), Math.Clamp(output.Y, 0.0f, 1.0f), Math.Clamp(output.Z, 0.0f, 1.0f));
+			particles.SetVectorAttribute(FieldOutput, p, output);
+		}
+	}
+}
+
 public sealed class C_INIT_RemapInitialDirectionToCPToVector : ParticleOperatorInstance
 {
 	public int CP;
