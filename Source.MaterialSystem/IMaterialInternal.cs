@@ -22,29 +22,48 @@ public struct MaterialLookup(IMaterialInternal? material, ulong symbol, bool man
 
 public class MaterialDict(MaterialSystem materials) : IEnumerable<IMaterialInternal>
 {
-	Dictionary<ulong, MaterialLookup> Dict = [];
+	readonly List<MaterialLookup> Materials = [];
+	readonly Dictionary<ulong, int> Slots = [];
+	readonly Stack<int> FreeSlots = [];
+
 	public IMaterialInternal? FindMaterial(ReadOnlySpan<char> name, bool manuallyCreated) {
 		MaterialLookup lookup = new(null, name.Hash(), manuallyCreated);
-		if (Dict.TryGetValue(lookup.Hash(), out MaterialLookup mat))
-			return mat.Material;
+		if (Slots.TryGetValue(lookup.Hash(), out int slot))
+			return Materials[slot].Material;
 		return null;
 	}
 
 	public void AddMaterialToMaterialList(IMaterialInternal material) {
 		MaterialLookup lookup = new(material, material.GetName().Hash(), material.IsManuallyCreated());
-		Dict[lookup.Hash()] = lookup;
+		ulong hash = lookup.Hash();
+		if (Slots.TryGetValue(hash, out int slot)) {
+			Materials[slot] = lookup;
+			return;
+		}
+
+		if (FreeSlots.TryPop(out slot))
+			Materials[slot] = lookup;
+		else {
+			slot = Materials.Count;
+			Materials.Add(lookup);
+		}
+		Slots[hash] = slot;
 	}
 
 	public void RemoveMaterial(IMaterialInternal material) {
 		MaterialLookup lookup = new(material, material.GetName().Hash(), material.IsManuallyCreated());
-		Dict.Remove(lookup.Hash());
+		if (Slots.Remove(lookup.Hash(), out int slot)) {
+			Materials[slot] = default;
+			FreeSlots.Push(slot);
+		}
 	}
 
 	public IEnumerator<IMaterialInternal> GetEnumerator() {
-		foreach (var kvp in Dict) {
-			if (kvp.Value.Material == null)
+		for (int i = 0; i < Materials.Count; i++) {
+			IMaterialInternal? material = Materials[i].Material;
+			if (material == null)
 				continue;
-			yield return kvp.Value.Material;
+			yield return material;
 		}
 	}
 
@@ -70,4 +89,46 @@ public class MaterialDict(MaterialSystem materials) : IEnumerable<IMaterialInter
 		AddMaterialToMaterialList(material);
 		return material;
 	}
+
+	public IMaterial? GetMaterial(MaterialHandle_t idx) {
+		lock (Mutex) {
+			return Materials[(int)idx].Material;
+		}
+	}
+
+	public IMaterialInternal? GetMaterialInternal(MaterialHandle_t idx) {
+		lock (Mutex) {
+			IMaterialInternal? material = Materials[(int)idx].Material;
+			Assert(material == null || material.IsRealTimeVersion());
+			return material;
+		}
+	}
+
+	MaterialHandle_t NextFilledSlot(int start) {
+		ReadOnlySpan<MaterialLookup> materials = CollectionsMarshal.AsSpan(Materials);
+		for (int i = start; i < materials.Length; i++) {
+			if (materials[i].Material != null)
+				return i;
+		}
+		return InvalidMaterial();
+	}
+
+	public MaterialHandle_t FirstMaterial() {
+		lock (Mutex) {
+			return NextFilledSlot(0);
+		}
+	}
+	public MaterialHandle_t NextMaterial(MaterialHandle_t h) {
+		lock (Mutex) {
+			return NextFilledSlot((int)h + 1);
+		}
+	}
+	public int GetNumMaterials() {
+		lock (Mutex) {
+			return Slots.Count;
+		}
+	}
+	public MaterialHandle_t InvalidMaterial() => -1;
+
+	readonly Lock Mutex = new();
 }

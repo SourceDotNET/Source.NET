@@ -78,6 +78,19 @@ public class TextureManager : ITextureManager
 			texture.Dispose();
 	}
 
+	public void RemoveUnusedTextures() {
+		foreach (var (hash, texture) in TextureList) {
+#if DEBUG
+			if (texture.GetReferenceCount() < 0)
+				Warning($"RemoveUnusedTextures: texture reference count < 0 for {texture.GetName()}\n");
+#endif
+			if (texture.GetReferenceCount() <= 0) {
+				texture.Dispose();
+				TextureList.Remove(hash);
+			}
+		}
+	}
+
 	public ITextureInternal? FindOrLoadTexture(ReadOnlySpan<char> textureName, ReadOnlySpan<char> textureGroupName, int additionalCreationFlags) {
 		ITextureInternal? texture = FindTexture(textureName);
 		if (texture == null) {
