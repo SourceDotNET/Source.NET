@@ -16,24 +16,66 @@ public static class BuiltinParticleInitializers
 {
 	public static void AddBuiltInParticleInitializers(ParticleSystemMgr mgr) {
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_CreateWithinSphere.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_CreateWithinBox.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_CreateOnModel.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_PositionOffset.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_PositionWarp.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_CreateSequentialPath.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_CreateAlongPath.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_CreateInHierarchy.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_InitialRepulsionVelocity.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_InitialVelocityNoise.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_InheritVelocity.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RandomLifeTime.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RandomRadius.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RandomAlpha.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RandomRotation.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RandomRotationSpeed.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RandomYaw.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RandomColor.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_ColorLitPerParticle.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RandomTrailLength.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RandomSequence.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_CreationNoise.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RemapScalar.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RemapCPtoScalar.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_AgeNoise.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_SequenceLifeTime.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RandomYawFlip.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RandomSecondSequence.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RtEnvCull.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_VelocityRandom.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RandomScalar.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RandomVector.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RandomVectorComponent.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_SequenceFromCP.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_VelocityFromCP.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RemapParticleCountToScalar.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RemapScalarToVector.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RingWave.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_CreateInEpitrochoid.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_MoveBetweenPoints.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_NormalAlignToCP.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_OffsetVectorToVector.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_DistanceToCPInit.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_NormalOffset.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RemapInitialDirectionToCPToVector.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RemapInitialCPDirectionToRotation.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_LifespanFromVelocity.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_CreateFromPlaneCache.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_CreateFromParentParticles.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_InheritFromParentParticles.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_ChaoticAttractor.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_PositionPlaceOnGround.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_SetHitboxToClosest.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_SetHitboxToModel.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_ModelCull.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RemapCPtoVector.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_RemapSpeedToScalar.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_DistanceToCPToVector.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_GeneralCylinder.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_AssignTargetCP.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Initializer, C_INIT_ControlPointLifeTime.Definition);
 	}
 }
 
@@ -41,10 +83,42 @@ internal static class ParticleInitUtil
 {
 	public const int ROTATION_ATTRIBUTES_MASK = 0x101010;
 	public const int ALPHA_ATTRIBUTES_MASK = 0x10080;
-	public const int INT_ATTRIBUTES_MASK = 0x4800;
+	public const int INT_ATTRIBUTES_MASK = 0x404800;
 	public const float DEG2RAD = 0.017453292f;
 	public const float INV_255 = 0.003921569f;
 	public static readonly Vector3 Vec3Invalid = new(float.MaxValue, float.MaxValue, float.MaxValue);
+
+	public const int GMOD_ATTRIBUTE_COUNT = 23;
+
+	public static int ClampFieldUpper(int field) => field > GMOD_ATTRIBUTE_COUNT - 1 ? GMOD_ATTRIBUTE_COUNT - 1 : field;
+
+	public static bool CheckField(int field) {
+		if ((uint)field < GMOD_ATTRIBUTE_COUNT)
+			return true;
+		Warning($"GetFloatAttributePtrForWrite invalid attribute {field}\n");
+		return false;
+	}
+
+	public static int CheckControlPoint(int controlPoint) {
+		if ((uint)controlPoint < MAX_PARTICLE_CONTROL_POINTS)
+			return controlPoint;
+		Warning($"GetControlPointAtCurrentTime invalid control point {controlPoint}\n");
+		return 0;
+	}
+
+	public static int CheckControlPointParent(int controlPoint) {
+		if ((uint)controlPoint < MAX_PARTICLE_CONTROL_POINTS)
+			return controlPoint;
+		Warning($"GetControlPointParent invalid control point {controlPoint}\n");
+		return 0;
+	}
+
+	public static ulong ControlPointRangeMask(int start, int end) {
+		ulong mask = 0;
+		for (int i = start; i <= end; i++)
+			mask |= 1UL << (i & 63);
+		return mask;
+	}
 
 	public static float ReadScalar(ParticleCollection particles, int attribute, int particle)
 		=> (INT_ATTRIBUTES_MASK & (1 << attribute)) != 0 ? particles.GetIntAttributeValue(attribute, particle) : particles.GetFloatAttributeValue(attribute, particle);
@@ -248,6 +322,14 @@ public sealed class C_INIT_RandomRotation : GeneralRandomRotation
 	protected override int GetAttributeToInit() => PARTICLE_ATTRIBUTE_ROTATION;
 }
 
+public sealed class C_INIT_RandomRotationSpeed : GeneralRandomRotation
+{
+	public static readonly ParticleOperatorDefinition<C_INIT_RandomRotationSpeed> Definition = new("Rotation Speed Random", ParticleOperatorId.Generic, false,
+		Unpack<C_INIT_RandomRotationSpeed>("rotation_speed_constant", "rotation_speed_random_min", "rotation_speed_random_max", "rotation_speed_random_exponent", true));
+
+	protected override int GetAttributeToInit() => PARTICLE_ATTRIBUTE_ROTATION_SPEED;
+}
+
 public sealed class C_INIT_RandomYaw : GeneralRandomRotation
 {
 	public static readonly ParticleOperatorDefinition<C_INIT_RandomYaw> Definition = new("Rotation Yaw Random", ParticleOperatorId.PiYaw, false,
@@ -319,7 +401,7 @@ public sealed class C_INIT_RandomColor : ParticleOperatorInstance
 		FieldOutput = Math.Clamp(FieldOutput, 0, MAX_PARTICLE_ATTRIBUTES_GMOD - 1);
 	}
 
-	const int MAX_PARTICLE_ATTRIBUTES_GMOD = 22;
+	const int MAX_PARTICLE_ATTRIBUTES_GMOD = 23;
 
 	Vector3 ComputeTint(ParticleCollection particles, Span<byte> context) {
 		Color tint;
@@ -361,6 +443,46 @@ public sealed class C_INIT_RandomColor : ParticleOperatorInstance
 				particles.SetVectorAttribute(FieldOutput, (startBlock + b) * 4 + lane, ColorFor(rand[lane], doTint, tint));
 		}
 		RandSIMD.ReleaseContext(randContext);
+	}
+}
+
+public sealed class C_INIT_ColorLitPerParticle : ParticleOperatorInstance
+{
+	public Color ColorMin;
+	public Color ColorMax;
+	public Color TintMin;
+	public Color TintMax;
+	public float TintPerc;
+	public int TintBlendMode;
+	public float LightAmplification;
+	Vector3 NormColorMin;
+	Vector3 NormColorMax;
+
+	public static readonly ParticleOperatorDefinition<C_INIT_ColorLitPerParticle> Definition = new("Color Lit Per Particle", ParticleOperatorId.PiTintRGB, false,
+		ParticleOperatorUnpack.Begin<C_INIT_ColorLitPerParticle>()
+			.Color("color1", "255 255 255 255", (o, v) => o.ColorMin = v)
+			.Color("color2", "255 255 255 255", (o, v) => o.ColorMax = v)
+			.Float("light bias", "0.0", (o, v) => o.TintPerc = v)
+			.Color("tint clamp min", "0 0 0 0", (o, v) => o.TintMin = v)
+			.Color("tint clamp max", "255 255 255 255", (o, v) => o.TintMax = v)
+			.Int("tint blend mode", "0", (o, v) => o.TintBlendMode = v)
+			.Float("light amplification amount", "1", (o, v) => o.LightAmplification = v));
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_TINT_RGB_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK;
+
+	public override void InitParams(ParticleSystemDefinition def, Element element) {
+		NormColorMin = new Vector3(ColorMin.R, ColorMin.G, ColorMin.B) * ParticleInitUtil.INV_255;
+		NormColorMax = new Vector3(ColorMax.R, ColorMax.G, ColorMax.B) * ParticleInitUtil.INV_255;
+	}
+
+	public override void InitNewParticlesScalar(ParticleCollection particles, int firstParticle, int numParticles, int attributeWriteMask, Span<byte> context) {
+		for (int p = firstParticle; p < firstParticle + numParticles; p++) {
+			particles.Mgr!.Query().GetLightingAtPoint(particles.GetVectorAttributeValue(PARTICLE_ATTRIBUTE_XYZ, p), out Color light);
+			Vector3 tint = ParticleInitUtil.ClampedTint(light, TintMin, TintMax, LightAmplification);
+			float rand = particles.RandomFloat(0.0f, 1.0f);
+			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_TINT_RGB, p, ParticleInitUtil.BlendTint(NormColorMin, NormColorMax, rand, tint, TintPerc, TintBlendMode));
+		}
 	}
 }
 
@@ -632,6 +754,99 @@ public sealed class C_INIT_CreateWithinSphere : ParticleOperatorInstance
 	}
 }
 
+public sealed class C_INIT_CreateWithinBox : ParticleOperatorInstance
+{
+	public Vector3 Min;
+	public Vector3 Max;
+	public int ControlPointNumber;
+	public bool LocalSpace;
+
+	public static readonly ParticleOperatorDefinition<C_INIT_CreateWithinBox> Definition = new("Position Within Box Random", ParticleOperatorId.PiPosition, false,
+		ParticleOperatorUnpack.Begin<C_INIT_CreateWithinBox>()
+			.Vector3("min", "0 0 0", (o, v) => o.Min = v)
+			.Vector3("max", "0 0 0", (o, v) => o.Max = v)
+			.Int("control point number", "0", (o, v) => o.ControlPointNumber = v)
+			.Bool("use local space", "0", (o, v) => o.LocalSpace = v));
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK | PARTICLE_ATTRIBUTE_PREV_XYZ_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_CREATION_TIME_MASK;
+	public override ulong GetReadControlPointMask() => 1UL << (ControlPointNumber & 63);
+
+	public override void InitNewParticlesScalar(ParticleCollection particles, int firstParticle, int numParticles, int attributeWriteMask, Span<byte> context) {
+		int controlPoint = Math.Clamp(ControlPointNumber, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+		for (int p = firstParticle; p < firstParticle + numParticles; p++) {
+			float creationTime = particles.GetFloatAttributeValue(PARTICLE_ATTRIBUTE_CREATION_TIME, p);
+			particles.RandomVector(Min, Max, out Vector3 position);
+
+			if (!LocalSpace) {
+				particles.GetControlPointAtTime(controlPoint, creationTime, out Vector3 cpPosition);
+				position += cpPosition;
+			}
+			else {
+				particles.GetControlPointTransformAtTime(controlPoint, creationTime, out Matrix3x4 transform);
+				MathLib.VectorRotate(in position, in transform, out position);
+			}
+
+			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_XYZ, p, position);
+			if ((attributeWriteMask & PARTICLE_ATTRIBUTE_PREV_XYZ_MASK) != 0)
+				particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_PREV_XYZ, p, position);
+		}
+	}
+}
+
+public sealed class C_INIT_CreateOnModel : ParticleOperatorInstance
+{
+	const int MAX_POINTS_PER_BATCH = 100;
+
+	public int ControlPointNumber;
+	public int ForceInModel;
+	public int DesiredHitbox;
+	public float HitBoxScale;
+	public Vector3 DirectionBias;
+	public string HitboxSetName = "effects";
+
+	public static readonly ParticleOperatorDefinition<C_INIT_CreateOnModel> Definition = new("Position on Model Random", ParticleOperatorId.PiPosition, false,
+		ParticleOperatorUnpack.Begin<C_INIT_CreateOnModel>()
+			.Int("control_point_number", "0", (o, v) => o.ControlPointNumber = v)
+			.Int("force to be inside model", "0", (o, v) => o.ForceInModel = v)
+			.Float("model hitbox scale", "1.0", (o, v) => o.HitBoxScale = v)
+			.Vector3("direction bias", "0 0 0", (o, v) => o.DirectionBias = v)
+			.Int("desired hitbox", "-1", (o, v) => o.DesiredHitbox = v)
+			.String("hitbox set", "effects", 128, (o, v) => o.HitboxSetName = v));
+
+	public override uint GetWrittenAttributes() => 0xc105;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_CREATION_TIME_MASK;
+	public override ulong GetReadControlPointMask() => 1UL << (ControlPointNumber & 63);
+
+	public override void InitNewParticlesScalar(ParticleCollection particles, int firstParticle, int numParticles, int attributeWriteMask, Span<byte> context) {
+		int controlPoint = Math.Clamp(ControlPointNumber, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+		particles.UpdateHitBoxInfo(controlPoint, HitboxSetName);
+
+		Span<Vector3> points = stackalloc Vector3[MAX_POINTS_PER_BATCH];
+		Span<Vector3> relativeCoords = stackalloc Vector3[MAX_POINTS_PER_BATCH];
+		Span<int> hitboxIndices = stackalloc int[MAX_POINTS_PER_BATCH];
+		int particle = firstParticle;
+		while (numParticles > 0) {
+			int count = Math.Min(numParticles, MAX_POINTS_PER_BATCH);
+			points[..count].Clear();
+			relativeCoords[..count].Clear();
+			hitboxIndices[..count].Clear();
+			particles.Mgr!.Query().GetRandomPointsOnControllingObjectHitBox(particles, controlPoint, count, HitBoxScale, ForceInModel, points, DirectionBias, relativeCoords, hitboxIndices, DesiredHitbox, HitboxSetName);
+
+			for (int i = 0; i < count; i++, particle++) {
+				particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_XYZ, particle, points[i]);
+				if ((attributeWriteMask & PARTICLE_ATTRIBUTE_PREV_XYZ_MASK) != 0)
+					particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_PREV_XYZ, particle, points[i]);
+				if ((attributeWriteMask & PARTICLE_ATTRIBUTE_HITBOX_RELATIVE_XYZ_MASK) != 0)
+					particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_HITBOX_RELATIVE_XYZ, particle, relativeCoords[i]);
+				if ((attributeWriteMask & PARTICLE_ATTRIBUTE_HITBOX_INDEX_MASK) != 0)
+					particles.GetIntAttributeRefForWrite(PARTICLE_ATTRIBUTE_HITBOX_INDEX, particle) = hitboxIndices[i];
+			}
+			numParticles -= count;
+		}
+	}
+}
+
 public sealed class C_INIT_PositionOffset : ParticleOperatorInstance
 {
 	public Vector3 OffsetMin;
@@ -673,6 +888,90 @@ public sealed class C_INIT_PositionOffset : ParticleOperatorInstance
 
 			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_XYZ, p, particles.GetVectorAttributeValue(PARTICLE_ATTRIBUTE_XYZ, p) + offset);
 			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_PREV_XYZ, p, particles.GetVectorAttributeValue(PARTICLE_ATTRIBUTE_PREV_XYZ, p) + offset);
+		}
+	}
+}
+
+public sealed class C_INIT_PositionWarp : ParticleOperatorInstance
+{
+	struct Context
+	{
+		public float StartTime;
+		public int StartCount;
+		public int ParticleCount;
+	}
+
+	public Vector3 WarpMin;
+	public Vector3 WarpMax;
+	public int ControlPointNumber;
+	public float WarpTime;
+	public float WarpStartTime;
+	public bool InvertWarp;
+	public bool UseCount;
+
+	public static readonly ParticleOperatorDefinition<C_INIT_PositionWarp> Definition = new("Position Modify Warp Random", ParticleOperatorId.Generic, false,
+		ParticleOperatorUnpack.Begin<C_INIT_PositionWarp>()
+			.Int("control point number", "0", (o, v) => o.ControlPointNumber = v)
+			.Vector3("warp min", "1 1 1", (o, v) => o.WarpMin = v)
+			.Vector3("warp max", "1 1 1", (o, v) => o.WarpMax = v)
+			.Float("warp transition time (treats min/max as start/end sizes)", "0", (o, v) => o.WarpTime = v)
+			.Float("warp transition start time", "0", (o, v) => o.WarpStartTime = v)
+			.Bool("reverse warp (0/1)", "0", (o, v) => o.InvertWarp = v)
+			.Bool("use particle count instead of time", "0", (o, v) => o.UseCount = v));
+
+	static ref Context Ctx(Span<byte> context) => ref MemoryMarshal.AsRef<Context>(context);
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK | PARTICLE_ATTRIBUTE_PREV_XYZ_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_RADIUS_MASK;
+	public override ulong GetReadControlPointMask() => 1UL << ControlPointNumber;
+	public override bool InitMultipleOverride() => true;
+	public override int GetRequiredContextBytes() => 12;
+
+	public override void InitParams(ParticleSystemDefinition def, Element element)
+		=> ControlPointNumber = Math.Clamp(ControlPointNumber, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+
+	public override void InitializeContextData(ParticleCollection particles, Span<byte> context) {
+		ref Context ctx = ref Ctx(context);
+		ctx.StartTime = particles.CurTime;
+		ctx.StartCount = 0;
+		ctx.ParticleCount = 0;
+	}
+
+	public override void Restart(ParticleCollection particles, Span<byte> context) => InitializeContextData(particles, context);
+
+	public override void InitNewParticlesScalar(ParticleCollection particles, int firstParticle, int numParticles, int attributeWriteMask, Span<byte> context) {
+		ref Context ctx = ref Ctx(context);
+		Vector3 warpEnd = InvertWarp ? WarpMin : WarpMax;
+		Vector3 warpStart = InvertWarp ? WarpMax : WarpMin;
+
+		for (int p = firstParticle; p < firstParticle + numParticles; p++) {
+			float creationTime = particles.GetFloatAttributeValue(PARTICLE_ATTRIBUTE_CREATION_TIME, p);
+			Vector3 warp;
+			if (WarpTime == 0.0f)
+				particles.RandomVector(WarpMin, WarpMax, out warp);
+			else {
+				float t;
+				if (!UseCount) {
+					float start = WarpStartTime + ctx.StartTime;
+					t = ParticleInitUtil.RemapClamped(creationTime, start, start + WarpTime, 0.0f, 1.0f);
+				}
+				else {
+					float start = WarpStartTime + ctx.StartCount;
+					t = ParticleInitUtil.RemapClamped(ctx.ParticleCount, start, start + WarpTime, 0.0f, 1.0f);
+					ctx.ParticleCount++;
+				}
+				warp = (warpEnd - warpStart) * t + warpStart;
+			}
+
+			particles.GetControlPointTransformAtTime(ControlPointNumber, creationTime, out Matrix3x4 transform);
+
+			MathLib.VectorITransform(particles.GetVectorAttributeValue(PARTICLE_ATTRIBUTE_XYZ, p), in transform, out Vector3 local);
+			MathLib.VectorTransform(local * warp, in transform, out Vector3 position);
+			MathLib.VectorITransform(particles.GetVectorAttributeValue(PARTICLE_ATTRIBUTE_PREV_XYZ, p), in transform, out Vector3 prevLocal);
+			MathLib.VectorTransform(prevLocal * warp, in transform, out Vector3 prevPosition);
+
+			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_XYZ, p, position);
+			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_PREV_XYZ, p, prevPosition);
 		}
 	}
 }
@@ -803,6 +1102,64 @@ public sealed class C_INIT_CreateSequentialPath : ParticleOperatorInstance
 	}
 }
 
+public sealed class C_INIT_CreateAlongPath : ParticleOperatorInstance
+{
+	public float MaxDistance;
+	public PathParameters PathParams;
+	public bool UseRandomCPPairs;
+
+	public static readonly ParticleOperatorDefinition<C_INIT_CreateAlongPath> Definition = new("Position Along Path Random", ParticleOperatorId.PiPosition, false,
+		ParticleOperatorUnpack.Begin<C_INIT_CreateAlongPath>()
+			.Float("maximum distance", "0", (o, v) => o.MaxDistance = v)
+			.Float("bulge", "0", (o, v) => o.PathParams.Bulge = v)
+			.Int("start control point number", "0", (o, v) => o.PathParams.StartControlPointNumber = v)
+			.Int("end control point number", "0", (o, v) => o.PathParams.EndControlPointNumber = v)
+			.Int("bulge control 0=random 1=orientation of start pnt 2=orientation of end point", "0", (o, v) => o.PathParams.BulgeControl = v)
+			.Float("mid point position", "0.5", (o, v) => o.PathParams.MidPoint = v)
+			.Bool("randomly select sequential CP pairs between start and end points", "0", (o, v) => o.UseRandomCPPairs = v));
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK | PARTICLE_ATTRIBUTE_PREV_XYZ_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_CREATION_TIME_MASK;
+
+	public override ulong GetReadControlPointMask()
+		=> ((1UL << ((PathParams.EndControlPointNumber + 1) & 63)) - 1) & ~((1UL << (PathParams.StartControlPointNumber & 63)) - 1);
+
+	public override void InitParams(ParticleSystemDefinition def, Element element) {
+		PathParams.StartControlPointNumber = Math.Clamp(PathParams.StartControlPointNumber, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+		PathParams.EndControlPointNumber = Math.Clamp(PathParams.EndControlPointNumber, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+	}
+
+	public override void InitNewParticlesScalar(ParticleCollection particles, int firstParticle, int numParticles, int attributeWriteMask, Span<byte> context) {
+		for (int p = firstParticle; p < firstParticle + numParticles; p++) {
+			PathParameters path = PathParams;
+			if (UseRandomCPPairs) {
+				int low = path.StartControlPointNumber + 1;
+				int end = (int)((path.EndControlPointNumber - low + 1) * particles.RandomFloat(0.0f, 1.0f)) + low;
+				path.StartControlPointNumber = end - 1;
+				path.EndControlPointNumber = end;
+			}
+
+			particles.CalculatePathValues(in path, particles.GetFloatAttributeValue(PARTICLE_ATTRIBUTE_CREATION_TIME, p), out Vector3 startPnt, out Vector3 midPnt, out Vector3 endPnt);
+
+			int query = particles.RandomQueryCount;
+			particles.RandomQueryCount += 4;
+			float t = particles.RandomFloat(query, 0.0f, 1.0f);
+			Vector3 randomOffset = new(
+				particles.RandomFloat(query + 1, -MaxDistance, MaxDistance),
+				particles.RandomFloat(query + 2, -MaxDistance, MaxDistance),
+				particles.RandomFloat(query + 3, -MaxDistance, MaxDistance));
+
+			Vector3 startMid = (midPnt - startPnt) * t + startPnt;
+			Vector3 midEnd = (endPnt - midPnt) * t + midPnt;
+			Vector3 position = (midEnd - startMid) * t + startMid + randomOffset;
+
+			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_XYZ, p, position);
+			if ((attributeWriteMask & PARTICLE_ATTRIBUTE_PREV_XYZ_MASK) != 0)
+				particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_PREV_XYZ, p, position);
+		}
+	}
+}
+
 public sealed class C_INIT_InitialRepulsionVelocity : ParticleOperatorInstance
 {
 	static readonly Vector3[] TraceDirections = [new(1, 0, 0), new(-1, 0, 0), new(0, 1, 0), new(0, -1, 0), new(0, 0, 1), new(0, 0, -1)];
@@ -928,6 +1285,106 @@ public sealed class C_INIT_InitialRepulsionVelocity : ParticleOperatorInstance
 	}
 }
 
+public sealed class C_INIT_CreateInHierarchy : ParticleOperatorInstance
+{
+	public float MaxDistance;
+	public float GrowthTime;
+	public PathParameters PathParams;
+	public int DesiredEndPoint;
+	public int DesiredMidPoint;
+	public bool UseHighestEndCP;
+	public Vector3 DistanceBias;
+	public Vector3 DistanceBiasAbs;
+	bool HasDistanceBias;
+	bool HasDistanceBiasAbs;
+
+	public static readonly ParticleOperatorDefinition<C_INIT_CreateInHierarchy> Definition = new("Position In CP Hierarchy", ParticleOperatorId.PiPosition, false,
+		ParticleOperatorUnpack.Begin<C_INIT_CreateInHierarchy>()
+			.Float("maximum distance", "0", (o, v) => o.MaxDistance = v)
+			.Float("bulge", "0", (o, v) => o.PathParams.Bulge = v)
+			.Int("start control point number", "0", (o, v) => o.DesiredMidPoint = v)
+			.Int("end control point number", "1", (o, v) => o.DesiredEndPoint = v)
+			.Int("bulge control 0=random 1=orientation of start pnt 2=orientation of end point", "0", (o, v) => o.PathParams.BulgeControl = v)
+			.Float("mid point position", "0.5", (o, v) => o.PathParams.MidPoint = v)
+			.Float("growth time", "0.0", (o, v) => o.GrowthTime = v)
+			.Bool("use highest supplied end point", "0", (o, v) => o.UseHighestEndCP = v)
+			.Vector3("distance_bias", "1 1 1", (o, v) => o.DistanceBias = v)
+			.Vector3("distance_bias_absolute_value", "0 0 0", (o, v) => o.DistanceBiasAbs = v));
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK | PARTICLE_ATTRIBUTE_PREV_XYZ_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_CREATION_TIME_MASK;
+
+	public override ulong GetReadControlPointMask() {
+		ulong startMask = (1UL << (DesiredMidPoint & 63)) - 1;
+		if (UseHighestEndCP)
+			return ~startMask;
+		return ~startMask & ((1UL << ((DesiredEndPoint + 1) & 63)) - 1);
+	}
+
+	public override void InitParams(ParticleSystemDefinition def, Element element) {
+		HasDistanceBias = DistanceBias.X != 1.0f || DistanceBias.Y != 1.0f || DistanceBias.Z != 1.0f;
+		HasDistanceBiasAbs = DistanceBiasAbs.X != 0.0f || DistanceBiasAbs.Y != 0.0f || DistanceBiasAbs.Z != 0.0f;
+	}
+
+	public override void InitNewParticlesScalar(ParticleCollection particles, int firstParticle, int numParticles, int attributeWriteMask, Span<byte> context) {
+		int endPoint = UseHighestEndCP ? particles.GetHighestControlPoint() : DesiredEndPoint;
+
+		for (int p = firstParticle; p < firstParticle + numParticles; p++) {
+			float creationTime = particles.GetFloatAttributeValue(PARTICLE_ATTRIBUTE_CREATION_TIME, p);
+			int cp;
+			float growth;
+			if (GrowthTime < particles.CurTime || endPoint < 1) {
+				int low = Math.Min(DesiredMidPoint + 1, endPoint);
+				growth = 1.0f;
+				cp = (int)((endPoint - low + 1) * particles.RandomFloat(0.0f, 1.0f)) + low;
+			}
+			else {
+				int firstChild = DesiredMidPoint + 1;
+				float low = Math.Min(firstChild, endPoint);
+				float high;
+				if (GrowthTime == 0.0f)
+					high = GrowthTime <= creationTime ? endPoint : low;
+				else
+					high = Math.Clamp(creationTime / GrowthTime, 0.0f, 1.0f) * (endPoint - low) + low;
+
+				float rand = particles.RandomFloat(0.0f, 1.0f);
+				float lowest = high <= firstChild ? high : firstChild;
+				growth = high / endPoint;
+				cp = (int)(((int)high - (int)lowest + 1) * rand) + (int)lowest;
+				if (GrowthTime == 0.0f) {
+					if (creationTime < GrowthTime)
+						growth = 0.0f;
+				}
+				else
+					growth = Math.Clamp(creationTime / GrowthTime, 0.0f, 1.0f) * growth;
+			}
+
+			PathParameters path = PathParams;
+			path.StartControlPointNumber = particles.ControlPoints[cp].Parent;
+			path.EndControlPointNumber = cp;
+			particles.CalculatePathValues(in path, creationTime, out Vector3 startPnt, out Vector3 midPnt, out Vector3 endPnt);
+
+			int query = particles.RandomQueryCount;
+			particles.RandomQueryCount += 4;
+			float t = particles.RandomFloat(query, 0.0f, 1.0f);
+			Vector3 randomOffset = new(
+				particles.RandomFloat(query + 1, -MaxDistance, MaxDistance),
+				particles.RandomFloat(query + 2, -MaxDistance, MaxDistance),
+				particles.RandomFloat(query + 3, -MaxDistance, MaxDistance));
+			if (HasDistanceBiasAbs)
+				randomOffset = ParticleInitUtil.Abs(randomOffset, DistanceBiasAbs);
+
+			Vector3 startMid = (midPnt - startPnt) * t + startPnt;
+			Vector3 midEnd = (endPnt * growth - midPnt) * t + midPnt;
+			Vector3 position = (midEnd - startMid) * t + startMid + randomOffset * DistanceBias;
+
+			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_XYZ, p, position);
+			if ((attributeWriteMask & PARTICLE_ATTRIBUTE_PREV_XYZ_MASK) != 0)
+				particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_PREV_XYZ, p, position);
+		}
+	}
+}
+
 public sealed class C_INIT_InitialVelocityNoise : ParticleOperatorInstance
 {
 	public Vector3 AbsVal;
@@ -1000,6 +1457,32 @@ public sealed class C_INIT_InitialVelocityNoise : ParticleOperatorInstance
 	}
 }
 
+public sealed class C_INIT_InheritVelocity : ParticleOperatorInstance
+{
+	public int ControlPointNumber;
+	public float VelocityScale;
+
+	public static readonly ParticleOperatorDefinition<C_INIT_InheritVelocity> Definition = new("Velocity Inherit from Control Point", ParticleOperatorId.Generic, false,
+		ParticleOperatorUnpack.Begin<C_INIT_InheritVelocity>()
+			.Int("control point number", "0", (o, v) => o.ControlPointNumber = v)
+			.Float("velocity scale", "1", (o, v) => o.VelocityScale = v));
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_PREV_XYZ_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_PREV_XYZ_MASK;
+	public override ulong GetReadControlPointMask() => 1UL << ControlPointNumber;
+	public override bool InitMultipleOverride() => true;
+
+	public override void InitParams(ParticleSystemDefinition def, Element element)
+		=> ControlPointNumber = Math.Clamp(ControlPointNumber, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+
+	public override void InitNewParticlesScalar(ParticleCollection particles, int firstParticle, int numParticles, int attributeWriteMask, Span<byte> context) {
+		particles.GetControlPointAtPrevTime(ControlPointNumber, out Vector3 prevPosition);
+		Vector3 delta = (particles.ControlPoints[ControlPointNumber].Position - prevPosition) * VelocityScale;
+		for (int p = firstParticle; p < firstParticle + numParticles; p++)
+			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_PREV_XYZ, p, particles.GetVectorAttributeValue(PARTICLE_ATTRIBUTE_PREV_XYZ, p) - delta);
+	}
+}
+
 public sealed class C_INIT_CreationNoise : ParticleOperatorInstance
 {
 	public int FieldOutput;
@@ -1028,9 +1511,10 @@ public sealed class C_INIT_CreationNoise : ParticleOperatorInstance
 
 	public override uint GetWrittenAttributes() => 1u << FieldOutput;
 	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK | PARTICLE_ATTRIBUTE_CREATION_TIME_MASK;
+	public override bool IsScrubSafe() => true;
 
 	public override void InitParams(ParticleSystemDefinition def, Element element)
-		=> FieldOutput = Math.Clamp(FieldOutput, 0, 21);
+		=> FieldOutput = Math.Clamp(FieldOutput, 0, 22);
 
 	public override void InitNewParticlesScalar(ParticleCollection particles, int firstParticle, int numParticles, int attributeWriteMask, Span<byte> context) {
 		float valueScale = AbsVal ? 1.0f : 0.5f;
@@ -1137,9 +1621,9 @@ public sealed class C_INIT_RemapScalar : ParticleOperatorInstance
 	public override bool InitMultipleOverride() => true;
 
 	public override void InitParams(ParticleSystemDefinition def, Element element) {
-		FieldInput = Math.Clamp(FieldInput, 0, 21);
-		if (FieldOutput < 0 || FieldOutput > 21) {
-			FieldOutput = Math.Clamp(FieldOutput, 0, 21);
+		FieldInput = Math.Clamp(FieldInput, 0, 22);
+		if (FieldOutput < 0 || FieldOutput > 22) {
+			FieldOutput = Math.Clamp(FieldOutput, 0, 22);
 			return;
 		}
 		if ((ParticleInitUtil.ALPHA_ATTRIBUTES_MASK & (1 << FieldOutput)) != 0) {
@@ -1160,6 +1644,127 @@ public sealed class C_INIT_RemapScalar : ParticleOperatorInstance
 			if (ScaleInitialRange)
 				output *= ParticleInitUtil.ReadScalar(particles, FieldOutput, p);
 			ParticleInitUtil.WriteScalar(particles, FieldOutput, p, output);
+		}
+	}
+}
+
+public sealed class C_INIT_RemapCPtoScalar : ParticleOperatorInstance
+{
+	public int CPInput;
+	public int FieldOutput;
+	public int Field;
+	public float InputMin;
+	public float InputMax;
+	public float OutputMin;
+	public float OutputMax;
+	public float StartTime;
+	public float EndTime;
+	public bool ScaleInitialRange;
+
+	public static readonly ParticleOperatorDefinition<C_INIT_RemapCPtoScalar> Definition = new("Remap Control Point to Scalar", ParticleOperatorId.Generic, false,
+		ParticleOperatorUnpack.Begin<C_INIT_RemapCPtoScalar>()
+			.Float("emitter lifetime start time (seconds)", "-1", (o, v) => o.StartTime = v)
+			.Float("emitter lifetime end time (seconds)", "-1", (o, v) => o.EndTime = v)
+			.Int("input control point number", "0", (o, v) => o.CPInput = v)
+			.Float("input minimum", "0", (o, v) => o.InputMin = v)
+			.Float("input maximum", "1", (o, v) => o.InputMax = v)
+			.Int("input field 0-2 X/Y/Z", "0", (o, v) => o.Field = v)
+			.Int("output field", "3", (o, v) => o.FieldOutput = v)
+			.Float("output minimum", "0", (o, v) => o.OutputMin = v)
+			.Float("output maximum", "1", (o, v) => o.OutputMax = v)
+			.Bool("output is scalar of initial random range", "0", (o, v) => o.ScaleInitialRange = v));
+
+	public override uint GetWrittenAttributes() => 1u << FieldOutput;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_CREATION_TIME_MASK;
+	public override ulong GetReadControlPointMask() => 1UL << CPInput;
+	public override bool InitMultipleOverride() => true;
+
+	public override void InitParams(ParticleSystemDefinition def, Element element) {
+		FieldOutput = Math.Clamp(FieldOutput, 0, 22);
+		CPInput = Math.Clamp(CPInput, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+		Field = Math.Clamp(Field, 0, 2);
+		if ((ParticleInitUtil.ALPHA_ATTRIBUTES_MASK & (1 << FieldOutput)) != 0) {
+			OutputMin = Math.Clamp(OutputMin, 0.0f, 1.0f);
+			OutputMax = Math.Clamp(OutputMax, 0.0f, 1.0f);
+		}
+	}
+
+	public override void InitNewParticlesScalar(ParticleCollection particles, int firstParticle, int numParticles, int attributeWriteMask, Span<byte> context) {
+		particles.GetControlPointAtTime(CPInput, particles.GetFloatAttributeValue(PARTICLE_ATTRIBUTE_CREATION_TIME, firstParticle), out Vector3 cpPosition);
+		float input = cpPosition[Field];
+
+		for (int p = firstParticle; p < firstParticle + numParticles; p++) {
+			float creationTime = particles.GetFloatAttributeValue(PARTICLE_ATTRIBUTE_CREATION_TIME, p);
+			if (!((StartTime <= creationTime && creationTime < EndTime) || StartTime == -1.0f || EndTime == -1.0f))
+				continue;
+
+			float output = ParticleInitUtil.RemapClamped(input, InputMin, InputMax, OutputMin, OutputMax);
+			if (ScaleInitialRange)
+				output *= ParticleInitUtil.ReadScalar(particles, FieldOutput, p);
+			ParticleInitUtil.WriteScalar(particles, FieldOutput, p, output);
+		}
+	}
+}
+
+public sealed class C_INIT_RtEnvCull : ParticleOperatorInstance
+{
+	public Vector3 TestDir;
+	public Vector3 TestNormal;
+	public bool UseVelocity;
+	public bool CullOnMiss;
+	public bool LifeAdjust;
+	public string RtEnvName = "PRECIPITATION";
+	int RtEnv;
+
+	public static readonly ParticleOperatorDefinition<C_INIT_RtEnvCull> Definition = new("Cull relative to Ray Trace Environment", ParticleOperatorId.Generic, false,
+		ParticleOperatorUnpack.Begin<C_INIT_RtEnvCull>()
+			.Bool("cull on miss", "0", (o, v) => o.CullOnMiss = v)
+			.Bool("velocity test adjust lifespan", "0", (o, v) => o.LifeAdjust = v)
+			.Bool("use velocity for test direction", "0", (o, v) => o.UseVelocity = v)
+			.Vector3("test direction", "0 0 1", (o, v) => o.TestDir = v)
+			.Vector3("cull normal", "0 0 0", (o, v) => o.TestNormal = v)
+			.String("ray trace environment name", "PRECIPITATION", 128, (o, v) => o.RtEnvName = v));
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK | PARTICLE_ATTRIBUTE_PREV_XYZ_MASK;
+	public override bool InitMultipleOverride() => true;
+
+	public override void InitParams(ParticleSystemDefinition def, Element element)
+		=> RtEnv = def.Mgr.Query().GetRayTraceEnvironmentFromName(RtEnvName);
+
+	public override void InitNewParticlesScalar(ParticleCollection particles, int firstParticle, int numParticles, int attributeWriteMask, Span<byte> context) {
+		bool hasNormal = TestNormal != Vector3.Zero;
+		IParticleSystemQuery query = particles.Mgr!.Query();
+
+		for (int p = firstParticle; p < firstParticle + numParticles; p++) {
+			ref float lifetime = ref particles.GetFloatAttributeRefForWrite(PARTICLE_ATTRIBUTE_LIFE_DURATION, p);
+			if (lifetime == -1.0f)
+				continue;
+
+			Vector3 position = particles.GetVectorAttributeValue(PARTICLE_ATTRIBUTE_XYZ, p);
+			if (!UseVelocity) {
+				query.TraceAgainstRayTraceEnv(RtEnv, position, TestDir, 0.0f, float.MaxValue, out ParticleRayTraceResult result);
+				bool missOrWrongNormal = result.HitId == -1 || (hasNormal && result.SurfaceNormal != TestNormal);
+				bool cull = missOrWrongNormal ? CullOnMiss : (!CullOnMiss || hasNormal);
+				if (cull)
+					lifetime = -1.0f;
+				continue;
+			}
+
+			Vector3 delta = position - particles.GetVectorAttributeValue(PARTICLE_ATTRIBUTE_PREV_XYZ, p);
+			float length = delta.Length();
+			Vector3 direction = delta * (1.0f / length);
+			float speed = length / particles.PreviousDt;
+			query.TraceAgainstRayTraceEnv(RtEnv, position, direction, 0.0f, lifetime * speed, out ParticleRayTraceResult velocityResult);
+
+			if (velocityResult.HitId == -1 || (hasNormal && velocityResult.SurfaceNormal != TestNormal)) {
+				if (CullOnMiss)
+					lifetime = -1.0f;
+			}
+			else if (LifeAdjust)
+				lifetime = Math.Min(lifetime, velocityResult.HitDistance / (speed + 1.1920929e-07f));
+			else if (!CullOnMiss)
+				lifetime = -1.0f;
 		}
 	}
 }

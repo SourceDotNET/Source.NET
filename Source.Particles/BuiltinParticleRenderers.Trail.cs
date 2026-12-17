@@ -263,3 +263,52 @@ public sealed class C_OP_RenderSpritesTrail : ParticleRenderOperatorInstance
 			RenderSpriteTrail(ref meshBuilder, particles, ref vertexOffset, ageScale, firstParticle + i, camera, ooDt, sortList[sortCount]);
 	}
 }
+
+public sealed class C_OP_RenderScreenVelocityRotate : ParticleRenderOperatorInstance
+{
+	struct Context
+	{
+		public ParticleVisibilityData VisibilityData;
+		public int QueryHandle;
+	}
+
+	public float RotateRateDegrees;
+	public float ForwardDegrees;
+
+	public static readonly ParticleOperatorDefinition<C_OP_RenderScreenVelocityRotate> Definition = new("render_screen_velocity_rotate", ParticleOperatorId.Generic, true,
+		ParticleOperatorUnpack.BeginRender<C_OP_RenderScreenVelocityRotate>()
+			.Float("rotate_rate(dps)", "0", (o, v) => o.RotateRateDegrees = v)
+			.Float("forward_angle", "-90", (o, v) => o.ForwardDegrees = v));
+
+	static ref Context Ctx(Span<byte> context) => ref MemoryMarshal.AsRef<Context>(context);
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_ROTATION_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK | PARTICLE_ATTRIBUTE_PREV_XYZ_MASK | PARTICLE_ATTRIBUTE_ROTATION_MASK;
+	public override ulong GetReadControlPointMask() => VisibilityInputs.CPin < 0 ? 0 : 1UL << (VisibilityInputs.CPin & 63);
+	public override int GetRequiredContextBytes() => Unsafe.SizeOf<Context>();
+
+	public override void InitializeContextData(ParticleCollection particles, Span<byte> context) {
+		ref Context ctx = ref Ctx(context);
+		ctx.VisibilityData.UseVisibility = VisibilityInputs.CPin >= 0;
+		ctx.VisibilityData.CameraBias = VisibilityInputs.CameraBias;
+	}
+
+	public override void Render(IMatRenderContext renderContext, ParticleCollection particles, Span<byte> context) {
+		ref Context ctx = ref Ctx(context);
+		if (ctx.VisibilityData.UseVisibility)
+			BuiltinParticleRenderers.SetupParticleVisibility(particles, ref ctx.VisibilityData, VisibilityInputs, ref ctx.QueryHandle);
+
+		renderContext.GetMatrix(MaterialMatrixMode.View, out Matrix4x4 view);
+		ParticleRenderData[] sortList = particles.GetRenderList(renderContext, false, out int particleCount, ctx.VisibilityData);
+		float forwardRadians = ForwardDegrees * 0.017453292f;
+
+		for (int i = 0, sortEnd = particleCount; i < particleCount; i++) {
+			int particle = sortList[--sortEnd].Index;
+			MathLib.Vector3DMultiplyPosition(in view, particles.GetVectorAttributeValue(PARTICLE_ATTRIBUTE_XYZ, particle), out Vector3 viewPos);
+			if (!float.IsFinite(viewPos.X))
+				continue;
+			MathLib.Vector3DMultiplyPosition(in view, particles.GetVectorAttributeValue(PARTICLE_ATTRIBUTE_PREV_XYZ, particle), out Vector3 prevViewPos);
+			particles.GetFloatAttributeRefForWrite(PARTICLE_ATTRIBUTE_ROTATION, particle) = (float)(Math.Atan2(viewPos.Y - prevViewPos.Y, viewPos.X - prevViewPos.X) + forwardRadians);
+		}
+	}
+}

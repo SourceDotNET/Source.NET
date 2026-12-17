@@ -16,6 +16,8 @@ public static class BuiltinParticleEmitters
 	public static void AddBuiltInParticleEmitters(ParticleSystemMgr mgr) {
 		mgr.AddParticleOperator(ParticleFunctionType.Emitter, C_OP_InstantaneousEmitter.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Emitter, C_OP_ContinuousEmitter.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Emitter, C_OP_NoiseEmitter.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Emitter, C_OP_MaintainEmitter.Definition);
 	}
 
 	internal static void StampNewParticles(ParticleCollection particles, int count, float startTime, float step, float endTime) {
@@ -363,5 +365,218 @@ public sealed class C_OP_ContinuousEmitter : ParticleOperatorInstance
 			return 0;
 
 		return BuiltinParticleEmitters.EmitBetween(particles, ref ctx.ParticleEmissionCounter, ref ctx.ActualParticlesToEmit, emissionRate, startTime, EmissionDuration, false);
+	}
+}
+
+public sealed class C_OP_NoiseEmitter : ParticleOperatorInstance
+{
+	struct Context
+	{
+		public float ParticleEmissionCounter;
+		public int ActualParticlesToEmit;
+		public float NextEmitTime;
+		public float TimeOffset;
+		public bool Active;
+	}
+
+	public float EmissionDuration;
+	public float StartTime;
+	public float EmissionScale;
+	public bool AbsVal;
+	public bool AbsValInv;
+	public float TimeOffset;
+	public float OutputMin;
+	public float OutputMax;
+	public float NoiseScale;
+	public float WorldNoiseScale;
+
+	public static readonly ParticleOperatorDefinition<C_OP_NoiseEmitter> Definition = new("emit noise", ParticleOperatorId.Generic, true,
+		ParticleOperatorUnpack.Begin<C_OP_NoiseEmitter>()
+			.Float("emission_start_time", "0", (o, v) => o.StartTime = v)
+			.Float("emission_duration", "0", (o, v) => o.EmissionDuration = v)
+			.Float("scale emission to used control points", "0.0", (o, v) => o.EmissionScale = v)
+			.Float("time noise coordinate scale", "0.1", (o, v) => o.NoiseScale = v)
+			.Float("time coordinate offset", "0", (o, v) => o.TimeOffset = v)
+			.Bool("absolute value", "0", (o, v) => o.AbsVal = v)
+			.Bool("invert absolute value", "0", (o, v) => o.AbsValInv = v)
+			.Float("emission minimum", "0", (o, v) => o.OutputMin = v)
+			.Float("emission maximum", "100", (o, v) => o.OutputMax = v)
+			.Float("world time noise coordinate scale", "0", (o, v) => o.WorldNoiseScale = v));
+
+	static ref Context Ctx(Span<byte> context) => ref MemoryMarshal.AsRef<Context>(context);
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_CREATION_TIME_MASK;
+	public override uint GetReadAttributes() => 0;
+	public override int GetRequiredContextBytes() => Unsafe.SizeOf<Context>();
+
+	public override void InitParams(ParticleSystemDefinition def, Datamodel.Element element) {
+		if (EmissionDuration < 0.0f)
+			EmissionDuration = 0.0f;
+	}
+
+	public override void StopEmission(ParticleCollection particles, Span<byte> context, bool infiniteOnly = false) {
+		if (!infiniteOnly || EmissionDuration == 0.0f)
+			Ctx(context).Active = false;
+	}
+
+	public override void StartEmission(ParticleCollection particles, Span<byte> context, bool infiniteOnly = false) {
+		if (infiniteOnly && EmissionDuration != 0.0f)
+			return;
+		Ctx(context).Active = true;
+		SkipToTime(particles.CurTime, particles, context);
+	}
+
+	public override void InitializeContextData(ParticleCollection particles, Span<byte> context) {
+		ref Context ctx = ref Ctx(context);
+		ctx.ParticleEmissionCounter = 1.0f;
+		ctx.ActualParticlesToEmit = 0;
+		ctx.NextEmitTime = StartTime;
+		ctx.TimeOffset = 0.0f;
+		ctx.Active = true;
+	}
+
+	public override void Restart(ParticleCollection particles, Span<byte> context) {
+		if (EmissionDuration == 0.0f)
+			return;
+		ref Context ctx = ref Ctx(context);
+		ctx.ParticleEmissionCounter = 1.0f;
+		ctx.ActualParticlesToEmit = 0;
+		ctx.NextEmitTime = StartTime + particles.CurTime;
+		ctx.TimeOffset = particles.CurTime;
+	}
+
+	public override bool MayCreateMoreParticles(ParticleCollection particles, Span<byte> context) {
+		ref Context ctx = ref Ctx(context);
+		if (!ctx.Active)
+			return false;
+		return EmissionDuration == 0.0f || particles.CurTime - particles.Dt <= StartTime + ctx.TimeOffset + EmissionDuration;
+	}
+
+	public override void SkipToTime(float time, ParticleCollection particles, Span<byte> context) {
+		ref Context ctx = ref Ctx(context);
+		if (!(StartTime + ctx.TimeOffset < time))
+			return;
+		particles.CheckIfOperatorShouldRun(this, out _);
+		ctx.ParticleEmissionCounter = 1.0f;
+		ctx.ActualParticlesToEmit = 0;
+	}
+
+	public override uint Emit(ParticleCollection particles, float opCurStrength, Span<byte> context) {
+		ref Context ctx = ref Ctx(context);
+		float controlPointScale = particles.GetHighestControlPoint() * EmissionScale;
+		float absScale = AbsVal ? 1.0f : 0.5f;
+
+		float coord = (float)(uint)Platform.MSTime * WorldNoiseScale + (TimeOffset + particles.CurTime) * NoiseScale;
+		float noise = NoiseSIMD.Noise(coord, coord, coord);
+		if (AbsVal)
+			noise = MathF.Abs(noise);
+		if (AbsValInv)
+			noise = 1.0f - noise;
+
+		float range = OutputMax - OutputMin;
+		float emissionRate = range * absScale * noise + (1.0f - absScale) * range + OutputMin;
+		if (emissionRate <= 0.0f)
+			emissionRate = 0.0f;
+		if (2.1474836e+09f <= emissionRate)
+			emissionRate = 2.1474836e+09f;
+		emissionRate *= opCurStrength;
+		if (controlPointScale != 0.0f)
+			emissionRate *= controlPointScale;
+
+		if (emissionRate == 0.0f || !ctx.Active)
+			return 0;
+		float startTime = StartTime + ctx.TimeOffset;
+		if (EmissionDuration != 0.0f && !(particles.CurTime - particles.Dt <= startTime + EmissionDuration))
+			return 0;
+		if (!(startTime <= particles.CurTime))
+			return 0;
+
+		return BuiltinParticleEmitters.EmitBetween(particles, ref ctx.ParticleEmissionCounter, ref ctx.ActualParticlesToEmit, emissionRate, startTime, EmissionDuration, true);
+	}
+}
+
+public sealed class C_OP_MaintainEmitter : ParticleOperatorInstance
+{
+	struct Context
+	{
+		public int ActualParticlesToMaintain;
+		public float TimeOffset;
+		public bool Active;
+	}
+
+	public int ParticlesToMaintain;
+	public float StartTime;
+	public int ScaleControlPoint;
+	public int ScaleControlPointField;
+
+	public static readonly ParticleOperatorDefinition<C_OP_MaintainEmitter> Definition = new("emit to maintain count", ParticleOperatorId.Generic, false,
+		ParticleOperatorUnpack.Begin<C_OP_MaintainEmitter>()
+			.Float("emission start time", "0", (o, v) => o.StartTime = v)
+			.Int("count to maintain", "100", (o, v) => o.ParticlesToMaintain = v)
+			.Int("maintain count scale control point", "-1", (o, v) => o.ScaleControlPoint = v)
+			.Int("maintain count scale control point field", "0", (o, v) => o.ScaleControlPointField = v));
+
+	static ref Context Ctx(Span<byte> context) => ref MemoryMarshal.AsRef<Context>(context);
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_CREATION_TIME_MASK;
+	public override uint GetReadAttributes() => 0;
+	public override ulong GetReadControlPointMask() => ScaleControlPoint < 0 ? 0 : 1UL << (ScaleControlPoint & 63);
+	public override int GetRequiredContextBytes() => Unsafe.SizeOf<Context>();
+
+	public override void InitParams(ParticleSystemDefinition def, Datamodel.Element element) {
+		ScaleControlPointField = Math.Clamp(ScaleControlPointField, 0, 2);
+		ScaleControlPoint = BuiltinParticleEmitters.ClampScaleControlPoint(ScaleControlPoint);
+	}
+
+	public override void InitializeContextData(ParticleCollection particles, Span<byte> context) {
+		ref Context ctx = ref Ctx(context);
+		ctx.ActualParticlesToMaintain = ParticlesToMaintain;
+		ctx.TimeOffset = 0.0f;
+		ctx.Active = true;
+	}
+
+	public override void StopEmission(ParticleCollection particles, Span<byte> context, bool infiniteOnly = false) => Ctx(context).Active = false;
+	public override void StartEmission(ParticleCollection particles, Span<byte> context, bool infiniteOnly = false) => Ctx(context).Active = true;
+
+	public override void Restart(ParticleCollection particles, Span<byte> context) {
+		ref Context ctx = ref Ctx(context);
+		ctx.TimeOffset = particles.CurTime;
+		ctx.Active = true;
+	}
+
+	public override bool MayCreateMoreParticles(ParticleCollection particles, Span<byte> context) => Ctx(context).Active;
+
+	public override uint Emit(ParticleCollection particles, float opCurStrength, Span<byte> context) {
+		ref Context ctx = ref Ctx(context);
+		if (!ctx.Active)
+			return 0;
+
+		float startTime = ctx.TimeOffset + StartTime;
+		if (!(startTime <= particles.CurTime))
+			return 0;
+
+		int count = ParticlesToMaintain;
+		if (ScaleControlPoint >= 0)
+			count = (int)(ParticlesToMaintain * BuiltinParticleEmitters.GetScaleAtStartTime(particles, ScaleControlPoint, ScaleControlPointField, startTime));
+		count = Math.Max(0, count);
+		ctx.ActualParticlesToMaintain = count;
+
+		int startParticle = particles.ActiveParticles;
+		if (startParticle >= count || count <= 0)
+			return 0;
+
+		int actual = Math.Min(particles.MaxAllowedParticles - startParticle, count - startParticle);
+		if (actual < 0)
+			return 0;
+
+		particles.SetNActiveParticles(startParticle + actual);
+		float emitTime = Math.Max(particles.PrevSimTime, startTime);
+		float step = (particles.CurTime - emitTime) / actual;
+		for (int i = startParticle; i < startParticle + actual; i++) {
+			emitTime = Math.Min(emitTime, particles.CurTime);
+			particles.GetFloatAttributeRefForWrite(PARTICLE_ATTRIBUTE_CREATION_TIME, i) = emitTime;
+			emitTime += step;
+		}
+		return PARTICLE_ATTRIBUTE_CREATION_TIME_MASK;
 	}
 }

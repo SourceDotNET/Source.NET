@@ -71,6 +71,35 @@ public sealed class C_OP_Spin : C_OP_GeneralSpin
 			.Int("spin_rate_min", "0", (o, v) => o.SpinRateMinDegrees = v));
 }
 
+public sealed class C_OP_SpinYaw : C_OP_GeneralSpin
+{
+	protected override int AttributeToSpin => PARTICLE_ATTRIBUTE_YAW;
+
+	public static readonly ParticleOperatorDefinition<C_OP_SpinYaw> Definition = new("Rotation Spin Yaw", ParticleOperatorId.Generic, false,
+		ParticleOperatorUnpack.Begin<C_OP_SpinYaw>()
+			.Int("yaw_rate_degrees", "0", (o, v) => o.SpinRateDegrees = v)
+			.Float("yaw_stop_time", "0", (o, v) => o.SpinRateStopTime = v)
+			.Int("yaw_rate_min", "0", (o, v) => o.SpinRateMinDegrees = v));
+}
+
+public sealed class C_OP_SpinUpdate : ParticleOperatorInstance
+{
+	public static readonly ParticleOperatorDefinition<C_OP_SpinUpdate> Definition = new("Rotation Basic", ParticleOperatorId.Generic, false,
+		ParticleOperatorUnpack.Begin<C_OP_SpinUpdate>());
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_ROTATION_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_ROTATION_MASK | PARTICLE_ATTRIBUTE_ROTATION_SPEED_MASK | PARTICLE_ATTRIBUTE_CREATION_TIME_MASK;
+
+	public override void Operate(ParticleCollection particles, float opStrength, Span<byte> context) {
+		int count = (particles.ActiveParticles + 3) & ~3;
+		for (int p = 0; p < count; p++) {
+			float simTime = Math.Min(particles.Dt, ParticleOpUtil.Age(particles, p));
+			ref float rot = ref particles.GetFloatAttributeRefForWrite(PARTICLE_ATTRIBUTE_ROTATION, p);
+			rot = simTime * opStrength * particles.GetFloatAttributeValue(PARTICLE_ATTRIBUTE_ROTATION_SPEED, p) + rot;
+		}
+	}
+}
+
 public sealed class C_OP_PositionLock : ParticleOperatorInstance
 {
 	struct LockContext
@@ -194,6 +223,229 @@ public sealed class C_OP_PositionLock : ParticleOperatorInstance
 		else {
 			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_XYZ, p, xyz + scaledDelta);
 			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_PREV_XYZ, p, prevXyz + scaledDelta);
+		}
+	}
+}
+
+public sealed class C_OP_ControlpointLight : ParticleOperatorInstance
+{
+	public sealed class Light
+	{
+		public int ControlPoint;
+		public Vector3 Offset;
+		public bool Spot;
+		public Color Color;
+		public bool Dynamic;
+		public Vector3 Direction;
+		public float FiftyDist;
+		public float ZeroDist;
+		public float Theta;
+		public float Phi;
+		public bool Active;
+		public LightDesc Desc;
+	}
+
+	public readonly Light[] Lights = [new(), new(), new(), new()];
+	public float Scale;
+	public bool ClampLowerRange;
+	public bool ClampUpperRange;
+	public bool UseNormal;
+	public bool UseHLambert;
+
+	static DmxElementUnpackStructure<C_OP_ControlpointLight> AddLight(DmxElementUnpackStructure<C_OP_ControlpointLight> s, int i) {
+		string n = $"Light {i + 1} ";
+		return s.Int(n + "Control Point", "0", (o, v) => o.Lights[i].ControlPoint = v)
+			.Vector3(n + "Control Point Offset", "0 0 0", (o, v) => o.Lights[i].Offset = v)
+			.Bool(n + "Type 0=Point 1=Spot", "0", (o, v) => o.Lights[i].Spot = v)
+			.Color(n + "Color", "0 0 0 255", (o, v) => o.Lights[i].Color = v)
+			.Bool(n + "Dynamic Light", "0", (o, v) => o.Lights[i].Dynamic = v)
+			.Vector3(n + "Direction", "0 0 0", (o, v) => o.Lights[i].Direction = v)
+			.Float(n + "50% Distance", "100", (o, v) => o.Lights[i].FiftyDist = v)
+			.Float(n + "0% Distance", "200", (o, v) => o.Lights[i].ZeroDist = v)
+			.Float(n + "Spot Inner Cone", "30.0", (o, v) => o.Lights[i].Theta = v)
+			.Float(n + "Spot Outer Cone", "45.0", (o, v) => o.Lights[i].Phi = v);
+	}
+
+	public static readonly ParticleOperatorDefinition<C_OP_ControlpointLight> Definition = new("Color Light from Control Point", ParticleOperatorId.Generic, false,
+		AddLight(AddLight(AddLight(AddLight(ParticleOperatorUnpack.Begin<C_OP_ControlpointLight>(), 0), 1), 2), 3)
+			.Float("Initial Color Bias", "0.0", (o, v) => o.Scale = v)
+			.Bool("Clamp Minimum Light Value to Initial Color", "0", (o, v) => o.ClampLowerRange = v)
+			.Bool("Clamp Maximum Light Value to Initial Color", "0", (o, v) => o.ClampUpperRange = v)
+			.Bool("Compute Normals From Control Points", "0", (o, v) => o.UseNormal = v)
+			.Bool("Half-Lambert Normals", "1", (o, v) => o.UseHLambert = v));
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_TINT_RGB_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK;
+	public override uint GetReadInitialAttributes() => PARTICLE_ATTRIBUTE_TINT_RGB_MASK;
+
+	public override ulong GetReadControlPointMask() {
+		ulong mask = 0;
+		foreach (Light light in Lights)
+			mask |= ParticleOpUtil.CPMask(light.ControlPoint);
+		return mask;
+	}
+
+	public override void InitParams(ParticleSystemDefinition def, Element element) {
+		foreach (Light light in Lights) {
+			light.ControlPoint = ParticleOpUtil.ClampCP(light.ControlPoint);
+			light.Desc = new LightDesc {
+				Color = new Vector3(light.Color.R, light.Color.G, light.Color.B) / 255.0f,
+				Direction = light.Direction,
+				Theta = light.Theta,
+				Phi = light.Phi,
+				Range = 0,
+				Falloff = 5.0f,
+				Type = light.Spot ? LightType.Spot : LightType.Point
+			};
+			light.Active = !light.Dynamic && !(light.Color.R == 0 && light.Color.G == 0 && light.Color.B == 0 && light.Color.A == 255);
+			light.Desc.SetupNewStyleAttenuation(light.FiftyDist, light.ZeroDist);
+		}
+	}
+
+	struct LightState
+	{
+		public LightDesc Desc;
+		public Vector3 CPPosition;
+		public float OneOverSpread;
+	}
+
+	public override void Operate(ParticleCollection particles, float opStrength, Span<byte> context) {
+		Span<LightState> states = stackalloc LightState[4];
+		for (int i = 0; i < 4; i++) {
+			Light light = Lights[i == 3 ? 2 : i];
+			Vector3 location = particles.GetControlPointAtCurrentTime(Lights[i].ControlPoint);
+			states[i].CPPosition = location;
+			states[i].Desc = light.Desc;
+			states[i].Desc.Position = location + Lights[i].Offset;
+			if (Lights[i].Dynamic) {
+				particles.Mgr!.Query().GetLightingAtPoint(states[i].Desc.Position, out Color lc);
+				states[i].Desc.Color = new Vector3(lc.R, lc.G, lc.B) / 255.0f;
+			}
+			states[i].Desc.RecalculateDerivedValues();
+			float spread = states[i].Desc.ThetaDot - states[i].Desc.PhiDot;
+			states[i].OneOverSpread = spread > 1.0e-10f ? 1.0f / spread : 1.0f;
+		}
+
+		int count = ParticleOpUtil.PaddedCount(particles);
+		for (int p = 0; p < count; p++) {
+			Vector3 initial = particles.GetVectorAttributeValue(PARTICLE_ATTRIBUTE_TINT_RGB, p);
+			Vector3 position = particles.GetVectorAttributeValue(PARTICLE_ATTRIBUTE_XYZ, p);
+			Vector3 lighting = initial * Scale;
+			for (int i = 0; i < 4; i++) {
+				Vector3? normal = UseNormal ? ParticleOpUtil.NormalizeOrZero(position - states[i].CPPosition) : null;
+				lighting += ComputeLight(states[i], position, normal, UseHLambert);
+			}
+			lighting = ClampLowerRange ? Vector3.Max(lighting, initial) : Vector3.Max(lighting, Vector3.Zero);
+			lighting = ClampUpperRange ? Vector3.Min(lighting, initial) : Vector3.Min(lighting, Vector3.One);
+			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_TINT_RGB, p, lighting);
+		}
+	}
+
+	static Vector3 ComputeLight(in LightState state, in Vector3 position, Vector3? normal, bool halfLambert) {
+		ref readonly LightDesc desc = ref state.Desc;
+		if (desc.Type == LightType.Directional) {
+			if (normal == null)
+				return Vector3.Zero;
+			float d = Vector3.Dot(desc.Direction, normal.Value);
+			float s = halfLambert ? d * 0.5f + 0.5f : Math.Max(0.0f, d);
+			return desc.Color * s;
+		}
+
+		Vector3 delta = desc.Position - position;
+		float dist2 = Math.Max(1.0f, delta.LengthSquared());
+		float falloff = desc.Attenuation0 != 0.0f ? desc.Attenuation0 : 1.1920929e-07f;
+		if (desc.Attenuation1 != 0.0f)
+			falloff += desc.Attenuation1 * MathF.Sqrt(dist2);
+		if (desc.Attenuation2 != 0.0f)
+			falloff += desc.Attenuation2 * dist2;
+		falloff = 1.0f / falloff;
+		if (desc.Range != 0.0f && !(dist2 < desc.Range * desc.Range))
+			falloff = 0.0f;
+
+		delta = ParticleOpUtil.NormalizeOrZero(delta);
+		float strength = 1.0f;
+		if (normal != null) {
+			float d = Vector3.Dot(delta, normal.Value);
+			strength = halfLambert ? d * 0.5f + 0.5f : Math.Max(0.0f, d);
+		}
+		if (desc.Type == LightType.Spot) {
+			float dot2 = -Vector3.Dot(delta, desc.Direction);
+			float cone = Math.Min(state.OneOverSpread * (dot2 - desc.PhiDot), 1.0f);
+			if (desc.Falloff != 0.0f && desc.Falloff != 1.0f)
+				cone = MathF.Pow(cone, desc.Falloff);
+			strength = dot2 > desc.PhiDot ? cone * strength : 0.0f;
+		}
+		return desc.Color * (strength * falloff);
+	}
+}
+
+public sealed class C_OP_MovementFollowCP : ParticleOperatorInstance
+{
+	const float FLT_EPSILON = 1.1920929e-07f;
+
+	public int StartCP;
+	public int EndCP;
+	public float CatchUpSpeed;
+	public float RadiusLerpSpeed;
+	public bool UpdateLifeTime;
+
+	public static readonly ParticleOperatorDefinition<C_OP_MovementFollowCP> Definition = new("Movement Follow CP", ParticleOperatorId.Generic, false,
+		ParticleOperatorUnpack.Begin<C_OP_MovementFollowCP>()
+			.Int("starting control point", "0", (o, v) => o.StartCP = v)
+			.Int("maximum end control point", "10", (o, v) => o.EndCP = v)
+			.Float("catch up speed", "0", (o, v) => o.CatchUpSpeed = v)
+			.Float("lerp to CP radius speed", "0", (o, v) => o.RadiusLerpSpeed = v)
+			.Bool("update particle life time", "0", (o, v) => o.UpdateLifeTime = v));
+
+	public override uint GetWrittenAttributes() {
+		int mask = PARTICLE_ATTRIBUTE_XYZ_MASK | PARTICLE_ATTRIBUTE_PREV_XYZ_MASK;
+		if (RadiusLerpSpeed > 0.0f)
+			mask |= PARTICLE_ATTRIBUTE_RADIUS_MASK;
+		if (UpdateLifeTime)
+			mask |= PARTICLE_ATTRIBUTE_LIFE_DURATION_MASK;
+		return (uint)mask;
+	}
+
+	public override uint GetReadAttributes() => GetWrittenAttributes() | PARTICLE_ATTRIBUTE_TARGET_CP_MASK;
+	public override ulong GetReadControlPointMask() => ParticleInitUtil.ControlPointRangeMask(StartCP, EndCP);
+
+	public override void InitParams(ParticleSystemDefinition def, Element element) {
+		StartCP = Math.Clamp(StartCP, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+		EndCP = Math.Clamp(EndCP, 0, MAX_PARTICLE_CONTROL_POINTS - 1);
+	}
+
+	public override void Operate(ParticleCollection particles, float opStrength, Span<byte> context) {
+		float step = particles.Dt * opStrength;
+		float radiusStep = RadiusLerpSpeed * particles.Dt;
+		int count = particles.PaddedActiveParticles * 4;
+		for (int p = 0; p < count; p++) {
+			int target = particles.GetIntAttributeValue(PARTICLE_ATTRIBUTE_TARGET_CP, p);
+			Vector3 cpPos = particles.GetControlPointAtCurrentTime(ParticleInitUtil.CheckControlPoint(target));
+			Vector3 cpVel = particles.GetControlPointVelocityAtCurrentTime(ParticleInitUtil.CheckControlPointParent(target));
+			Vector3 xyz = particles.GetVectorAttributeValue(PARTICLE_ATTRIBUTE_XYZ, p);
+			Vector3 delta = cpPos - xyz;
+
+			float speed = MathF.Sqrt(cpVel.Y * cpVel.Y + cpVel.X * cpVel.X + cpVel.Z * cpVel.Z);
+			if (delta.Y * cpVel.Y + delta.X * cpVel.X + delta.Z * cpVel.Z > 0.0f)
+				speed += CatchUpSpeed;
+			speed *= step;
+
+			float lenSq = delta.Y * delta.Y + delta.X * delta.X + delta.Z * delta.Z;
+			float inv = MathF.ReciprocalSqrtEstimate(lenSq);
+			inv = (3.0f - inv * inv * lenSq) * inv * 0.5f;
+			Vector3 dir = FLT_EPSILON <= lenSq ? new(delta.X * inv, delta.Y * inv, delta.Z * inv) : Vector3.Zero;
+
+			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_PREV_XYZ, p, xyz);
+			particles.SetVectorAttribute(PARTICLE_ATTRIBUTE_XYZ, p, new Vector3(dir.X * speed + xyz.X, dir.Y * speed + xyz.Y, dir.Z * speed + xyz.Z));
+
+			if (RadiusLerpSpeed > 0.0f) {
+				ref float radius = ref particles.GetFloatAttributeRefForWrite(PARTICLE_ATTRIBUTE_RADIUS, p);
+				float diff = particles.GetControlPointRadiusAtCurrentTime(ParticleInitUtil.CheckControlPointParent(target)) - radius;
+				radius += 0.0f <= diff ? (diff < radiusStep ? diff : radiusStep) : (diff > -radiusStep ? diff : -radiusStep);
+			}
+
+			if (UpdateLifeTime)
+				particles.GetFloatAttributeRefForWrite(PARTICLE_ATTRIBUTE_LIFE_DURATION, p) = particles.GetControlPointDurationAtCurrentTime(ParticleInitUtil.CheckControlPointParent(target));
 		}
 	}
 }
