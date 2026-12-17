@@ -64,11 +64,11 @@ public class RenderView(EngineVGui EngineVGui) : IRenderView
 	}
 
 	public virtual void Push2DView(ViewSetup view, ClearFlags flags, ITexture? renderTarget, Frustum frustumPlanes) {
-		g_EngineRenderer.Push2DView(in view, flags, renderTarget, frustumPlanes);
+		g_EngineRenderer.Push2DView(in view, flags, renderTarget, ref frustumPlanes);
 	}
 
 	public virtual void PopView(Frustum frustumPlanes) {
-		g_EngineRenderer.PopView(frustumPlanes);
+		g_EngineRenderer.PopView(ref frustumPlanes);
 	}
 
 
@@ -142,7 +142,7 @@ public class RenderView(EngineVGui EngineVGui) : IRenderView
 	public void BeginUpdateLightmaps() => g_EngineRenderer.BeginUpdateLightmaps();
 	public void EndUpdateLightmaps() => g_EngineRenderer.EndUpdateLightmaps();
 
-	public void Push3DView(in ViewSetup viewRender, ClearFlags clearFlags, ITexture? rtColor, Frustum frustum, ITexture? rtDepth) => g_EngineRenderer.Push3DView(in viewRender, clearFlags, rtColor, frustum, rtDepth);
+	public void Push3DView(in ViewSetup viewRender, ClearFlags clearFlags, ITexture? rtColor, Frustum frustum, ITexture? rtDepth) => g_EngineRenderer.Push3DView(in viewRender, clearFlags, rtColor, ref frustum, rtDepth);
 
 	public int GetViewEntity() => cl.ViewEntity;
 
