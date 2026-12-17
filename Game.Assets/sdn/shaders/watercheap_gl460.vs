@@ -43,7 +43,9 @@ void main()
 
     vs_Refract_W_ProjZ = vec4(0.0);
 #if BLEND
-    vs_Refract_W_ProjZ.xy = (projPos.xy + projPos.w) * 0.5;
+    vs_Refract_W_ProjZ.x = projPos.x;
+    vs_Refract_W_ProjZ.y = -projPos.y;
+    vs_Refract_W_ProjZ.xy = (vs_Refract_W_ProjZ.xy + projPos.w) * 0.5;
     vs_Refract_W_ProjZ.z = projPos.w;
 #endif
 

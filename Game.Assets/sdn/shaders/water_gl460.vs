@@ -54,12 +54,12 @@ void main()
     WriteUserClipDistances(gl_Position);
     vs_ProjPos = vProjPos;
 
-    vec2 vReflectPos;
-    vReflectPos.x = vProjPos.x;
-    vReflectPos.y = -vProjPos.y;
-    vReflectPos = (vReflectPos + vProjPos.w) * 0.5;
+    vec2 vReflectPos = (vProjPos.xy + vProjPos.w) * 0.5;
 
-    vec2 vRefractPos = (vProjPos.xy + vProjPos.w) * 0.5;
+    vec2 vRefractPos;
+    vRefractPos.x = vProjPos.x;
+    vRefractPos.y = -vProjPos.y;
+    vRefractPos = (vRefractPos + vProjPos.w) * 0.5;
 
     vs_ReflectXY_RefractYX = vec4(vReflectPos.x, vReflectPos.y, vRefractPos.y, vRefractPos.x);
     vs_W = vProjPos.w;

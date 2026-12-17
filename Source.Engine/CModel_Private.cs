@@ -180,6 +180,60 @@ public static partial class CM
 		return -1 - num;
 	}
 
+	public static Contents PointContents(in Vector3 p, int headnode) {
+		CollisionBSPData bspData = GetCollisionBSPData();
+		if (bspData.NumNodes == 0)
+			return 0;
+
+		int l = PointLeafnum_r(bspData, in p, headnode);
+		ref CollisionLeaf leaf = ref bspData.MapLeafs.AsSpan()[l];
+		Contents contents = leaf.Contents;
+
+		for (int i = 0; i < leaf.NumLeafBrushes; i++) {
+			ref CollisionBrush brush = ref bspData.MapBrushes.AsSpan()[bspData.MapLeafBrushes[leaf.FirstLeafBrush + i]];
+
+			bool inside;
+			if (brush.IsBox()) {
+				ref CollisionBoxBrush box = ref bspData.MapBoxBrushes.AsSpan()[brush.GetBox()];
+				inside = CollisionUtils.IsPointInBox(in p, in box.Mins, in box.Maxs);
+			}
+			else {
+				if (brush.NumSides == 0)
+					continue;
+
+				inside = true;
+				for (int j = 0; j < brush.NumSides; j++) {
+					ref CollisionPlane plane = ref bspData.MapBrushSides[brush.FirstBrushSide + j].Plane;
+					if (Vector3.Dot(p, plane.Normal) - plane.Dist > 0) {
+						inside = false;
+						break;
+					}
+				}
+			}
+
+			if (inside)
+				contents |= brush.Contents;
+		}
+
+		return contents;
+	}
+
+	public static Contents TransformedPointContents(in Vector3 p, int headnode, in Vector3 origin, in QAngle angles) {
+		Vector3 pl = p - origin;
+
+		if (angles.X != 0 || angles.Y != 0 || angles.Z != 0) {
+			MathLib.AngleVectors(in angles, out Vector3 forward, out Vector3 right, out Vector3 up);
+			Vector3 temp = pl;
+			pl.X = Vector3.Dot(temp, forward);
+			pl.Y = -Vector3.Dot(temp, right);
+			pl.Z = Vector3.Dot(temp, up);
+		}
+
+		CollisionBSPData bspData = GetCollisionBSPData();
+		int l = PointLeafnum_r(bspData, in pl, headnode);
+		return bspData.MapLeafs.AsSpan()[l].Contents;
+	}
+
 	public static Contents LeafContents(int leafnum) {
 		CollisionBSPData bspData = GetCollisionBSPData();
 
