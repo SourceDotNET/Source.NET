@@ -1196,6 +1196,8 @@ public class EngineRenderer : IRender
 		bool reset = (ViewStack.Count > 1) ? true : false;
 		ViewStack.Pop();
 
+		Render.CanAccessCurrentView = false;
+
 		if (reset) {
 			if (!ViewStack.Top().Is2DView) {
 				ExtractMatrices();
@@ -1397,12 +1399,6 @@ public class EngineRenderer : IRender
 		}
 	}
 
-	public void UpdateBrushModelLightmap(ModelInfo model, IClientRenderable renderable) {
-		if (!r_drawbrushmodels.GetBool() || 0 == LightmapUpdateDepth)
-			return;
-		// todo
-	}
-
 	public void EndUpdateLightmaps() {
 		Assert(LightmapUpdateDepth > 0);
 		if (--LightmapUpdateDepth == 0) {
@@ -1591,7 +1587,9 @@ public class EngineRenderer : IRender
 	}
 
 	public void UpdateBrushModelLightmap(Model? model, IClientRenderable? renderable) {
-		throw new NotImplementedException();
+		if (!r_drawbrushmodels.GetBool() || 0 == LightmapUpdateDepth)
+			return;
+		// todo
 	}
 
 	public void DrawSkybox(float zFar, int drawFlags = 0x3F) => Render.DrawSkybox(zFar, drawFlags);

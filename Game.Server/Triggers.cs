@@ -56,9 +56,9 @@ public static class TriggerGlobals
 		return false;
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Checks if this point is in any trigger_hurt zones with positive damage
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Checks if this point is in any trigger_hurt zones with positive damage
+	/// </summary>
 	public static bool IsTakingTriggerHurtDamageAtPoint(in Vector3 vecPoint) {
 		for (int i = 0; i < TriggerHurt.AutoList.Count; i++) {
 			// Some maps use trigger_hurt with negative values as healing triggers; don't consider those
@@ -107,12 +107,12 @@ public partial class BaseTrigger : BaseToggle
 	public Handle<BaseFilter> Filter = new();
 
 	// Outputs
-	protected OutputEvent OnStartTouch = new();
-	protected OutputEvent OnStartTouchAll = new();
-	protected OutputEvent OnEndTouch = new();
-	protected OutputEvent OnEndTouchAll = new();
-	protected OutputEvent OnTouching = new();
-	protected OutputEvent OnNotTouching = new();
+	protected readonly OutputEvent OnStartTouch = new();
+	protected readonly OutputEvent OnStartTouchAll = new();
+	protected readonly OutputEvent OnEndTouch = new();
+	protected readonly OutputEvent OnEndTouchAll = new();
+	protected readonly OutputEvent OnTouching = new();
+	protected readonly OutputEvent OnNotTouching = new();
 
 	// Entities currently being touched by this trigger
 	protected readonly List<EHANDLE> TouchingEntities = [];
@@ -149,24 +149,24 @@ public partial class BaseTrigger : BaseToggle
 		AddEFlags(EFL.UsePartitionWhenNotSolid);
 	}
 
-	//------------------------------------------------------------------------------
-	// Purpose: Input handler to turn on this trigger.
-	//------------------------------------------------------------------------------
+	/// <summary>
+	/// Input handler to turn on this trigger.
+	/// </summary>
 	public virtual void InputEnable(InputData inputdata) {
 		Enable();
 	}
 
-	//------------------------------------------------------------------------------
-	// Purpose: Input handler to turn off this trigger.
-	//------------------------------------------------------------------------------
+	/// <summary>
+	/// Input handler to turn off this trigger.
+	/// </summary>
 	public virtual void InputDisable(InputData inputdata) {
 		Disable();
 	}
 
-	//------------------------------------------------------------------------------
-	// Purpose: Input handler to call EndTouch on all touching entities, and then
-	//			turn off this trigger
-	//------------------------------------------------------------------------------
+	/// <summary>
+	/// Input handler to call EndTouch on all touching entities, and then
+	/// turn off this trigger
+	/// </summary>
 	public virtual void InputDisableAndEndTouch(InputData inputdata) {
 #if GMOD_DLL
 		EndTouchOnAllTouchers();
@@ -201,8 +201,6 @@ public partial class BaseTrigger : BaseToggle
 		TouchTest();
 	}
 
-	//------------------------------------------------------------------------------
-	//------------------------------------------------------------------------------
 	public override void Spawn() {
 		if (HasSpawnFlags(SF.OnlyPlayerAllyNPCs) || HasSpawnFlags(SF.OnlyNPCsInVehicles)) {
 			// Automatically set this trigger to work with NPC's.
@@ -218,18 +216,18 @@ public partial class BaseTrigger : BaseToggle
 		base.Spawn();
 	}
 
-	//------------------------------------------------------------------------------
-	// Cleanup
-	//------------------------------------------------------------------------------
+	/// <summary>
+	/// Cleanup
+	/// </summary>
 	public override void UpdateOnRemove() {
 		VPhysicsGetObject()?.RemoveTrigger();
 
 		base.UpdateOnRemove();
 	}
 
-	//------------------------------------------------------------------------------
-	// Purpose: Turns on this trigger.
-	//------------------------------------------------------------------------------
+	/// <summary>
+	/// Turns on this trigger.
+	/// </summary>
 	public void Enable() {
 		Disabled = false;
 
@@ -257,9 +255,6 @@ public partial class BaseTrigger : BaseToggle
 		return text_offset;
 	}
 
-	//------------------------------------------------------------------------------
-	// Purpose :
-	//------------------------------------------------------------------------------
 	public override void Activate() {
 		// Get a handle to my filter entity if there is one
 		if (FilterName != null)
@@ -268,9 +263,9 @@ public partial class BaseTrigger : BaseToggle
 		base.Activate();
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Called after player becomes active in the game
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Called after player becomes active in the game
+	/// </summary>
 	public override void PostClientActive() {
 		base.PostClientActive();
 
@@ -278,9 +273,9 @@ public partial class BaseTrigger : BaseToggle
 			PhysicsTouchTriggers();
 	}
 
-	//------------------------------------------------------------------------------
-	// Purpose: Turns off this trigger.
-	//------------------------------------------------------------------------------
+	/// <summary>
+	/// Turns off this trigger.
+	/// </summary>
 	public void Disable() {
 		Disabled = true;
 
@@ -292,9 +287,9 @@ public partial class BaseTrigger : BaseToggle
 		}
 	}
 
-	//------------------------------------------------------------------------------
-	// Purpose: Tests to see if anything is touching this trigger.
-	//------------------------------------------------------------------------------
+	/// <summary>
+	/// Tests to see if anything is touching this trigger.
+	/// </summary>
 	public void TouchTest() {
 		// If the trigger is disabled don't test to see if anything is touching it.
 		if (!Disabled) {
@@ -305,9 +300,9 @@ public partial class BaseTrigger : BaseToggle
 		}
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Return true if the specified point is within this zone
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Return true if the specified point is within this zone
+	/// </summary>
 	public bool PointIsWithin(in Vector3 vecPoint) {
 		Ray ray = default;
 		Trace tr = default;
@@ -317,9 +312,6 @@ public partial class BaseTrigger : BaseToggle
 		return tr.StartSolid;
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose:
-	//-----------------------------------------------------------------------------
 	public void InitTrigger() {
 		SetSolid(GetParent() != null ? SolidType.VPhysics : SolidType.BSP);
 		AddSolidFlags(SolidFlags.NotSolid);
@@ -339,10 +331,10 @@ public partial class BaseTrigger : BaseToggle
 			CollisionProp().AddSolidFlags(SolidFlags.TriggerTouchDebris);
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Returns true if this entity passes the filter criteria, false if not.
-	// Input  : pOther - The entity to be filtered.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Returns true if this entity passes the filter criteria, false if not.
+	/// </summary>
+	/// <param name="other">The entity to be filtered.</param>
 	public virtual bool PassesTriggerFilters(BaseEntity other) {
 		// First test spawn flag filters
 		if (HasSpawnFlags(SF.AllowAll) ||
@@ -396,19 +388,19 @@ public partial class BaseTrigger : BaseToggle
 		return false;
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Called to simulate what happens when an entity touches the trigger.
-	// Input  : pOther - The entity that is touching us.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Called to simulate what happens when an entity touches the trigger.
+	/// </summary>
+	/// <param name="other">The entity that is touching us.</param>
 	public virtual void InputStartTouch(InputData inputdata) {
 		//Pretend we just touched the trigger.
 		StartTouch(inputdata.Caller);
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Called to simulate what happens when an entity leaves the trigger.
-	// Input  : pOther - The entity that is touching us.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Called to simulate what happens when an entity leaves the trigger.
+	/// </summary>
+	/// <param name="other">The entity that is touching us.</param>
 	public virtual void InputEndTouch(InputData inputdata) {
 		//And... pretend we left the trigger.
 		EndTouch(inputdata.Caller);
@@ -417,10 +409,10 @@ public partial class BaseTrigger : BaseToggle
 	public virtual void StartTouchAll() { }
 	public virtual void EndTouchAll() { }
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Called when an entity starts touching us.
-	// Input  : pOther - The entity that is touching us.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Called when an entity starts touching us.
+	/// </summary>
+	/// <param name="other">The entity that is touching us.</param>
 	public override void StartTouch(BaseEntity? other) {
 		if (other != null && PassesTriggerFilters(other)) {
 			EHANDLE hOther = new();
@@ -442,10 +434,10 @@ public partial class BaseTrigger : BaseToggle
 		}
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Called when an entity stops touching us.
-	// Input  : pOther - The entity that was touching us.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Called when an entity stops touching us.
+	/// </summary>
+	/// <param name="other">The entity that was touching us.</param>
 	public override void EndTouch(BaseEntity? other) {
 		if (IsTouching(other)) {
 			EHANDLE hOther = new();
@@ -482,18 +474,18 @@ public partial class BaseTrigger : BaseToggle
 		}
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Return true if the specified entity is touching us
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Return true if the specified entity is touching us
+	/// </summary>
 	public virtual bool IsTouching(BaseEntity? other) {
 		EHANDLE hOther = new();
 		hOther.Set(other);
 		return TouchingEntities.Contains(hOther);
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Return a pointer to the first entity of the specified type being touched by this trigger
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Return a pointer to the first entity of the specified type being touched by this trigger
+	/// </summary>
 	public BaseEntity? GetTouchedEntityOfType(ReadOnlySpan<char> className) {
 		int count = TouchingEntities.Count;
 		for (int i = 0; i < count; i++) {
@@ -505,9 +497,9 @@ public partial class BaseTrigger : BaseToggle
 		return null;
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Toggles this trigger between enabled and disabled.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Toggles this trigger between enabled and disabled.
+	/// </summary>
 	public virtual void InputToggle(InputData inputdata) {
 		if (IsSolidFlagSet(SolidFlags.Trigger))
 			RemoveSolidFlags(SolidFlags.Trigger);
@@ -520,10 +512,10 @@ public partial class BaseTrigger : BaseToggle
 	public virtual bool UsesFilter() => Filter.Get() != null;
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: Removes anything that touches it. If the trigger has a targetname,
-//			firing it will toggle state.
-//-----------------------------------------------------------------------------
+/// <summary>
+/// Removes anything that touches it. If the trigger has a targetname,
+/// firing it will toggle state.
+/// </summary>
 [LinkEntityToClass("trigger_remove")]
 public class TriggerRemove : BaseTrigger
 {
@@ -536,19 +528,16 @@ public class TriggerRemove : BaseTrigger
 	]);
 	public override DataMap? GetDataDescMap() => DataDesc;
 
-	//-----------------------------------------------------------------------------
-	// Purpose:
-	//-----------------------------------------------------------------------------
 	public override void Spawn() {
 		base.Spawn();
 		InitTrigger();
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Trigger hurt that causes radiation will do a radius check and set
-	//			the player's geiger counter level according to distance from center
-	//			of trigger.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Trigger hurt that causes radiation will do a radius check and set
+	/// the player's geiger counter level according to distance from center
+	/// of trigger.
+	/// </summary>
 	public override void Touch(BaseEntity? other) {
 		if (!PassesTriggerFilters(other!))
 			return;
@@ -557,10 +546,10 @@ public class TriggerRemove : BaseTrigger
 	}
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: Hurts anything that touches it. If the trigger has a targetname,
-//			firing it will toggle state.
-//-----------------------------------------------------------------------------
+/// <summary>
+/// Hurts anything that touches it. If the trigger has a targetname,
+/// firing it will toggle state.
+/// </summary>
 [LinkEntityToClass("trigger_hurt")]
 public class TriggerHurt : BaseTrigger
 {
@@ -632,9 +621,9 @@ public class TriggerHurt : BaseTrigger
 	}
 #endif
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Called when spawning, after keyvalues have been handled.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Called when spawning, after keyvalues have been handled.
+	/// </summary>
 	public override void Spawn() {
 		base.Spawn();
 
@@ -650,11 +639,11 @@ public class TriggerHurt : BaseTrigger
 		}
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Trigger hurt that causes radiation will do a radius check and set
-	//			the player's geiger counter level according to distance from center
-	//			of trigger.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Trigger hurt that causes radiation will do a radius check and set
+	/// the player's geiger counter level according to distance from center
+	/// of trigger.
+	/// </summary>
 	void RadiationThink() {
 		// check to see if a player is in pvs
 		// if not, continue
@@ -675,10 +664,10 @@ public class TriggerHurt : BaseTrigger
 		SetNextThink(gpGlobals.CurTime + 0.25f);
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: When touched, a hurt trigger does m_flDamage points of damage each half-second.
-	// Input  : pOther - The entity that is touching us.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// When touched, a hurt trigger does m_flDamage points of damage each half-second.
+	/// </summary>
+	/// <param name="other">The entity that is touching us.</param>
 	public bool HurtEntity(BaseEntity other, float damage) {
 		if (other.m_takedamage == 0 || !PassesTriggerFilters(other))
 			return false;
@@ -743,14 +732,14 @@ public class TriggerHurt : BaseTrigger
 		base.EndTouch(other);
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: called from RadiationThink() as well as HurtThink()
-	//			This function applies damage to any entities currently touching the
-	//			trigger
-	// Input  : dt - time since last call
-	// Output : int - number of entities actually hurt
-	//-----------------------------------------------------------------------------
 	const float TRIGGER_HURT_FORGIVE_TIME = 3.0f;   // time in seconds
+	/// <summary>
+	/// called from RadiationThink() as well as HurtThink()
+	/// This function applies damage to any entities currently touching the
+	/// trigger
+	/// </summary>
+	/// <param name="dt">time since last call</param>
+	/// <returns>number of entities actually hurt</returns>
 	public int HurtAllTouchers(float dt) {
 		int hurtCount = 0;
 		// half second worth of damage
@@ -809,11 +798,11 @@ public class TriggerHurt : BaseTrigger
 // ##################################################################################
 //	>> TriggerMultiple
 // ##################################################################################
-//-----------------------------------------------------------------------------
-// Purpose: Variable sized repeatable trigger.  Must be targeted at one or more entities.
-//			If "delay" is set, the trigger waits some time after activating before firing.
-//			"wait" : Seconds between triggerings. (.2 default/minimum)
-//-----------------------------------------------------------------------------
+/// <summary>
+/// Variable sized repeatable trigger.  Must be targeted at one or more entities.
+/// If "delay" is set, the trigger waits some time after activating before firing.
+/// "wait" : Seconds between triggerings. (.2 default/minimum)
+/// </summary>
 [LinkEntityToClass("trigger_multiple")]
 public class TriggerMultiple : BaseTrigger
 {
@@ -830,9 +819,9 @@ public class TriggerMultiple : BaseTrigger
 	]);
 	public override DataMap? GetDataDescMap() => DataDesc;
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Called when spawning, after keyvalues have been handled.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Called when spawning, after keyvalues have been handled.
+	/// </summary>
 	public override void Spawn() {
 		base.Spawn();
 
@@ -845,19 +834,16 @@ public class TriggerMultiple : BaseTrigger
 		SetTouch(MultiTouch);
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Touch function. Activates the trigger.
-	// Input  : pOther - The thing that touched us.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Touch function. Activates the trigger.
+	/// </summary>
+	/// <param name="other">The thing that touched us.</param>
 	public void MultiTouch(BaseEntity? other) {
 		if (other != null && PassesTriggerFilters(other))
 			ActivateMultiTrigger(other);
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose:
-	// Input  : pActivator -
-	//-----------------------------------------------------------------------------
+	/// <param name="activator"></param>
 	public void ActivateMultiTrigger(BaseEntity? activator) {
 		if (GetNextThink() > gpGlobals.CurTime)
 			return;         // still waiting for reset time
@@ -879,9 +865,9 @@ public class TriggerMultiple : BaseTrigger
 		}
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: The wait time has passed, so set back up for another activation
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// The wait time has passed, so set back up for another activation
+	/// </summary>
 	public void MultiWaitOver() {
 		SetThink(null);
 	}
@@ -945,9 +931,6 @@ public class TriggerLook : TriggerOnce
 	]);
 	public override DataMap? GetDataDescMap() => DataDesc;
 
-	//------------------------------------------------------------------------------
-	// Purpose:
-	//------------------------------------------------------------------------------
 	public override void Spawn() {
 		LookTarget.Set(null);
 		LookTimeTotal = -1;
@@ -956,10 +939,7 @@ public class TriggerLook : TriggerOnce
 		base.Spawn();
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose:
-	// Input  : pOther -
-	//-----------------------------------------------------------------------------
+	/// <param name="other"></param>
 	public override void StartTouch(BaseEntity? other) {
 		base.StartTouch(other);
 
@@ -971,16 +951,10 @@ public class TriggerLook : TriggerOnce
 		}
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose:
-	//-----------------------------------------------------------------------------
 	void TimeoutThink() {
 		Trigger((BaseEntity?)Activator.Get(), true);
 	}
 
-	//------------------------------------------------------------------------------
-	// Purpose:
-	//------------------------------------------------------------------------------
 	public override void EndTouch(BaseEntity? other) {
 		base.EndTouch(other);
 
@@ -992,9 +966,6 @@ public class TriggerLook : TriggerOnce
 		}
 	}
 
-	//------------------------------------------------------------------------------
-	// Purpose:
-	//------------------------------------------------------------------------------
 	public override void Touch(BaseEntity? other) {
 		// Don't fire the OnTrigger if we've already fired the OnTimeout. This will be
 		// reset in OnEndTouch.
@@ -1053,9 +1024,9 @@ public class TriggerLook : TriggerOnce
 		}
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Called when the trigger is fired by look logic or timeout.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Called when the trigger is fired by look logic or timeout.
+	/// </summary>
 	void Trigger(BaseEntity? activator, bool timeout) {
 		if (timeout) {
 			// Fired due to timeout (player never looked at the target).
@@ -1081,9 +1052,9 @@ public class TriggerLook : TriggerOnce
 	}
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: A trigger that pushes the player, NPCs, or objects.
-//-----------------------------------------------------------------------------
+/// <summary>
+/// A trigger that pushes the player, NPCs, or objects.
+/// </summary>
 [LinkEntityToClass("trigger_push")]
 public class TriggerPush : BaseTrigger
 {
@@ -1099,9 +1070,9 @@ public class TriggerPush : BaseTrigger
 	]);
 	public override DataMap? GetDataDescMap() => DataDesc;
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Called when spawning, after keyvalues have been handled.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Called when spawning, after keyvalues have been handled.
+	/// </summary>
 	public override void Spawn() {
 		// Convert pushdir from angles to a vector
 		QAngle angPushDir = new(PushDir.X, PushDir.Y, PushDir.Z);
@@ -1120,8 +1091,6 @@ public class TriggerPush : BaseTrigger
 			Speed = 100;
 	}
 
-	//-----------------------------------------------------------------------------
-	//-----------------------------------------------------------------------------
 	public override void Activate() {
 		// Fix problems with triggers pushing too hard under sv_alternateticks.
 		// This is somewhat hacky, but it's simple and we're really close to shipping.
@@ -1134,10 +1103,7 @@ public class TriggerPush : BaseTrigger
 		base.Activate();
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose:
-	// Input  : *pOther -
-	//-----------------------------------------------------------------------------
+	/// <param name="other"></param>
 	public override void Touch(BaseEntity? other) {
 		if (other == null || !other.IsSolid() || (other.GetMoveType() == Source.MoveType.Push || other.GetMoveType() == Source.MoveType.None))
 			return;
@@ -1218,9 +1184,9 @@ public class TriggerPush : BaseTrigger
 	}
 }
 
-//-----------------------------------------------------------------------------
-// Teleport trigger
-//-----------------------------------------------------------------------------
+/// <summary>
+/// Teleport trigger
+/// </summary>
 [LinkEntityToClass("trigger_teleport")]
 public class TriggerTeleport : BaseTrigger
 {
@@ -1241,17 +1207,16 @@ public class TriggerTeleport : BaseTrigger
 		InitTrigger();
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Teleports the entity that touched us to the location of our target,
-	//			setting the toucher's angles to our target's angles if they are a
-	//			player.
-	//
-	//			If a landmark was specified, the toucher is offset from the target
-	//			by their initial offset from the landmark and their angles are
-	//			left alone.
-	//
-	// Input  : pOther - The entity that touched us.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Teleports the entity that touched us to the location of our target,
+	/// setting the toucher's angles to our target's angles if they are a
+	/// player.
+	///
+	/// If a landmark was specified, the toucher is offset from the target
+	/// by their initial offset from the landmark and their angles are
+	/// left alone.
+	/// </summary>
+	/// <param name="other">The entity that touched us.</param>
 	public override void Touch(BaseEntity? other) {
 		BaseEntity? entTarget = null;
 
@@ -1305,9 +1270,9 @@ public class TriggerTeleport : BaseTrigger
 	}
 }
 
-//-----------------------------------------------------------------------------
-// Teleport Relative trigger
-//-----------------------------------------------------------------------------
+/// <summary>
+/// Teleport Relative trigger
+/// </summary>
 [LinkEntityToClass("trigger_teleport_relative")]
 public class TriggerTeleportRelative : BaseTrigger
 {
@@ -1333,9 +1298,9 @@ public class TriggerTeleportRelative : BaseTrigger
 	}
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: Saves the game when the player touches the trigger. Can be enabled or disabled
-//-----------------------------------------------------------------------------
+/// <summary>
+/// Saves the game when the player touches the trigger. Can be enabled or disabled
+/// </summary>
 [LinkEntityToClass("trigger_togglesave")]
 public class TriggerToggleSave : BaseTrigger
 {
@@ -1355,9 +1320,9 @@ public class TriggerToggleSave : BaseTrigger
 		Disabled = true;
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Called when spawning, after keyvalues have been set.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Called when spawning, after keyvalues have been set.
+	/// </summary>
 	public override void Spawn() {
 		if (g_pGameRules.IsDeathmatch()) {
 			Util.Remove(this);
@@ -1367,10 +1332,10 @@ public class TriggerToggleSave : BaseTrigger
 		InitTrigger();
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Performs the autosave when the player touches us.
-	// Input  : pOther -
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Performs the autosave when the player touches us.
+	/// </summary>
+	/// <param name="other"></param>
 	public override void Touch(BaseEntity? other) {
 		if (Disabled)
 			return;
@@ -1386,9 +1351,9 @@ public class TriggerToggleSave : BaseTrigger
 	}
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: Saves the game when the player touches the trigger.
-//-----------------------------------------------------------------------------
+/// <summary>
+/// Saves the game when the player touches the trigger.
+/// </summary>
 [LinkEntityToClass("trigger_autosave")]
 public class TriggerSave : BaseTrigger
 {
@@ -1403,9 +1368,9 @@ public class TriggerSave : BaseTrigger
 	]);
 	public override DataMap? GetDataDescMap() => DataDesc;
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Called when spawning, after keyvalues have been set.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Called when spawning, after keyvalues have been set.
+	/// </summary>
 	public override void Spawn() {
 		if (g_pGameRules.IsDeathmatch()) {
 			Util.Remove(this);
@@ -1415,10 +1380,10 @@ public class TriggerSave : BaseTrigger
 		InitTrigger();
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Performs the autosave when the player touches us.
-	// Input  : pOther -
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Performs the autosave when the player touches us.
+	/// </summary>
+	/// <param name="other"></param>
 	public override void Touch(BaseEntity? other) {
 		// Only save on clients
 		if (other == null || !other.IsPlayer())
@@ -1473,15 +1438,15 @@ public class TriggerGravity : BaseTrigger
 	}
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: Starts/stops cd audio tracks
-//-----------------------------------------------------------------------------
+/// <summary>
+/// Starts/stops cd audio tracks
+/// </summary>
 public class TriggerCDAudio : BaseTrigger
 {
-	//-----------------------------------------------------------------------------
-	// Purpose: Changes tracks or stops CD when player touches
-	// Input  : pOther - The entity that touched us.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Changes tracks or stops CD when player touches
+	/// </summary>
+	/// <param name="other">The entity that touched us.</param>
 	public override void Touch(BaseEntity? other) {
 		if (other == null || !other.IsPlayer())
 			return;
@@ -1489,9 +1454,6 @@ public class TriggerCDAudio : BaseTrigger
 		PlayTrack();
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose:
-	//-----------------------------------------------------------------------------
 	public override void Spawn() {
 		base.Spawn();
 		InitTrigger();
@@ -1501,11 +1463,11 @@ public class TriggerCDAudio : BaseTrigger
 		PlayTrack();
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Issues a client command to play a given CD track. Called from
-	//			trigger_cdaudio and target_cdaudio.
-	// Input  : iTrack - Track number to play.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Issues a client command to play a given CD track. Called from
+	/// trigger_cdaudio and target_cdaudio.
+	/// </summary>
+	/// <param name="track">Track number to play.</param>
 	static void PlayCDTrack(int track) {
 		Edict? client;
 
@@ -1539,11 +1501,11 @@ public class TriggerCDAudio : BaseTrigger
 	}
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: Measures the proximity to a specified entity of any entities within
-//			the trigger, provided they are within a given radius of the specified
-//			entity. The nearest entity distance is output as a number from [0 - 1].
-//-----------------------------------------------------------------------------
+/// <summary>
+/// Measures the proximity to a specified entity of any entities within
+/// the trigger, provided they are within a given radius of the specified
+/// entity. The nearest entity distance is output as a number from [0 - 1].
+/// </summary>
 [LinkEntityToClass("trigger_proximity")]
 public class TriggerProximity : BaseTrigger
 {
@@ -1570,9 +1532,9 @@ public class TriggerProximity : BaseTrigger
 	]);
 	public override DataMap? GetDataDescMap() => DataDesc;
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Called when spawning, after keyvalues have been handled.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Called when spawning, after keyvalues have been handled.
+	/// </summary>
 	public override void Spawn() {
 		// Avoid divide by zero in MeasureThink!
 		if (Radius == 0)
@@ -1581,10 +1543,10 @@ public class TriggerProximity : BaseTrigger
 		InitTrigger();
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Called after all entities have spawned and after a load game.
-	//			Finds the reference point from which to measure.
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Called after all entities have spawned and after a load game.
+	/// Finds the reference point from which to measure.
+	/// </summary>
 	public override void Activate() {
 		base.Activate();
 		MeasureTarget.Set(gEntList.FindEntityByName(null, MeasureTargetName));
@@ -1597,11 +1559,11 @@ public class TriggerProximity : BaseTrigger
 			Warning("TriggerProximity - Missing measure target or measure target with no origin!\n");
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Decrements the touch count and cancels the think if the count reaches
-	//			zero.
-	// Input  : pOther -
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Decrements the touch count and cancels the think if the count reaches
+	/// zero.
+	/// </summary>
+	/// <param name="other"></param>
 	public override void StartTouch(BaseEntity? other) {
 		base.StartTouch(other);
 
@@ -1613,11 +1575,11 @@ public class TriggerProximity : BaseTrigger
 		}
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Decrements the touch count and cancels the think if the count reaches
-	//			zero.
-	// Input  : pOther -
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Decrements the touch count and cancels the think if the count reaches
+	/// zero.
+	/// </summary>
+	/// <param name="other"></param>
 	public override void EndTouch(BaseEntity? other) {
 		base.EndTouch(other);
 
@@ -1631,11 +1593,11 @@ public class TriggerProximity : BaseTrigger
 		}
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose: Think function called every frame as long as we have entities touching
-	//			us that we care about. Finds the closest entity to the measure
-	//			target and outputs the distance as a normalized value from [0..1].
-	//-----------------------------------------------------------------------------
+	/// <summary>
+	/// Think function called every frame as long as we have entities touching
+	/// us that we care about. Finds the closest entity to the measure
+	/// target and outputs the distance as a normalized value from [0..1].
+	/// </summary>
 	void MeasureThink() {
 		BaseEntity? measureTarget = (BaseEntity?)MeasureTarget.Get();
 		if ((measureTarget == null) || (measureTarget.Edict() == null)) {
@@ -1716,9 +1678,6 @@ public class TriggerImpact : TriggerMultiple
 	]);
 	public override DataMap? GetDataDescMap() => DataDesc;
 
-	//------------------------------------------------------------------------------
-	// Purpose:
-	//------------------------------------------------------------------------------
 	public override void Spawn() {
 		// Clamp date in case user made an error
 		Noise = Math.Clamp(Noise, 0.0f, 1.0f);
@@ -1729,9 +1688,6 @@ public class TriggerImpact : TriggerMultiple
 		base.Spawn();
 	}
 
-	//------------------------------------------------------------------------------
-	// Purpose:
-	//------------------------------------------------------------------------------
 	public void InputImpact(InputData inputdata) {
 		// Output the force vector in case anyone else wants to use it
 		MathLib.AngleVectors(GetLocalAngles(), out Vector3 vDir);
@@ -1743,9 +1699,6 @@ public class TriggerImpact : TriggerMultiple
 		SetThink(Disable);
 	}
 
-	//------------------------------------------------------------------------------
-	// Purpose:
-	//------------------------------------------------------------------------------
 	public override void StartTouch(BaseEntity? other) {
 		//If the entity is valid and has physics, hit it
 		if ((other != null) && (other.VPhysicsGetObject() != null)) {
@@ -1763,9 +1716,6 @@ public class TriggerImpact : TriggerMultiple
 		}
 	}
 
-	//------------------------------------------------------------------------------
-	// Purpose:
-	//------------------------------------------------------------------------------
 	public void InputSetMagnitude(InputData inputdata) {
 		Magnitude = inputdata.Value.Float();
 	}
@@ -1801,9 +1751,9 @@ public class ServerRagdollTrigger : BaseTrigger
 	}
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: A trigger that adds impulse to touching entities
-//-----------------------------------------------------------------------------
+/// <summary>
+/// A trigger that adds impulse to touching entities
+/// </summary>
 public class TriggerApplyImpulse : BaseTrigger
 {
 	Vector3 ImpulseDir;
@@ -1820,9 +1770,6 @@ public class TriggerApplyImpulse : BaseTrigger
 		Force = 300.0f;
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose:
-	//-----------------------------------------------------------------------------
 	public override void Spawn() {
 		// Convert pushdir from angles to a vector
 		QAngle angPushDir = new(ImpulseDir.X, ImpulseDir.Y, ImpulseDir.Z);
@@ -1838,9 +1785,6 @@ public class TriggerApplyImpulse : BaseTrigger
 		InitTrigger();
 	}
 
-	//-----------------------------------------------------------------------------
-	// Purpose:
-	//-----------------------------------------------------------------------------
 	public void InputApplyImpulse(InputData inputdata) {
 		Vector3 vecImpulse = Force * ImpulseDir;
 		for (int i = 0; i < TouchingEntities.Count; i++) {
@@ -1851,9 +1795,9 @@ public class TriggerApplyImpulse : BaseTrigger
 }
 
 #if HL1_DLL
-//----------------------------------------------------------------------------------
-// func_friction
-//----------------------------------------------------------------------------------
+/// <summary>
+/// func_friction
+/// </summary>
 [LinkEntityToClass("func_friction")]
 public class FrictionModifier : BaseTrigger
 {

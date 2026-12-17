@@ -748,7 +748,7 @@ public static partial class Host
 			ClientDLL.Init();
 			Scr.Init();
 			Render.Init();
-			// Decal.Init();
+			// Render.Decal_Init();
 #if GMOD_DLL
 			get.MenuSystem()?.StartLua();
 #endif
@@ -795,7 +795,7 @@ public static partial class Host
 #if !SWDS
 		Scr.DisabledForLoading = true;
 		if (!sv.IsDedicated()) {
-			// Decal.Shutdown();
+			// Render.Decal_Shutdown();
 			Render.Shutdown();
 			Scr.Shutdown();
 			Sound.Shutdown();
@@ -811,7 +811,7 @@ public static partial class Host
 		else
 #endif
 		{
-			// Decal.Shutdown();
+			// Render.Decal_Shutdown();
 			modelloader.Shutdown();
 			// ShutdownStudioRender();
 			// StaticPropMgr.Shutdown();

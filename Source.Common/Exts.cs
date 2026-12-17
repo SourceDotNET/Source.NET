@@ -2,7 +2,6 @@
 
 using K4os.Hash.xxHash;
 
-using Microsoft.Extensions.DependencyInjection;
 
 using Source.Common;
 using Source.Common.Engine;
@@ -13,7 +12,6 @@ using Source.Common.Utilities;
 using System.Buffers;
 using System.Collections;
 using System.Collections.Concurrent;
-using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
@@ -23,7 +21,6 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime;
 using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
