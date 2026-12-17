@@ -13,11 +13,11 @@ public class BaseClientRenderTargets : IClientRenderTargets
 	protected readonly TextureReference CameraTexture = new();
 
 	protected static ITexture? CreateWaterReflectionTexture(IMaterialSystem materialSystem, int size) {
-		return materialSystem.CreateNamedRenderTargetTextureEx2("_rt_WaterReflection", size, size, RenderTargetSizeMode.Picmip, materialSystem.GetBackBufferFormat(), MaterialRenderTargetDepth.Shared, TextureFlags.ClampS | TextureFlags.ClampT, CreateRenderTargetFlags.HDR);
+		return materialSystem.CreateNamedRenderTargetTextureEx2("_rt_WaterReflection", 512, 512, RenderTargetSizeMode.FullFrameBuffer, materialSystem.GetBackBufferFormat(), MaterialRenderTargetDepth.Shared, TextureFlags.ClampS | TextureFlags.ClampT, CreateRenderTargetFlags.HDR);
 	}
 
 	protected static ITexture? CreateWaterRefractionTexture(IMaterialSystem materialSystem, int size) {
-		return materialSystem.CreateNamedRenderTargetTextureEx2("_rt_WaterRefraction", size, size, RenderTargetSizeMode.Picmip, ImageFormat.RGBA8888, MaterialRenderTargetDepth.Shared, TextureFlags.ClampS | TextureFlags.ClampT, CreateRenderTargetFlags.HDR);
+		return materialSystem.CreateNamedRenderTargetTextureEx2("_rt_WaterRefraction", 512, 512, RenderTargetSizeMode.FullFrameBuffer, ImageFormat.RGBA8888, MaterialRenderTargetDepth.Shared, TextureFlags.ClampS | TextureFlags.ClampT, CreateRenderTargetFlags.HDR);
 	}
 
 	protected static ITexture? CreateCameraTexture(IMaterialSystem materialSystem, int size) {
