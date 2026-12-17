@@ -1177,7 +1177,7 @@ public class EngineRenderer : IRender
 		return ref MatrixWorldToScreen;
 	}
 
-	public void PopView(Frustum frustumPlanes) {
+	public void PopView(ref Frustum frustumPlanes) {
 		if (!ViewStack.Top().NoDraw) {
 			using MatRenderContextPtr renderContext = new(materials);
 
@@ -1201,7 +1201,7 @@ public class EngineRenderer : IRender
 		if (reset) {
 			if (!ViewStack.Top().Is2DView) {
 				ExtractMatrices();
-				OnViewActive(frustumPlanes);
+				OnViewActive(ref frustumPlanes);
 			}
 		}
 	}
@@ -1261,7 +1261,7 @@ public class EngineRenderer : IRender
 
 	private ref ViewSetup CurrentView() => ref ViewStack.Top().View;
 
-	private void OnViewActive(Frustum frustumPlanes) {
+	private void OnViewActive(ref Frustum frustumPlanes) {
 		ref ViewSetup view = ref CurrentView();
 
 		yFOV = MathLib.CalcFovY(view.FOV, view.AspectRatio);
@@ -1299,7 +1299,7 @@ public class EngineRenderer : IRender
 
 	private void OrthoExtractFrustumPlanes(ref Frustum frustumPlanes) => throw new NotImplementedException();
 
-	public void Push2DView(in ViewSetup view, ClearFlags flags, ITexture? renderTarget, Frustum frustumPlanes) {
+	public void Push2DView(in ViewSetup view, ClearFlags flags, ITexture? renderTarget, ref Frustum frustumPlanes) {
 		ref ViewStack viewStack = ref ViewStack.Push();
 		viewStack.View = view;
 		viewStack.Is2DView = true;
@@ -1437,8 +1437,8 @@ public class EngineRenderer : IRender
 		}
 	}
 
-	public void Push3DView(in ViewSetup view, ClearFlags clearFlags, ITexture? rtColor, Frustum frustum) => Push3DView(in view, clearFlags, rtColor, frustum, null);
-	public void Push3DView(in ViewSetup view, ClearFlags clearFlags, ITexture? rtColor, Frustum frustum, ITexture? rtDepth) {
+	public void Push3DView(in ViewSetup view, ClearFlags clearFlags, ITexture? rtColor, ref Frustum frustum) => Push3DView(in view, clearFlags, rtColor, ref frustum, null);
+	public void Push3DView(in ViewSetup view, ClearFlags clearFlags, ITexture? rtColor, ref Frustum frustum, ITexture? rtDepth) {
 		ref ViewStack writeStack = ref ViewStack.Push();
 		writeStack.View = view;
 		writeStack.Is2DView = false;
@@ -1477,7 +1477,7 @@ public class EngineRenderer : IRender
 			renderContext.MatrixMode(MaterialMatrixMode.Model);
 			renderContext.PushMatrix();
 
-			OnViewActive(frustum);
+			OnViewActive(ref frustum);
 		}
 	}
 
@@ -1582,7 +1582,7 @@ public class EngineRenderer : IRender
 		R_DrawWorldLists(list!, (DrawWorldListFlags)flags, waterZAdjust);
 	}
 
-	public void OverrideViewFrustum(Frustum custom) {
+	public void OverrideViewFrustum(ref Frustum custom) {
 		throw new NotImplementedException();
 	}
 
