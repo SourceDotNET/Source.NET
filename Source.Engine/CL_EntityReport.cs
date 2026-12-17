@@ -17,14 +17,12 @@ struct EntityBits
 }
 
 
-public partial class CL
+public static partial class CL
 {
-	internal readonly EntityBits[] EntityBits = new EntityBits[Constants.MAX_EDICTS];
+	internal static readonly EntityBits[] EntityBits = new EntityBits[Constants.MAX_EDICTS];
 	public static readonly ConVar cl_entityreport = new("cl_entityreport", "0", FCvar.Cheat, "For debugging, draw entity states to console");
 	public static readonly ConVar cl_entityreport_sorted = new("cl_entityreport_sorted", "0", FCvar.Cheat, "For debugging, draw entity states to console in sorted order. [0 = disabled, 1 = average, 2 = current, 3 = peak");
 	public static readonly ConVar cl_entitydecode_report = new("cl_entitydecode_report", "0", FCvar.Cheat, "For debugging entity stream desyncs: logs the class and consumed bit count of every entity decoded in a packet.");
-
-	IClientEntityList entitylist = OptionalSingleton<IClientEntityList>()!;
 
 	internal const float BITCOUNT_AVERAGE = 0.95f;
 	internal const float EFFECT_TIME = 1.5f;
@@ -35,13 +33,13 @@ public partial class CL
 	internal const int FENTITYBITS_DELETE = 0x04;
 
 #if !SWDS
-	EntityReportPanel? entityReportPanel;
-	public void CreateEntityReportPanel(Panel parent) {
+	static EntityReportPanel? entityReportPanel;
+	public static void CreateEntityReportPanel(Panel parent) {
 		entityReportPanel = new(parent);
 	}
 #endif
 
-	internal int CompareEntityBits(int indexA, int indexB) {
+	internal static int CompareEntityBits(int indexA, int indexB) {
 		ref var entryA = ref EntityBits[indexA];
 		ref var entryB = ref EntityBits[indexB];
 
@@ -80,11 +78,11 @@ public partial class CL
 		return 0;
 	}
 
-	public void ResetEntityBits() {
+	public static void ResetEntityBits() {
 		Array.Clear(EntityBits);
 	}
 
-	public void RecordEntityBits(int entnum, int bitcount) {
+	public static void RecordEntityBits(int entnum, int bitcount) {
 		if (entnum < 0 || entnum >= Constants.MAX_EDICTS)
 			return;
 
@@ -103,7 +101,7 @@ public partial class CL
 		}
 	}
 
-	public void RecordAddEntity(int entnum) {
+	public static void RecordAddEntity(int entnum) {
 		if (!cl_entityreport.GetBool() || entnum < 0 || entnum >= Constants.MAX_EDICTS)
 			return;
 
@@ -112,7 +110,7 @@ public partial class CL
 		slot.EffectFinishTime = (float)Host.RealTime + EFFECT_TIME;
 	}
 
-	public void RecordLeavePVS(int entnum) {
+	public static void RecordLeavePVS(int entnum) {
 		if (!cl_entityreport.GetBool() || entnum < 0 || entnum >= Constants.MAX_EDICTS)
 			return;
 
@@ -121,7 +119,7 @@ public partial class CL
 		slot.EffectFinishTime = (float)Host.RealTime + EFFECT_TIME;
 	}
 
-	public void RecordDeleteEntity(int entnum, ClientClass? clientClass) {
+	public static void RecordDeleteEntity(int entnum, ClientClass? clientClass) {
 		if (!cl_entityreport.GetBool() || entnum < 0 || entnum >= Constants.MAX_EDICTS)
 			return;
 
@@ -131,12 +129,12 @@ public partial class CL
 		slot.DeletedClientClass = clientClass;
 	}
 
-	internal void ReallocateDynamicData(int maxClients) {
+	internal static void ReallocateDynamicData(int maxClients) {
 		if (entitylist != null)
 			entitylist.SetMaxEntities(Constants.MAX_EDICTS);
 	}
 
-	internal void SetupMapName(ReadOnlySpan<char> name, Span<char> mapname) {
+	internal static void SetupMapName(ReadOnlySpan<char> name, Span<char> mapname) {
 		ReadOnlySpan<char> slash = strrchr(name, '\\');
 		ReadOnlySpan<char> slash2 = strrchr(name, '/');
 
@@ -166,8 +164,6 @@ enum EntitySort
 /// </summary>
 public class EntityReportPanel : Panel
 {
-	Host Host = Singleton<Host>();
-	CL CL = Singleton<CL>();
 	IClientEntityList entitylist = Singleton<IClientEntityList>();
 	private IFont? Font;
 

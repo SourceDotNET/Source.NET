@@ -23,10 +23,9 @@ namespace Source.Engine;
 /// <summary>
 /// Common functionality
 /// </summary>
-/// <param name="providers"></param>
-public class Common(IServiceProvider providers, Sys Sys)
+public static class Common
 {
-	ILocalize? Localize = providers.GetService<ILocalize>();
+	static ILocalize? Localize => field ??= OptionalSingleton<ILocalize>();
 	public static string Gamedir { get; private set; } = "";
 	const uint SNAPPY_ID = ('P' << 24) | ('A' << 16) | ('N' << 8) | ('S');
 
@@ -96,13 +95,9 @@ public class Common(IServiceProvider providers, Sys Sys)
 		}
 	}
 
-	public void InitFilesystem(ReadOnlySpan<char> fullModPath) {
+	public static void InitFilesystem(ReadOnlySpan<char> fullModPath) {
 		CFSSearchPathsInit initInfo = new();
-		IEngineAPI engineAPI = providers.GetRequiredService<IEngineAPI>();
-		Host Host = providers.GetRequiredService<Host>();
-		FileSystem FileSystem = providers.GetRequiredService<FileSystem>();
-
-		initInfo.FileSystem = engineAPI.GetRequiredService<IFileSystem>();
+		initInfo.FileSystem = g_pFileSystem;
 		initInfo.DirectoryName = fullModPath.IsEmpty ? "" : Path.GetFullPath(new string(fullModPath), AppContext.BaseDirectory);
 		if (initInfo.DirectoryName == null)
 			initInfo.DirectoryName = Host.GetCurrentGame();
@@ -121,8 +116,8 @@ public class Common(IServiceProvider providers, Sys Sys)
 
 	}
 
-	public bool Initialized { get; private set; }
-	public void Init() {
+	public static bool Initialized { get; private set; }
+	public static void Init() {
 		Initialized = true;
 	}
 
@@ -284,7 +279,7 @@ public class Common(IServiceProvider providers, Sys Sys)
 	}
 
 	static readonly char[] tempDisconnectMsgBuffer = new char[512];
-	public void ExplainDisconnection(bool print, ReadOnlySpan<char> disconnectReason) {
+	public static void ExplainDisconnection(bool print, ReadOnlySpan<char> disconnectReason) {
 		ReadOnlySpan<char> message;
 		if (print) {
 			tempDisconnectMsgBuffer[0] = '\0';
@@ -321,7 +316,7 @@ public class Common(IServiceProvider providers, Sys Sys)
 		Msg(finalMsg);
 	}
 
-	public void Shutdown() {
+	public static void Shutdown() {
 
 	}
 

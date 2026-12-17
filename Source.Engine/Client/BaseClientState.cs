@@ -30,7 +30,7 @@ public class C_ServerClassInfo()
 /// Base client state, in CLIENT
 /// </summary>
 public abstract class BaseClientState(
-	Host Host, IFileSystem fileSystem, Net Net, Cbuf Cbuf, ICvar cvar,
+	IFileSystem fileSystem, ICvar cvar,
 	[FromKeyedServices(Realm.Client)] NetworkStringTableContainer networkStringTableContainerClient
 	) : INetChannelHandler, IConnectionlessPacketHandler, IServerMessageHandler
 {
@@ -169,7 +169,7 @@ public abstract class BaseClientState(
 
 		FreeEntityBaselines();
 
-		engineRecvTable.Term(false);
+		EngineRecvTable.Term(false);
 
 		NetChannel?.Reset();
 
@@ -346,7 +346,7 @@ public abstract class BaseClientState(
 	}
 
 	public virtual bool ProcessSendTable(SVC_SendTable msg) {
-		if (!engineRecvTable.RecvClassInfos(msg.DataIn, msg.NeedsDecoder)) {
+		if (!EngineRecvTable.RecvClassInfos(msg.DataIn, msg.NeedsDecoder)) {
 			Host.EndGame(true, "ProcessSendTable: RecvTable_RecvClassInfos failed.\n");
 			return false;
 		}
@@ -456,7 +456,7 @@ public abstract class BaseClientState(
 		int bitsRead = msg.DataIn.ReadBitsClamped(userdata, (uint)msg.Length);
 		userMsg.StartReading(userdata, Net.Bits2Bytes(bitsRead));
 
-		if (!Host.clientDLL!.DispatchUserMessage(msg.MessageType, userMsg)) {
+		if (!g_ClientDLL!.DispatchUserMessage(msg.MessageType, userMsg)) {
 			ConWarning($"Couldn't dispatch user message\n");
 			return true;
 		}
@@ -880,7 +880,6 @@ public abstract class BaseClientState(
 
 		return true;
 	}
-	Common Common = Singleton<Common>();
 	public virtual void CheckForResend() {
 		if (SignOnState != SignOnState.Challenge) return;
 
@@ -947,7 +946,7 @@ public abstract class BaseClientState(
 		if (className.IsEmpty || className.IsEmpty)
 			return null;
 
-		for (ClientClass? cur = Host.ClientDLL.GetAllClasses(); cur != null; cur = cur.Next)
+		for (ClientClass? cur = ClientDLL.GetAllClasses(); cur != null; cur = cur.Next)
 			if (className.Equals(cur.NetworkName, StringComparison.OrdinalIgnoreCase))
 				return cur;
 

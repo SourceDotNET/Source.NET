@@ -11,50 +11,51 @@ using System.Runtime.InteropServices;
 
 namespace Source.Engine;
 
-public class View(Host Host, IEngineVGuiInternal EngineVGui, IMaterialSystem materials,
-	Render EngineRenderer, Shader Shader, IBaseClientDLL ClientDLL, IVideoMode videomode)
+public static class View
 {
-	public void RenderGuiOnly() {
+	public static void RenderGuiOnly() {
 		materials.BeginFrame(Host.FrameTime);
-		EngineVGui.Simulate();
-		EngineRenderer.FrameBegin();
+		EngineVGui().Simulate();
+		g_EngineRenderer.FrameBegin();
 		RenderGuiOnly_NoSwap();
-		EngineRenderer.FrameEnd();
+		g_EngineRenderer.FrameEnd();
 		materials.EndFrame();
 		Shader.SwapBuffers();
 	}
 
-	private void RenderGuiOnly_NoSwap() {
+	private static void RenderGuiOnly_NoSwap() {
 		using MatRenderContextPtr renderContext = new(materials);
 		renderContext.ClearBuffers(true, true);
 
-		EngineVGui.Paint(PaintMode.UIPanels | PaintMode.Cursor);
+		EngineVGui().Paint(PaintMode.UIPanels | PaintMode.Cursor);
 	}
 
-	internal void RenderView() {
+	internal static void RenderView() {
 		bool canRenderWorld = cl.IsActive();
 		if (!canRenderWorld) {
 			RenderGuiOnly_NoSwap();
 		}
 		else {
-			EngineRenderer.CheckForLightingConfigChanges();
-			ViewRects screenrect = videomode.GetClientViewRect();
-			ClientDLL.View_Render(screenrect);
+			Render.CheckForLightingConfigChanges();
+#if !SWDS
+			ViewRects screenrect = videoMode.GetClientViewRect();
+			g_ClientDLL!.View_Render(screenrect);
+#endif
 		}
 	}
 
 
-	public virtual void SetMainView(in Vector3 origin, in QAngle angles) {
-		EngineRenderer.SetMainView(in origin, in angles);
+	public static void SetMainView(in Vector3 origin, in QAngle angles) {
+		g_EngineRenderer.SetMainView(in origin, in angles);
 	}
 
-	internal void Shutdown() {
+	internal static void Shutdown() {
 
 	}
 }
 
 #if !SWDS
-public class RenderView(EngineVGui EngineVGui, Render engineRenderer) : IRenderView
+public class RenderView(EngineVGui EngineVGui) : IRenderView
 {
 	public void TouchLight(DLight light) {
 		int i = Array.IndexOf(CL.DLights, light);
@@ -63,11 +64,11 @@ public class RenderView(EngineVGui EngineVGui, Render engineRenderer) : IRenderV
 	}
 
 	public virtual void Push2DView(ViewSetup view, ClearFlags flags, ITexture? renderTarget, Frustum frustumPlanes) {
-		engineRenderer.Push2DView(in view, flags, renderTarget, frustumPlanes);
+		g_EngineRenderer.Push2DView(in view, flags, renderTarget, frustumPlanes);
 	}
 
 	public virtual void PopView(Frustum frustumPlanes) {
-		engineRenderer.PopView(frustumPlanes);
+		g_EngineRenderer.PopView(frustumPlanes);
 	}
 
 
@@ -76,7 +77,7 @@ public class RenderView(EngineVGui EngineVGui, Render engineRenderer) : IRenderV
 	}
 
 	public virtual void SetMainView(in Vector3 origin, in QAngle angles) {
-		engineRenderer.SetMainView(in origin, in angles);
+		g_EngineRenderer.SetMainView(in origin, in angles);
 	}
 
 	public void DrawBrushModel(IClientEntity baseentity, Model model, in Vector3 origin, in QAngle angles) {
@@ -95,11 +96,11 @@ public class RenderView(EngineVGui EngineVGui, Render engineRenderer) : IRenderV
 		throw new NotImplementedException();
 	}
 
-	public void SceneBegin() => engineRenderer.DrawSceneBegin();
-	public void SceneEnd() => engineRenderer.DrawSceneEnd();
-	public void ViewDrawFade(Span<byte> color, IMaterial? fadeMaterial) => engineRenderer.ViewDrawFade(color, fadeMaterial);
+	public void SceneBegin() => g_EngineRenderer.DrawSceneBegin();
+	public void SceneEnd() => g_EngineRenderer.DrawSceneEnd();
+	public void ViewDrawFade(Span<byte> color, IMaterial? fadeMaterial) => g_EngineRenderer.ViewDrawFade(color, fadeMaterial);
 
-	public void ViewSetupVisEx(bool novis, ReadOnlySpan<Vector3> origins, out uint returnFlags) => engineRenderer.ViewSetupVisEx(novis, origins, out returnFlags);
+	public void ViewSetupVisEx(bool novis, ReadOnlySpan<Vector3> origins, out uint returnFlags) => g_EngineRenderer.ViewSetupVisEx(novis, origins, out returnFlags);
 
 	public Span<byte> GetAreaBits() => cl.AreaBits;
 
@@ -109,9 +110,9 @@ public class RenderView(EngineVGui EngineVGui, Render engineRenderer) : IRenderV
 		cl.AreaBitsValid = true;
 	}
 
-	public IWorldRenderList? CreateWorldList() => engineRenderer.CreateWorldList();
-	public void BuildWorldLists(IWorldRenderList? list, ref WorldListInfo info, int forceViewLeaf, ReadOnlySpan<VisOverrideData> visData, bool shadowDepth, Span<float> reflectionWaterHeight) => engineRenderer.BuildWorldLists(list, ref info, forceViewLeaf, visData, shadowDepth, reflectionWaterHeight);
-	public void DrawWorldLists(IWorldRenderList? list, uint flags, float waterZAdjust) => engineRenderer.DrawWorldLists(list, flags, waterZAdjust);
+	public IWorldRenderList? CreateWorldList() => g_EngineRenderer.CreateWorldList();
+	public void BuildWorldLists(IWorldRenderList? list, ref WorldListInfo info, int forceViewLeaf, ReadOnlySpan<VisOverrideData> visData, bool shadowDepth, Span<float> reflectionWaterHeight) => g_EngineRenderer.BuildWorldLists(list, ref info, forceViewLeaf, visData, shadowDepth, reflectionWaterHeight);
+	public void DrawWorldLists(IWorldRenderList? list, uint flags, float waterZAdjust) => g_EngineRenderer.DrawWorldLists(list, flags, waterZAdjust);
 	public void DrawTranslucentSurfaces(IWorldRenderList? list, int sortIndex, uint flags, bool shadowDepth) => GLRSurf.Shader_DrawTranslucentSurfaces(list!, sortIndex, flags, shadowDepth);
 	public bool LeafContainsTranslucentSurfaces(IWorldRenderList? list, int sortIndex, uint flags) => GLRSurf.Shader_LeafContainsTranslucentSurfaces(list!, sortIndex, flags);
 	public void GetVisibleFogVolume(in Vector3 eyePoint, ref VisibleFogVolumeInfo info) => R_GetVisibleFogVolume(in eyePoint, ref info);
@@ -138,10 +139,10 @@ public class RenderView(EngineVGui EngineVGui, Render engineRenderer) : IRenderV
 		g_ToolBSPTree.EnumerateLeavesInBox(in mins, in maxs, ref context, 0);
 		return context.FoundWaterLeaf;
 	}
-	public void BeginUpdateLightmaps() => engineRenderer.BeginUpdateLightmaps();
-	public void EndUpdateLightmaps() => engineRenderer.EndUpdateLightmaps();
+	public void BeginUpdateLightmaps() => g_EngineRenderer.BeginUpdateLightmaps();
+	public void EndUpdateLightmaps() => g_EngineRenderer.EndUpdateLightmaps();
 
-	public void Push3DView(in ViewSetup viewRender, ClearFlags clearFlags, ITexture? rtColor, Frustum frustum, ITexture? rtDepth) => engineRenderer.Push3DView(in viewRender, clearFlags, rtColor, frustum, rtDepth);
+	public void Push3DView(in ViewSetup viewRender, ClearFlags clearFlags, ITexture? rtColor, Frustum frustum, ITexture? rtDepth) => g_EngineRenderer.Push3DView(in viewRender, clearFlags, rtColor, frustum, rtDepth);
 
 	public int GetViewEntity() => cl.ViewEntity;
 

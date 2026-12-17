@@ -21,10 +21,7 @@ public enum HostStates
 }
 public class HostState : IHostState
 {
-	private readonly Host Host;
 	private IMDLCache? _mdlCache; private IMDLCache mdlCache => _mdlCache ??= Singleton<IMDLCache>();
-	private Scr? _Scr; private Scr Scr => _Scr ??= Singleton<Scr>();
-	private SV? _SV; private SV SV => _SV ??= Singleton<SV>();
 	private ServerGlobalVariables? _serverGlobalVariables; private ServerGlobalVariables serverGlobalVariables => _serverGlobalVariables ??= Singleton<ServerGlobalVariables>();
 
 	public HostStates CurrentState;
@@ -42,8 +39,7 @@ public class HostState : IHostState
 
 	IEngine eng = null!;
 
-	public HostState(Host Host) {
-		this.Host = Host;
+	public HostState() {
 		((IHostState)this).Init();
 	}
 
@@ -252,7 +248,7 @@ public class HostState : IHostState
 			case HostStates.LoadGame:
 			case HostStates.NewGame:
 #if !SWDS
-				Host.Scr.BeginLoadingPlaque();
+				Scr.BeginLoadingPlaque();
 #endif
 				goto case HostStates.GameShutdown;
 

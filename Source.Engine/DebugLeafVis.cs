@@ -42,10 +42,8 @@ public static partial class DebugLeafVis
 	const int MAX_LEAF_PVERTS = 128;
 	const float MAX_COORD_INTEGER = 16384;
 
-	static readonly MatSysInterface MatSys = Singleton<MatSysInterface>();
-
-	static IMaterial g_materialLeafVisWireframe => field ??= MatSys.GL_LoadMaterial("debug/debugleafviswireframe", MaterialDefines.TEXTURE_GROUP_OTHER)!;
-	static IMaterial g_pMaterialDebugFlat => field ??= MatSys.GL_LoadMaterial("debug/debugdrawflattriangles", MaterialDefines.TEXTURE_GROUP_OTHER)!;
+	static IMaterial g_materialLeafVisWireframe => field ??= MatSysInterface.GL_LoadMaterial("debug/debugleafviswireframe", MaterialDefines.TEXTURE_GROUP_OTHER)!;
+	static IMaterial g_pMaterialDebugFlat => field ??= MatSysInterface.GL_LoadMaterial("debug/debugdrawflattriangles", MaterialDefines.TEXTURE_GROUP_OTHER)!;
 	static LeafVis? g_LeafVis = null;
 
 	static void AddPlaneToList(List<CollisionPlane> list, in Vector3 normal, float dist, bool invert) {

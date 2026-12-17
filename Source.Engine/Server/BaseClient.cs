@@ -1065,8 +1065,6 @@ public abstract class BaseClient : IGameEventListener2, IClient, IClientMessageH
 		gameEventManager.RemoveListener(this);
 	}
 
-	readonly Host Host = Singleton<Host>();
-
 	public virtual void Reconnect() {
 		ConMsg("Forcing client reconnect (%i)\n", SignOnState);
 

@@ -5,27 +5,27 @@ using Source.Common.Networking;
 
 namespace Source.Engine;
 
-public partial class CL
+public static partial class CL
 {
 	static readonly ConVar cl_showevents = new("cl_showevents", "0", FCvar.Cheat, "Print event firing info in the console");
 
-	public void DescribeEvent(int slot, EventInfo evnt, ReadOnlySpan<char> eventname) {
+	public static void DescribeEvent(int slot, EventInfo evnt, ReadOnlySpan<char> eventname) {
 		if (cl_showevents.GetInt() != 2 || eventname.IsEmpty)
 			return;
 
 		DevMsg($"{slot:D2} {cl.GetTime():F3}f {eventname.SliceNullTerminatedString(),20} {Protocol.Bits2Bytes(evnt.Bits):D3} bytes\n");
 	}
 
-	public void ParseEventDelta(byte[] rawData, object toData, RecvTable recvTable, uint readBufferSize) {
+	public static void ParseEventDelta(byte[] rawData, object toData, RecvTable recvTable, uint readBufferSize) {
 		bf_read fromBuf = new(rawData, readBufferSize);
 
-		RecvTable.DecodeZeros(recvTable, toData, -1);
-		RecvTable.Decode(recvTable, toData, fromBuf, -1);
+		EngineRecvTable.DecodeZeros(recvTable, toData, -1);
+		EngineRecvTable.Decode(recvTable, toData, fromBuf, -1);
 
 		Assert(!fromBuf.Overflowed);
 	}
 
-	public void FireEvents() {
+	public static void FireEvents() {
 		if (!cl.IsActive()) {
 			cl.Events.Clear();
 			return;

@@ -27,25 +27,19 @@ public struct GameMessageHandler
 public class Game : IGame
 {
 	ILauncherManager? launcherManager;
-	readonly Sys Sys;
 	readonly IFileSystem fileSystem;
 	IInputSystem? inputSystem;
 	readonly IMatSystemSurface? surface;
 	readonly IEngine eng;
-	readonly Host Host;
 	IBaseClientDLL? clientDLL;
 	readonly IServiceProvider services;
-	readonly Key? Key;
-	public Game(Host host, Sys Sys, IFileSystem fileSystem, IEngine eng, IServiceProvider services) {
-		Host = host;
-		this.Sys = Sys;
+	public Game(IFileSystem fileSystem, IEngine eng, IServiceProvider services) {
 		this.fileSystem = fileSystem;
 		this.eng = eng;
 		this.services = services;
 		clientDLL = services.GetService<IBaseClientDLL>();
 		inputSystem = services.GetService<IInputSystem>();
 		surface = services.GetService<IMatSystemSurface>();
-		this.Key = services.GetService<Key>();
 		launcherManager = OptionalSingleton<ILauncherManager>();
 	}
 	GameMessageHandler[]? GameMessageHandlers;
@@ -149,7 +143,7 @@ public class Game : IGame
 			case InputEventType.IE_ButtonPressed:
 			case InputEventType.IE_ButtonDoubleClicked:
 			case InputEventType.IE_ButtonReleased:
-				Key?.Event(in ev);
+				Key.Event(in ev);
 				break;
 			default:
 #if GMOD_DLL

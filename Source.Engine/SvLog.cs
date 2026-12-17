@@ -14,7 +14,7 @@ using System.Text;
 namespace Source.Engine;
 
 [EngineComponent]
-public class Log(Host Host, Net Net, ICommandLine CommandLine) : IGameEventListener2
+public class Log(ICommandLine CommandLine) : IGameEventListener2
 {
 	const char S2A_LOGSTRING = 'R';
 	const char S2A_LOGSTRING2 = 'S';

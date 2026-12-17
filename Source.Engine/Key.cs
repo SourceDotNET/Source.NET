@@ -26,22 +26,18 @@ public enum KeyUpTarget
 	Client
 }
 
-public class Key(IServiceProvider services, Cbuf Cbuf)
+public static class Key
 {
-	readonly IInputSystem? inputSystem = OptionalSingleton<IInputSystem>();
-	readonly IBaseClientDLL? clientDLL = OptionalSingleton<IBaseClientDLL>();
+	static IInputSystem? inputSystem => field ??= OptionalSingleton<IInputSystem>();
 
-	readonly KeyInfo[] KeyInfo = new KeyInfo[(int)ButtonCode.Last];
-	bool TrapMode = false;
-	bool DoneTrapping = false;
-	ButtonCode TrapKeyUp = ButtonCode.Invalid;
-	ButtonCode TrapKey = ButtonCode.Invalid;
+	static readonly KeyInfo[] KeyInfo = new KeyInfo[(int)ButtonCode.Last];
+	static bool TrapMode = false;
+	static bool DoneTrapping = false;
+	static ButtonCode TrapKeyUp = ButtonCode.Invalid;
+	static ButtonCode TrapKey = ButtonCode.Invalid;
 	delegate bool KeyFilterDelegate(in InputEvent ev);
 
-	IEngineVGui? engineVGui;
-	IEngineVGui EngineVGui => engineVGui ??= services.GetRequiredService<IEngineVGui>();
-
-	public int CountBindings() {
+	public static int CountBindings() {
 		int i;
 		int c = 0;
 
@@ -53,7 +49,7 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 		return c;
 	}
 
-	public void WriteBindings(StringBuilder buf) {
+	public static void WriteBindings(StringBuilder buf) {
 		for (int i = 0; i < (int)ButtonCode.Last; i++) {
 			string? keyBinding = KeyInfo[i].KeyBinding;
 			if (string.IsNullOrEmpty(keyBinding))
@@ -68,7 +64,7 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 		}
 	}
 
-	public ReadOnlySpan<char> NameForBinding(ReadOnlySpan<char> binding) {
+	public static ReadOnlySpan<char> NameForBinding(ReadOnlySpan<char> binding) {
 		int i;
 
 		ReadOnlySpan<char> bind = binding;
@@ -93,7 +89,7 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 		return null;
 	}
 
-	public void SetBinding(ButtonCode keynum, ReadOnlySpan<char> cmd) {
+	public static void SetBinding(ButtonCode keynum, ReadOnlySpan<char> cmd) {
 		if (keynum == ButtonCode.Invalid)
 			return;
 
@@ -104,7 +100,7 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 		KeyInfo[(int)keynum].KeyBinding = new(cmd);
 	}
 
-	public void Event(in InputEvent ev) {
+	public static void Event(in InputEvent ev) {
 #if SWDS
 		return;
 #endif
@@ -119,7 +115,7 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 		if (FilterTrappedKey(code, down))
 			return;
 
-		EngineVGui.UpdateButtonState(in ev);
+		EngineVGui().UpdateButtonState(in ev);
 
 		if (FilterKey(in ev, KeyUpTarget.Tools, HandleToolKey))
 			return;
@@ -132,30 +128,30 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 
 		FilterKey(in ev, KeyUpTarget.Engine, HandleEngineKey);
 	}
-	public bool HandleToolKey(in InputEvent ev) {
+	public static bool HandleToolKey(in InputEvent ev) {
 		// TODO: Tools
 		return false;
 	}
 
-	public bool HandleVGuiKey(in InputEvent ev) {
+	public static bool HandleVGuiKey(in InputEvent ev) {
 		bool down = ev.Type != InputEventType.IE_ButtonReleased;
 		ButtonCode code = (ButtonCode)ev.Data;
 
-		return EngineVGui.Key_Event(in ev);
+		return EngineVGui().Key_Event(in ev);
 	}
 
-	public bool HandleClientKey(in InputEvent ev) {
+	public static bool HandleClientKey(in InputEvent ev) {
 		bool down = ev.Type != InputEventType.IE_ButtonReleased;
-		return clientDLL != null && clientDLL.IN_KeyEvent(down ? 1 : 0, (ButtonCode)ev.Data, KeyInfo[ev.Data].KeyBinding) == 0;
+		return g_ClientDLL != null && g_ClientDLL.IN_KeyEvent(down ? 1 : 0, (ButtonCode)ev.Data, KeyInfo[ev.Data].KeyBinding) == 0;
 	}
 
-	public bool HandleEngineKey(in InputEvent ev) {
+	public static bool HandleEngineKey(in InputEvent ev) {
 		bool down = ev.Type != InputEventType.IE_ButtonReleased;
 		ButtonCode code = (ButtonCode)ev.Data;
 
 #if !SWDS
 		if (code == ButtonCode.MouseWheelUp || code == ButtonCode.MouseWheelDown)
-			clientDLL!.IN_OnMouseWheeled(code == ButtonCode.MouseWheelUp ? 1 : -1);
+			g_ClientDLL!.IN_OnMouseWheeled(code == ButtonCode.MouseWheelUp ? 1 : -1);
 #endif
 
 		ReadOnlySpan<char> kb = KeyInfo[(int)code].KeyBinding;
@@ -190,7 +186,7 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 		return true;
 	}
 
-	private bool FilterKey(in InputEvent ev, KeyUpTarget target, KeyFilterDelegate func) {
+	private static bool FilterKey(in InputEvent ev, KeyUpTarget target, KeyFilterDelegate func) {
 		bool down = ev.Type != InputEventType.IE_ButtonReleased;
 		ButtonCode code = (ButtonCode)ev.Data;
 
@@ -218,10 +214,10 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 		return filtered;
 	}
 
-	private bool ShouldPassKeyUpToTarget(ButtonCode code, KeyUpTarget target)
+	private static bool ShouldPassKeyUpToTarget(ButtonCode code, KeyUpTarget target)
 		=> (KeyInfo[(int)code].KeyUpTarget == target) || (KeyInfo[(int)code].KeyUpTarget == KeyUpTarget.AnyTarget);
 
-	private bool FilterTrappedKey(ButtonCode code, bool down) {
+	private static bool FilterTrappedKey(ButtonCode code, bool down) {
 		if (TrapKeyUp == code && !down) {
 			TrapKeyUp = ButtonCode.Invalid;
 			return true;
@@ -238,7 +234,7 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 		return false;
 	}
 	[ConCommand(flags: FCvar.DontRecord, helpText: "Bind a key.")]
-	void bind(in TokenizedCommand args) {
+	static void bind(in TokenizedCommand args) {
 		Span<char> cmd = stackalloc char[1024];
 		int c = args.ArgC();
 		if (c != 2 && c != 3) {
@@ -249,7 +245,7 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 		BindKey(args[1], c == 2, cmd[..strcpy(cmd, args[2])]);
 	}
 	[ConCommand(flags: FCvar.DontRecord, helpText: "Unbind a key.")]
-	void unbind(in TokenizedCommand args) {
+	static void unbind(in TokenizedCommand args) {
 		if (args.ArgC() != 2) {
 			ConMsg("unbind <key> : remove commands from a key\n");
 			return;
@@ -272,7 +268,7 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 	}
 
 	[ConCommand(flags: FCvar.DontRecord, helpText: "Bind this key but only on Mac, not win32")]
-	void bind_mac(in TokenizedCommand args) {
+	static void bind_mac(in TokenizedCommand args) {
 #if OSX
 		Span<char> cmd = stackalloc char[1024];
 		int c = args.ArgC();
@@ -286,14 +282,14 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 	}
 
 	[ConCommand(flags: FCvar.DontRecord, helpText: "Unbind a key on the Mac only.")]
-	void unbind_mac(in TokenizedCommand args) {
+	static void unbind_mac(in TokenizedCommand args) {
 #if OSX
 		unbind(in args);
 #endif
 	}
 
 	[ConCommand(flags: FCvar.DontRecord, helpText: "Unbind all keys.")]
-	void unbindall(in TokenizedCommand args) {
+	static void unbindall(in TokenizedCommand args) {
 		for (int i = 0; i < (int)ButtonCode.Last; i++) {
 			if (KeyInfo[i].KeyBinding == null)
 				continue;
@@ -310,11 +306,11 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 
 #if !SWDS
 	[ConCommand(helpText: "Escape key pressed.", flags: FCvar.ClientCmdCanExecute)]
-	void escape() => EngineVGui().HideGameUI();
+	static void escape() => EngineVGui().HideGameUI();
 #endif
 
 	[ConCommand(helpText: "List bound keys with bindings.")]
-	void key_listboundkeys(in TokenizedCommand args) {
+	static void key_listboundkeys(in TokenizedCommand args) {
 		for (int i = 0; i < (int)ButtonCode.Last; i++) {
 			string? keyBinding = KeyInfo[i].KeyBinding;
 			if (!string.IsNullOrEmpty(keyBinding))
@@ -322,7 +318,7 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 		}
 	}
 
-	public void BindKey(ReadOnlySpan<char> bind, bool show, ReadOnlySpan<char> cmd) {
+	public static void BindKey(ReadOnlySpan<char> bind, bool show, ReadOnlySpan<char> cmd) {
 		if (inputSystem == null)
 			return;
 
@@ -347,18 +343,18 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 		SetBinding(code, cmd);
 	}
 
-	internal void Shutdown() {
+	internal static void Shutdown() {
 
 	}
 
-	public string? BindingForKey(ButtonCode code) {
+	public static string? BindingForKey(ButtonCode code) {
 		if (code < 0 || code >= ButtonCode.Last)
 			return null;
 
 		return KeyInfo[(int)code].KeyBinding;
 	}
 
-	internal ReadOnlySpan<char> NameForBindingExact(ReadOnlySpan<char> binding) {
+	internal static ReadOnlySpan<char> NameForBindingExact(ReadOnlySpan<char> binding) {
 		ButtonCode i;
 
 		for (i = 0; i < ButtonCode.Last; i++)
@@ -369,7 +365,7 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 		return null;
 	}
 
-	public void StartTrapMode() {
+	public static void StartTrapMode() {
 		if (TrapMode)
 			return;
 
@@ -380,7 +376,7 @@ public class Key(IServiceProvider services, Cbuf Cbuf)
 		TrapKeyUp = ButtonCode.Invalid;
 	}
 
-	public bool CheckDoneTrapping(out ButtonCode code) {
+	public static bool CheckDoneTrapping(out ButtonCode code) {
 		code = ButtonCode.Invalid;
 
 		if (TrapMode)

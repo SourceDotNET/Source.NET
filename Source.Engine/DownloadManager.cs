@@ -863,7 +863,7 @@ public class DownloadManager
 	}
 }
 
-public partial class CL
+public static partial class CL
 {
 	static readonly DownloadManager s_DownloadManager = new();
 	internal static bool DownloadUpdate() => s_DownloadManager.Update();

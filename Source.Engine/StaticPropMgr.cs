@@ -162,7 +162,7 @@ public class StaticPropMgrImpl : IStaticPropMgrEngine, IStaticPropMgrClient, ISt
 		}
 
 #if !SWDS
-		R.ClearStaticLightingCache();
+		Render.ClearStaticLightingCache();
 #endif
 
 		ClientInitialized = false;
@@ -917,7 +917,7 @@ public class StaticProp : IClientUnknown, IClientRenderable, ICollideable
 	public void PrecacheLighting() {
 #if !SWDS
 		if (ModelInstance == MODEL_INSTANCE_INVALID) {
-			LightCacheHandle_t lightCacheHandle = R.CreateStaticLightingCache(LightingOrigin, WorldRenderBBoxMin, WorldRenderBBoxMax);
+			LightCacheHandle_t lightCacheHandle = Render.CreateStaticLightingCache(LightingOrigin, WorldRenderBBoxMin, WorldRenderBBoxMax);
 			ModelInstance = modelrender.CreateInstance(this, lightCacheHandle);
 		}
 #endif

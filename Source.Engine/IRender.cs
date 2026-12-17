@@ -57,7 +57,7 @@ public interface IRender
 	void Push2DView(in ViewSetup view, ClearFlags flags, ITexture? renderTarget, Frustum frustumPlanes);
 	void PopView(Frustum frustumPlanes);
 	void SetMainView(in Vector3 origin, in QAngle angles);
-	void ViewSetupVisEx(bool novis, Span<Vector3> origin, out uint returnFlags);
+	void ViewSetupVisEx(bool novis, ReadOnlySpan<Vector3> origin, out uint returnFlags);
 	void OverrideViewFrustum(Frustum custom);
 	void UpdateBrushModelLightmap(Model? model, IClientRenderable? renderable);
 	void BeginUpdateLightmaps();

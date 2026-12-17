@@ -1439,20 +1439,20 @@ class TextureListPanel : Frame
 
 	[UiCommand("ReloadAllMaterials")]
 	private void OnReloadAllMaterials() {
-		cbuf.AddText("mat_reloadallmaterials");
-		cbuf.Execute();
+		Cbuf.AddText("mat_reloadallmaterials");
+		Cbuf.Execute();
 	}
 
 	[UiCommand("CommitChanges")]
 	private void OnCommitChanges() {
-		cbuf.AddText("mat_texture_list_txlod_sync save");
-		cbuf.Execute();
+		Cbuf.AddText("mat_texture_list_txlod_sync save");
+		Cbuf.Execute();
 	}
 
 	[UiCommand("DiscardChanges")]
 	private void OnDiscardChanges() {
-		cbuf.AddText("mat_texture_list_txlod_sync reset");
-		cbuf.Execute();
+		Cbuf.AddText("mat_texture_list_txlod_sync reset");
+		Cbuf.Execute();
 	}
 
 	public override void OnCommand(ReadOnlySpan<char> command) {

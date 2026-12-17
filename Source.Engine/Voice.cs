@@ -364,7 +364,6 @@ public class VoiceWriter
 [EngineComponent]
 public static class Voice
 {
-	[Dependency] public static Sound Sound { get; set; } = null!;
 	public static readonly VoiceChannel[] VoiceChannels = new VoiceChannel[VOICE_NUM_CHANNELS];
 	static Voice() {
 		for (int i = 0; i < VoiceChannels.Length; i++)

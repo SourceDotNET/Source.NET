@@ -8,7 +8,7 @@ public struct DecalEntry
 	public int Index;
 }
 
-public partial class Render
+public static partial class Render
 {
 	static readonly int DECAL_DICTIONARY_INVALID_INDEX = -1;
 
@@ -39,7 +39,7 @@ public partial class Render
 		FileNameHandle_t fnHandle = g_pFileSystem.FindOrAddFileName(name);
 		if (!g_DecalDictionaryIndices.TryGetValue(fnHandle, out int lookup)) {
 			DecalEntry entry = new() {
-				Material = MatSys.GL_LoadMaterial(name, MaterialDefines.TEXTURE_GROUP_DECAL),
+				Material = MatSysInterface.GL_LoadMaterial(name, MaterialDefines.TEXTURE_GROUP_DECAL),
 				Index = decal
 			};
 
@@ -82,7 +82,7 @@ public partial class Render
 		for (int index = 0; index < g_DecalDictionary.Count; index++) {
 			IMaterial? mat = g_DecalDictionary[index].Material;
 			if (mat != null)
-				MatSys.GL_UnloadMaterial(mat);
+				MatSysInterface.GL_UnloadMaterial(mat);
 		}
 		g_DecalLookup.Clear();
 		g_DecalDictionary.Clear();

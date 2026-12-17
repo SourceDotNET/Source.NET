@@ -285,7 +285,7 @@ public static class RAreaPortal
 			Matrix4x4 matrixWorldToScreen = default;
 			g_viewSetup.ViewToProjectionOverride = false;
 
-			R.ComputeViewMatrices(ref matrixView, ref matrixProjection, ref matrixWorldToScreen, g_viewSetup);
+			Render.ComputeViewMatrices(ref matrixView, ref matrixProjection, ref matrixWorldToScreen, g_viewSetup);
 
 			g_ScreenFromWorldProjection = matrixWorldToScreen;
 		}

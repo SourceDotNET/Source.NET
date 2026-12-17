@@ -24,7 +24,7 @@ public static class EdictEngineGlobals
 
 }
 
-public class ED
+public static class ED
 {
 	const float EDICT_FREETIME = 1.0f;
 
@@ -168,11 +168,11 @@ public class ED
 		e.NetworkSerialNumber = -1;  // must be filled by game.dll
 	}
 
-	public void ClearFreeEdictList() {
+	public static void ClearFreeEdictList() {
 		FreeEdicts.ClearAll();
 	}
 
-	public void ClearFreeFlag(Edict e) {
+	public static void ClearFreeFlag(Edict e) {
 		e.ClearFree();
 		FreeEdicts.Clear(e.EdictIndex);
 	}

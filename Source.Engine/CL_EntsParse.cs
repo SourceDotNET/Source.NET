@@ -3,9 +3,9 @@ using Source.Common.Networking;
 
 namespace Source.Engine;
 
-public partial class CL
+public static partial class CL
 {
-	public bool ProcessPacketEntities(SVC_PacketEntities entmsg) {
+	public static bool ProcessPacketEntities(SVC_PacketEntities entmsg) {
 		ClientFrame newFrame = cl.FrameManager.AllocateFrame();
 		newFrame.Init(cl.GetServerTickCount());
 		ClientFrame? oldFrame = null;

@@ -49,7 +49,7 @@ public struct DecalVert
 	public Vector2 CLMCoords;
 }
 
-public partial class Render
+public static partial class Render
 {
 	public const int MAX_DECALCLIPVERT = 48;
 	public const int MAX_PLAYERSPRAY_SIZE = 64;

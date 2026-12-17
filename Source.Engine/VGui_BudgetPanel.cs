@@ -34,13 +34,13 @@ class BudgetPanelEngine : BudgetPanelShared
 	}
 
 	void UserCmd_ShowBudgetPanel() {
-		cbuf.AddText("vprof_on\n");
+		Cbuf.AddText("vprof_on\n");
 		ShowBudgetPanelHeld = true;
 		SetVisible(true);
 	}
 
 	void UserCmd_HideBudgetPanel() {
-		cbuf.AddText("vprof_off\n");
+		Cbuf.AddText("vprof_off\n");
 		ShowBudgetPanelHeld = false;
 		SetVisible(false);
 	}
