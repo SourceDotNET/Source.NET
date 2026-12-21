@@ -13,6 +13,8 @@ using Source.Common.Formats.BSP;
 using Game.Client;
 #endif
 
+using Game.Shared;
+
 using Source.Common.Hashing;
 using Source.Common.Mathematics;
 using Source.Engine;
@@ -185,6 +187,116 @@ public static partial class Util
 	static readonly ConVar developer = new("developer", "0", 0, "Set developer message level"); // developer mode
 
 	public static Contents PointContents(in Vector3 vec) => enginetrace.GetPointContents(vec, out _);
+
+	public const int LANGUAGE_ENGLISH = 0;
+	public const int LANGUAGE_GERMAN = 1;
+	public const int LANGUAGE_FRENCH = 2;
+	public const int LANGUAGE_BRITISH = 3;
+
+	public static readonly ConVar g_Language = new("g_Language", "0", FCvar.Replicated);
+
+	public static void Tracer(in Vector3 start, in Vector3 end, int entIndex = 0, int attachment = TRACER_DONT_USE_ATTACHMENT, float velocity = 0, bool whiz = false, ReadOnlySpan<char> customTracerName = default, int particleID = 0) {
+		EffectData data = new();
+		data.Start = start;
+		data.Origin = end;
+#if CLIENT_DLL
+		data.Entity = cl_entitylist.EntIndexToHandle(entIndex);
+#else
+		data.EntIndex = entIndex;
+#endif
+		data.Scale = velocity;
+		data.HitBox = particleID;
+
+		if (whiz)
+			data.Flags |= (int)TracerFlags.Whiz;
+
+		if (attachment != TRACER_DONT_USE_ATTACHMENT) {
+			data.Flags |= (int)TracerFlags.UseAttachment;
+			data.AttachmentIndex = attachment;
+		}
+
+		if (!customTracerName.IsEmpty)
+			DispatchEffect(customTracerName, data);
+		else
+			DispatchEffect("Tracer", data);
+	}
+
+	public static void BloodDrips(in Vector3 origin, in Vector3 direction, BloodColor color, int amount) {
+		if (!ShouldShowBlood(color))
+			return;
+
+		if (color == BloodColor.DontBleed || amount == 0)
+			return;
+
+		if (g_Language.GetInt() == LANGUAGE_GERMAN && color == BloodColor.Red)
+			color = 0;
+
+		if (g_pGameRules.IsMultiplayer())
+			amount *= 5;
+
+		if (amount > 255)
+			amount = 255;
+
+		if (color == BloodColor.Mech) {
+#if GAME_DLL
+			g_pEffects.Sparks(origin);
+			if (random.RandomFloat(0, 2) >= 1)
+				Smoke(origin, random.RandomFloat(10, 15), 10);
+#endif
+		}
+		else
+			BloodImpact(origin, direction, color, amount);
+	}
+
+	static readonly ConVar violence_hblood = new("violence_hblood", "1", 0, "Draw human blood");
+	static readonly ConVar violence_hgibs = new("violence_hgibs", "1", 0, "Show human gib entities");
+	static readonly ConVar violence_ablood = new("violence_ablood", "1", 0, "Draw alien blood");
+	static readonly ConVar violence_agibs = new("violence_agibs", "1", 0, "Show alien gib entities");
+
+	public static bool IsLowViolence() {
+		if (!violence_hblood.GetBool() || !violence_ablood.GetBool() || !violence_hgibs.GetBool() || !violence_agibs.GetBool())
+			return true;
+
+		return engine.IsLowViolence();
+	}
+
+	public static bool ShouldShowBlood(BloodColor color) {
+		if (color != BloodColor.DontBleed) {
+			if (color == BloodColor.Red)
+				return violence_hblood.GetBool();
+			else
+				return violence_ablood.GetBool();
+		}
+		return false;
+	}
+
+	public static void DecalTrace(ref Trace trace, ReadOnlySpan<char> decalName) {
+		if (trace.Fraction == 1.0f)
+			return;
+
+		BaseEntity entity = trace.Ent!;
+		entity.DecalTrace(ref trace, decalName);
+	}
+
+	public static void BloodDecalTrace(ref Trace trace, BloodColor bloodColor) {
+		if (ShouldShowBlood(bloodColor)) {
+			if (bloodColor == BloodColor.Red)
+				DecalTrace(ref trace, "Blood");
+			else
+				DecalTrace(ref trace, "YellowBlood");
+		}
+	}
+
+	public static void BloodImpact(in Vector3 pos, in Vector3 dir, BloodColor color, int amount) {
+		EffectData data = new();
+
+		data.Origin = pos;
+		data.Normal = dir;
+		data.Scale = amount;
+		data.Color = (byte)color;
+
+		DispatchEffect("bloodimpact", data);
+	}
 
 	// UTIL_StringToColor32: parses "r g b a" into a color.
 	public static void StringToColor32(out Color color, ReadOnlySpan<char> pString) {
@@ -494,6 +606,7 @@ public struct TraceFilterSimpleList(CollisionGroup collisionGroup) : ITraceFilte
 	}
 
 	public void AddEntityToIgnore(IHandleEntity? entity) => PassEntities.Add(entity!);
+	public void SetPassEntity(IHandleEntity? entity) => Simple.PassEntity = entity;
 }
 
 public struct TraceFilterEntity(BaseEntity entity, CollisionGroup collisionGroup) : ITraceFilter

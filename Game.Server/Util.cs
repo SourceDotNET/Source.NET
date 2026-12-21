@@ -395,6 +395,91 @@ public static partial class Util
 		SetMinMaxSize(ent, min, max);
 	}
 
+	public static bool IsValidEntity(BaseEntity ent) {
+		Edict? edict = ent.Edict();
+		if (edict == null || edict.IsFree())
+			return false;
+		return true;
+	}
+
+	public static void Smoke(in Vector3 origin, float scale, float framerate) {
+		g_pEffects.Smoke(origin, BaseCombatWeapon.g_sModelIndexSmoke, scale, framerate);
+	}
+
+	public static void ImpactTrace(ref Trace trace, DamageType damageType, ReadOnlySpan<char> customImpactName = default) {
+		BaseEntity? entity = trace.Ent;
+
+		if (entity == null || !IsValidEntity(entity) || (trace.Surface.Flags & (ushort)Surf.Sky) != 0)
+			return;
+
+		if (trace.Fraction == 1.0f)
+			return;
+
+		entity.ImpactTrace(ref trace, damageType, customImpactName);
+	}
+
+	struct WaterTraceFilter : ITraceFilter
+	{
+		public readonly bool ShouldHitEntity(IHandleEntity handleEntity, Contents contentsMask) {
+			BaseEntity? collide = EntityFromEntityHandle(handleEntity);
+
+			if (collide == null)
+				return false;
+
+			if ((collide.GetSolidFlags() & SolidFlags.VolumeContents) != 0)
+				return true;
+
+			return false;
+		}
+	}
+
+	public static float FindWaterSurface(in Vector3 position, float minz, float maxz) {
+		Vector3 start = new(position.X, position.Y, maxz);
+		Vector3 end = new(position.X, position.Y, minz);
+
+		Ray ray = default;
+		WaterTraceFilter waterTraceFilter = default;
+		ray.Init(start, end);
+		enginetrace.TraceRay(ray, Mask.Water, ref waterTraceFilter, out Trace tr);
+
+		return tr.EndPos.Z;
+	}
+
+	public static void BubbleTrail(in Vector3 from, in Vector3 to, int count) {
+		float startHeight = FindWaterSurface(from, from.Z, from.Z + 256);
+		startHeight = startHeight - from.Z;
+
+		float endHeight = FindWaterSurface(to, to.Z, to.Z + 256);
+		endHeight = endHeight - to.Z;
+
+		if (startHeight == 0 && endHeight == 0)
+			return;
+
+		float waterZ = startHeight + from.Z;
+
+		Vector3 trailFrom = from;
+		Vector3 trailTo = to;
+		if (startHeight == 0 || endHeight == 0) {
+			if (startHeight == 0)
+				waterZ = endHeight + to.Z;
+
+			float t = CollisionUtils.IntersectRayWithAAPlane(from, to, 2, 1.0f, waterZ);
+			Assert(t >= -1e-3f && t <= 1.0f);
+			MathLib.VectorLerp(from, to, t, out Vector3 waterPoint);
+			if (startHeight == 0) {
+				trailFrom = waterPoint;
+				count = (int)(count * (1.0f - t));
+			}
+			else {
+				trailTo = waterPoint;
+				count = (int)(count * t);
+			}
+		}
+
+		BroadcastRecipientFilter filter = new();
+		te.BubbleTrail(ref filter, 0.0f, trailFrom, trailTo, waterZ, BaseCombatWeapon.g_sModelIndexBubbles, count, 8.0f);
+	}
+
 	public static int EntitiesInBox(Span<BaseEntity> list, in Vector3 mins, in Vector3 maxs, EntityFlags flagMask) {
 		FlaggedEntitiesEnum boxEnum = new(list, flagMask);
 		return EntitiesInBox(mins, maxs, ref boxEnum);

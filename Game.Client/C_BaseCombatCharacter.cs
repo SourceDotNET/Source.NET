@@ -20,10 +20,11 @@ public partial class C_BaseCombatCharacter : C_BaseFlex
 		new(nameof(BCCLocalPlayerExclusiveProps)) { Name = "bcc_localdata" },
 		nameof(ActiveWeapon),
 		nameof(MyWeapons),
-		nameof(BloodColor),
+		nameof(bloodColor),
 	];
 
 	public override bool IsBaseCombatCharacter() => true;
+	public override C_BaseCombatCharacter? MyCombatCharacterPointer() => this;
 
 	[PredictionTable]
 	public static readonly new PredictionField[] Prediction = [
@@ -51,7 +52,7 @@ public partial class C_BaseCombatCharacter : C_BaseFlex
 	public partial ref readonly InlineArray256<int> Ammo { get; }
 
 	[NetworkVar("m_bloodColor")]
-	public BloodColor BloodColor;
+	public BloodColor bloodColor;
 
 	public int WeaponCount() => MAX_WEAPONS;
 

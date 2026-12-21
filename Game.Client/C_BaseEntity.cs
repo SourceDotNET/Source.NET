@@ -294,6 +294,7 @@ public partial class C_BaseEntity : IClientEntity
 	public virtual bool IsWorld() => EntIndex() == 0;
 	public virtual bool IsPlayer() => false;
 	public virtual bool IsBaseCombatCharacter() => false;
+	public virtual C_BaseCombatCharacter? MyCombatCharacterPointer() => null;
 	public virtual bool IsNPC() => false;
 	public virtual bool IsNextBot() => false;
 	public virtual bool IsBaseCombatWeapon() => false;

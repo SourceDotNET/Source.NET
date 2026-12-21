@@ -95,7 +95,7 @@ public partial class HL2MPMachineGun : BaseHL2MPCombatWeapon
 		HL2MP_Player hL2MPPlayer = ToHL2MPPlayer(player)!;
 
 		// Fire the bullets
-		FireBulletsInfo info = default;
+		FireBulletsInfo info = new();
 		info.Shots = iBulletsToFire;
 		info.Src = hL2MPPlayer.Weapon_ShootPosition();
 		info.DirShooting = player.GetAutoaimVector(0.08715574274766f);
