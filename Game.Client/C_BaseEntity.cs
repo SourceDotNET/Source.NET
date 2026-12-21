@@ -3106,7 +3106,6 @@ public partial class C_BaseEntity : IClientEntity
 	void PhysicsRigidChild() => PhysicsRunThink();
 	void PhysicsNoclip() => PhysicsRunThink();
 	void PhysicsStepRunTimestep(TimeUnit_t timestep) { }
-	void PhysicsToss() { }
 	void PhysicsCustom() { }
 	void PerformPush(TimeUnit_t movetime) { }
 	void UpdateBaseVelocity() { }
@@ -3433,6 +3432,8 @@ public partial class C_BaseEntity : IClientEntity
 		}
 		return OriginalData;
 	}
+
+	[MethodImpl(MethodImplOptions.AggressiveInlining)] public float GetElasticity() => Elasticity;
 
 	public virtual Vector3 GetSoundEmissionOrigin() => WorldSpaceCenter();
 

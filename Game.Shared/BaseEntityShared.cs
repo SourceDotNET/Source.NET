@@ -364,6 +364,27 @@ public partial class
 #endif
 	}
 
+	public bool IsStandable() {
+		if ((GetSolidFlags() & SolidFlags.NotStandable) != 0)
+			return false;
+
+		if (GetSolid() == SolidType.BSP || GetSolid() == SolidType.VPhysics || GetSolid() == SolidType.BBox)
+			return true;
+
+		return IsBSPModel();
+	}
+
+	public bool IsBSPModel() {
+		if (GetSolid() == SolidType.BSP)
+			return true;
+
+		Model? model = modelinfo.GetModel(GetModelIndex());
+		if (GetSolid() == SolidType.VPhysics && modelinfo.GetModelType(model) == ModelType.Brush)
+			return true;
+
+		return false;
+	}
+
 	public virtual bool ShouldDrawWaterImpacts() => true;
 	public virtual void ModifyFireBulletsDamage(ref TakeDamageInfo dmgInfo) { }
 
@@ -1165,7 +1186,21 @@ public partial class
 	}
 
 	public void StopFollowingEntity() {
+#if CLIENT_DLL
+		Assert(IsFollowingEntity());
+#else
+		if (!IsFollowingEntity())
+			return;
+#endif
 
+		SetParent(null);
+		RemoveEffects(EntityEffects.BoneMerge);
+		RemoveSolidFlags(SolidFlags.NotSolid);
+		SetMoveType(Source.MoveType.None);
+
+#if GAME_DLL
+		CollisionRulesChanged();
+#endif
 	}
 
 	public EntityFlags GetFlags() => (EntityFlags)flags;
@@ -1180,7 +1215,20 @@ public partial class
 		}
 	}
 
-	public void CollisionRulesChanged() { } // TODO
+	IPhysicsObject[] CollisionRulesChanged_list = new IPhysicsObject[VPHYSICS_MAX_OBJECT_LIST_COUNT];
+	public void CollisionRulesChanged() {
+		if (VPhysicsGetObject() != null) {
+			if (PhysIsInCallback()) {
+				Warning("Changing collision rules within a callback is likely to cause crashes!\n");
+				Assert(false);
+			}
+			int count = VPhysicsGetObjectList(CollisionRulesChanged_list);
+			for (int i = 0; i < count; i++)
+				CollisionRulesChanged_list[i].RecheckCollisionFilter();
+
+			Array.Clear(CollisionRulesChanged_list);
+		}
+	}
 
 	public void SetSimulatedEveryTick(bool sim) {
 		if (SimulatedEveryTick != sim) {
