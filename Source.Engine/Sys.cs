@@ -1,4 +1,6 @@
 #define DBGFLAG_WRITE_TO_STDOUT
+// #define WRITE_GROUP_TO_STDOUT
+
 global using static Source.Engine.SysGlobals;
 
 using Pastel;
@@ -156,9 +158,11 @@ public static class Sys
 			bufferIdx = 0;
 		}
 		void writeGroup(ReadOnlySpan<char> group, in Color color) {
+#if WRITE_GROUP_TO_STDOUT
 			writeTxt("[", in color);
 			writeTxt(group, in color);
 			writeTxt("] ", in color);
+#endif
 		}
 		void writeNewLine() {
 			writeTxt(Environment.NewLine, new(255, 255, 255));
@@ -177,11 +181,13 @@ public static class Sys
 				writeNewLine();
 			}
 			else {
+#if WRITE_GROUP_TO_STDOUT
 				if (groupWrite.Value != group) {
 					flushTxt(buffer, in color);
 					writeGroup(group, in color);
 					groupWrite.Value = group;
 				}
+#endif
 				writeBuffer(buffer, in color, c);
 			}
 		}
