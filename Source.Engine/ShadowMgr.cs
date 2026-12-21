@@ -1731,7 +1731,7 @@ public class ShadowMgr : IShadowMgrInternal, ISpatialLeafEnumerator
 		if (r_shadowwireframe.GetInt() == 0)
 			renderContext.Bind(shadow.Material!, shadow.BindProxy);
 		else
-			renderContext.Bind(MatSys.MaterialWorldWireframe!, null);
+			renderContext.Bind(MatSysInterface.MaterialWorldWireframe!, null);
 #else
 		renderContext.Bind(shadow.Material!, shadow.BindProxy);
 #endif
@@ -1988,10 +1988,10 @@ public class ShadowMgr : IShadowMgrInternal, ISpatialLeafEnumerator
 				int sortID = materialBuckets.GetSortID(sortIDHandle);
 
 				if (wireframe)
-					renderContext.Bind(MatSys.MaterialWorldWireframe!, null);
+					renderContext.Bind(MatSysInterface.MaterialWorldWireframe!, null);
 				else {
-					renderContext.Bind(MatSys.MaterialSortInfoArray![sortID].Material!, null);
-					renderContext.BindLightmapPage(MatSys.MaterialSortInfoArray![sortID].LightmapPageID);
+					renderContext.Bind(MatSysInterface.MaterialSortInfoArray![sortID].Material!, null);
+					renderContext.BindLightmapPage(MatSysInterface.MaterialSortInfoArray![sortID].LightmapPageID);
 				}
 
 				int elemHandle;
@@ -2003,7 +2003,7 @@ public class ShadowMgr : IShadowMgrInternal, ISpatialLeafEnumerator
 				}
 
 				if (numIndices > 0) {
-					IMesh mesh = renderContext.GetDynamicMesh(false, MatSys.WorldStaticMeshes[sortID]);
+					IMesh mesh = renderContext.GetDynamicMesh(false, MatSysInterface.WorldStaticMeshes[sortID]);
 					MeshBuilder meshBuilder = new();
 					meshBuilder.Begin(mesh, MaterialPrimitiveType.Triangles, 0, numIndices);
 

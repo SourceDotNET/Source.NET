@@ -9,9 +9,9 @@ namespace Source.Engine;
 /// <summary>
 /// Various render util functions.
 /// </summary>
-public class RenderUtils(IMaterialSystem materials)
+public static class RenderUtils
 {
-	public void DrawScreenSpaceRectangle(IMaterial material, int destX, int destY, int width, int height,
+	public static void DrawScreenSpaceRectangle(IMaterial material, int destX, int destY, int width, int height,
 										 float srcTextureX0, float srcTextureY0, float srcTextureX1, float srcTextureY1,
 										 int srcTextureWidth, int srcTextureHeight, object? clientRenderable, int xDice, int yDice,
 										 float depth
@@ -141,7 +141,7 @@ public class RenderUtils(IMaterialSystem materials)
 		renderContext.PopMatrix();
 	}
 
-	internal void RenderLine(in Vector3 start, in Vector3 end, in Color color, bool zBuffer) {
+	internal static void RenderLine(in Vector3 start, in Vector3 end, in Color color, bool zBuffer) {
 		InitializeStandardMaterials();
 
 		using MatRenderContextPtr renderContext = new(materials);
@@ -168,12 +168,12 @@ public class RenderUtils(IMaterialSystem materials)
 		mesh.Draw();
 	}
 
-	internal void RenderTriangle(in Vector3 p1, in Vector3 p2, in Vector3 p3, in Color color, bool zBuffer) {
+	internal static void RenderTriangle(in Vector3 p1, in Vector3 p2, in Vector3 p3, in Color color, bool zBuffer) {
 		IMaterial pMaterial = zBuffer ? VertexColor : VertexColorIgnoreZ;
 		RenderTriangle(p1, p2, p3, color, pMaterial);
 	}
 
-	internal void RenderTriangle(in Vector3 p1, in Vector3 p2, in Vector3 p3, in Color color, IMaterial pMaterial) {
+	internal static void RenderTriangle(in Vector3 p1, in Vector3 p2, in Vector3 p3, in Color color, IMaterial pMaterial) {
 		InitializeStandardMaterials();
 
 		using MatRenderContextPtr renderContext = new(materials);
@@ -215,7 +215,7 @@ public class RenderUtils(IMaterialSystem materials)
 		mesh.Draw();
 	}
 
-	internal void RenderBox(in Vector3 origin, in Vector3 angles, in Vector3 mins, in Vector3 maxs, in Color color, bool zBuffer, bool insideOut = false) {
+	internal static void RenderBox(in Vector3 origin, in Vector3 angles, in Vector3 mins, in Vector3 maxs, in Color color, bool zBuffer, bool insideOut = false) {
 		IMaterial pMaterial = zBuffer ? VertexColor : VertexColorIgnoreZ;
 		RenderBox(origin, angles, mins, maxs, color, pMaterial, insideOut);
 	}
@@ -239,13 +239,13 @@ public class RenderUtils(IMaterialSystem materials)
 	];
 
 
-	bool MaterialsInitialized;
-	IMaterial Wireframe = null!;
-	IMaterial WireframeIgnoreZ = null!;
-	IMaterial VertexColor = null!;
-	IMaterial VertexColorIgnoreZ = null!;
+	static bool MaterialsInitialized;
+	static IMaterial Wireframe = null!;
+	static IMaterial WireframeIgnoreZ = null!;
+	static IMaterial VertexColor = null!;
+	static IMaterial VertexColorIgnoreZ = null!;
 
-	private void RenderBox(Vector3 origin, Vector3 angles, Vector3 mins, Vector3 maxs, Color color, IMaterial pMaterial, bool insideOut) {
+	private static void RenderBox(Vector3 origin, Vector3 angles, Vector3 mins, Vector3 maxs, Color color, IMaterial pMaterial, bool insideOut) {
 		InitializeStandardMaterials();
 
 		using MatRenderContextPtr pRenderContext = new(materials);
@@ -299,7 +299,7 @@ public class RenderUtils(IMaterialSystem materials)
 		pMesh.Draw();
 	}
 
-	private void GenerateBoxVertices(Vector3 origin, Vector3 angles, Vector3 mins, Vector3 maxs, Span<Vector3> verts) {
+	private static void GenerateBoxVertices(Vector3 origin, Vector3 angles, Vector3 mins, Vector3 maxs, Span<Vector3> verts) {
 		Matrix3x4 fRotateMatrix = default;
 		MathLib.AngleMatrix(angles, out fRotateMatrix);
 
@@ -314,7 +314,7 @@ public class RenderUtils(IMaterialSystem materials)
 		}
 	}
 
-	private void InitializeStandardMaterials() {
+	private static void InitializeStandardMaterials() {
 		if (MaterialsInitialized)
 			return;
 
@@ -342,7 +342,7 @@ public class RenderUtils(IMaterialSystem materials)
 		VertexColorIgnoreZ = materials.CreateMaterial("__utilVertexColorIgnoreZ", pVMTKeyValues);
 	}
 
-	internal void RenderWireframeBox(in Vector3 origin, in Vector3 angles, in Vector3 mins, in Vector3 maxs, in Color color, bool zBuffer) {
+	internal static void RenderWireframeBox(in Vector3 origin, in Vector3 angles, in Vector3 mins, in Vector3 maxs, in Color color, bool zBuffer) {
 		InitializeStandardMaterials();
 
 		using MatRenderContextPtr pRenderContext = new(materials);
@@ -379,7 +379,7 @@ public class RenderUtils(IMaterialSystem materials)
 		pMesh.Draw();
 	}
 
-	internal void RenderSphere(in Vector3 center, float radius, int theta, int phi, in Color c, IMaterial material) {
+	internal static void RenderSphere(in Vector3 center, float radius, int theta, int phi, in Color c, IMaterial material) {
 		InitializeStandardMaterials();
 
 		using MatRenderContextPtr renderContext = new(materials);
@@ -457,7 +457,7 @@ public class RenderUtils(IMaterialSystem materials)
 		mesh.Draw();
 	}
 
-	internal void RenderSphere(in Vector3 center, float radius, int theta, int phi, in Color c, bool zBuffer) {
+	internal static void RenderSphere(in Vector3 center, float radius, int theta, int phi, in Color c, bool zBuffer) {
 		IMaterial material = zBuffer ? VertexColor : VertexColorIgnoreZ;
 		Color actual = new(c.R, c.G, c.B, c.A);
 		RenderSphere(center, radius, theta, phi, actual, material);
@@ -535,7 +535,7 @@ public class RenderUtils(IMaterialSystem materials)
 		meshBuilder.AdvanceVertex();
 	}
 
-	internal void RenderWireframeSweptBox(in Vector3 start, in Vector3 end, in QAngle angles, in Vector3 mins, in Vector3 maxs, in Color c, bool zBuffer) {
+	internal static void RenderWireframeSweptBox(in Vector3 start, in Vector3 end, in QAngle angles, in Vector3 mins, in Vector3 maxs, in Color c, bool zBuffer) {
 		InitializeStandardMaterials();
 
 		using MatRenderContextPtr renderContext = new(materials);

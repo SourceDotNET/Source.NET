@@ -240,7 +240,7 @@ public partial class BaseCombatCharacter : BaseFlex
 		new(nameof(BCCLocalPlayerExclusiveProps)) { Name = "bcc_localdata", Proxy = typeof(BCCLocalDataProxy) },
 		nameof(ActiveWeapon),
 		nameof(MyWeapons),
-		new(nameof(BloodColor)) { Bits = 5 },
+		new(nameof(bloodColor)) { Bits = 5 },
 	];
 
 	public TimeUnit_t GetNextAttack() => NextAttack;
@@ -258,7 +258,7 @@ public partial class BaseCombatCharacter : BaseFlex
 	[NetworkVar("m_iAmmo")]
 	public partial ref readonly InlineArray256<int> Ammo { get; }
 	[NetworkVar("m_bloodColor")]
-	public partial BloodColor BloodColor { get; set; }
+	public partial BloodColor bloodColor { get; set; }
 
 	public static class BCCLocalDataProxy
 	{

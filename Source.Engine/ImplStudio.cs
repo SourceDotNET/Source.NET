@@ -455,7 +455,7 @@ public class ModelRender : IModelRender
 
 		if ((info.StudioHdr.Flags & StudioHdrFlags.UseShadowLodMaterials) == 0) {
 #if !SWDS
-			StudioRender.ForcedMaterialOverride(MatSys.MaterialShadowBuild, OverrideType.BuildShadows);
+			StudioRender.ForcedMaterialOverride(MatSysInterface.MaterialShadowBuild, OverrideType.BuildShadows);
 #endif
 		}
 
@@ -525,15 +525,11 @@ public class ModelRender : IModelRender
 #if !SWDS
 	readonly RenderView RenderView;
 #endif
-	readonly Render Render;
-	readonly Host Host;
 #if !SWDS
-	public ModelRender(IMDLCache MDLCache, IStudioRender StudioRender, Host Host, Render Render, IRenderView renderView, IMaterialSystem materialSystem) {
+	public ModelRender(IMDLCache MDLCache, IStudioRender StudioRender, IRenderView renderView, IMaterialSystem materialSystem) {
 		this.MDLCache = MDLCache;
 		this.StudioRender = StudioRender;
-		this.Host = Host;
 		this.materials = materialSystem;
-		this.Render = Render;
 		this.RenderView = (RenderView)renderView;
 
 		r_lod.Changed += r_lod_f;

@@ -220,8 +220,6 @@ public class NetworkStringTable : INetworkStringTable
 	private const int SUBSTRING_BITS = 5;
 	private const int MAX_ENTRY_LENGTH = 1024;
 
-	readonly Host Host = Singleton<Host>();
-
 	public NetworkStringTable(int tableID, ReadOnlySpan<char> tableName, int maxEntries, int userdatafixedsize, int userdatanetworkbits, bool bIsFilenames) {
 		AllowClientSideAddString = false;
 		TableID = tableID;
@@ -792,8 +790,6 @@ public class NetworkStringTableContainer : INetworkStringTableContainer
 	public INetworkStringTable? CreateStringTable(ReadOnlySpan<char> tableName, int maxEntries, int userDataFixedSize = 0, int userDataNetworkBits = 0) {
 		return CreateStringTableEx(tableName, maxEntries, userDataFixedSize, userDataNetworkBits, false);
 	}
-
-	readonly Host Host = Singleton<Host>();
 
 	public INetworkStringTable? CreateStringTableEx(ReadOnlySpan<char> tableName, int maxEntries, int userDataFixedSize, int userDataNetworkBits, bool isFilenames) {
 		if (!AllowCreation) {

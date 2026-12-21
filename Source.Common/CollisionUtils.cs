@@ -189,6 +189,15 @@ public static class CollisionUtils
 		return IsBoxIntersectingRay(expandedBoxMin, expandedBoxMax, ray.Start, ray.Delta, Vector3.One / ray.Delta, tolerance);
 	}
 
+	public static float IntersectRayWithAAPlane(in Vector3 start, in Vector3 end, int axis, float sign, float dist) {
+		float denom = sign * (end[axis] - start[axis]);
+		if (denom == 0.0f)
+			return 0.0f;
+
+		denom = 1.0f / denom;
+		return (dist - sign * start[axis]) * denom;
+	}
+
 	public static float IntersectRayWithPlane(in Vector3 org, in Vector3 dir, in Vector3 normal, float dist) {
 		float denom = MathLib.DotProduct(dir, normal);
 		if (denom == 0.0f)

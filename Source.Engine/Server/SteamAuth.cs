@@ -31,7 +31,6 @@ public static class Steam3ServerAccessor
 public class Steam3ServerImpl : IDisposable
 {
 	readonly ICommandLine CommandLine;
-	readonly Net Net;
 
 	// These exist as wrappers to the static methods
 	// (kind of a stupid way to implement this, but its easiest right now
@@ -53,9 +52,8 @@ public class Steam3ServerImpl : IDisposable
 	[MethodImpl(MethodImplOptions.AggressiveInlining)] public ISteamInventory SteamInventory() => HasSteamGameServer() ? __SteamInventory : null!;
 	[MethodImpl(MethodImplOptions.AggressiveInlining)] public ISteamUGC SteamUGC() => HasSteamGameServer() ? __SteamUGC : null!;
 
-	public Steam3ServerImpl(ICommandLine commandLine, Net net) {
+	public Steam3ServerImpl(ICommandLine commandLine) {
 		CommandLine = commandLine;
-		Net = net;
 
 		HasActivePlayers = false;
 		LogOnResult = false;
@@ -215,7 +213,6 @@ public class Steam3ServerImpl : IDisposable
 
 		return true;
 	}
-	Filter? _filter = null; Filter Filter => _filter ??= Singleton<Filter>();
 
 	void OnLogonSuccess(SteamServersConnected_t logonSuccess) {
 		if (!BIsActive())

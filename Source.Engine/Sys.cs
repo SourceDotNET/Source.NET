@@ -1,4 +1,6 @@
 #define DBGFLAG_WRITE_TO_STDOUT
+// #define WRITE_GROUP_TO_STDOUT
+
 global using static Source.Engine.SysGlobals;
 
 using Pastel;
@@ -67,23 +69,23 @@ public struct EngineVersion
 	}
 }
 
-public class Sys(Host host, ICommandLine CommandLine)
+public static class Sys
 {
 	public static double Time => Platform.Time;
-	public bool Dedicated;
-	public bool TextMode;
+	public static bool Dedicated;
+	public static bool TextMode;
 
-	public string? DisconnectReason = null;
-	public string? ExtendedDisconnectReason = null;
-	public bool ExtendedError = false;
+	public static string? DisconnectReason = null;
+	public static string? ExtendedDisconnectReason = null;
+	public static bool ExtendedError = false;
 
-	public Thread? MainThread;
+	public static Thread? MainThread;
 
 
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
-	public bool InMainThread() => Thread.CurrentThread == MainThread;
+	public static bool InMainThread() => Thread.CurrentThread == MainThread;
 
-	public bool InitGame(bool dedicated, string rootDirectory) {
+	public static bool InitGame(bool dedicated, string rootDirectory) {
 		MainThread = Thread.CurrentThread;
 
 		MathLib.Init(IMaterialSystem.GAMMA, IMaterialSystem.TEXGAMMA, 0.0f, (int)IMaterialSystem.OVERBRIGHT);
@@ -91,37 +93,37 @@ public class Sys(Host host, ICommandLine CommandLine)
 		Dbg.SpewActivate("console", 1);
 		Host.developer.Changed += DeveloperChangeCallback;
 		Dbg.SpewOutputFunc(SpewFunc);
-		host.Initialized = false;
+		Host.Initialized = false;
 		Dedicated = dedicated;
 
 		RunDataTableTest();
 
-		host.Init(Dedicated);
-		if (!host.Initialized)
+		Host.Init(Dedicated);
+		if (!Host.Initialized)
 			return false;
 
 		return true;
 	}
 
-	private void DeveloperChangeCallback(IConVar cvar, in ConVarChangeContext ctx) {
+	private static void DeveloperChangeCallback(IConVar cvar, in ConVarChangeContext ctx) {
 		ConVarRef var = new(cvar);
 		int val = var.GetInt();
 		SpewActivate("developer", val);
 		SpewActivate("console", val != 0 ? 2 : 1);
 	}
 
-	private void RunDataTableTest() {
+	private static void RunDataTableTest() {
 		// later
 	}
 
-	public void ShutdownGame() {
-		host.Shutdown();
+	public static void ShutdownGame() {
+		Host.Shutdown();
 		Shutdown();
 		Host.developer.Changed -= DeveloperChangeCallback;
 		Dbg.SpewOutputFunc(null);
 	}
 
-	private void Shutdown() {
+	private static void Shutdown() {
 
 	}
 
@@ -130,7 +132,7 @@ public class Sys(Host host, ICommandLine CommandLine)
 	static ThreadLocal<bool> inSpew = new();
 	static ThreadLocal<string> groupWrite = new();
 
-	private void Write(string group, ReadOnlySpan<char> str, in Color color, bool routeInGame = false) {
+	private static void Write(string group, ReadOnlySpan<char> str, in Color color, bool routeInGame = false) {
 		if (!groupWrite.IsValueCreated)
 			groupWrite.Value = "";
 
@@ -144,7 +146,8 @@ public class Sys(Host host, ICommandLine CommandLine)
 				Console.Write(sub.Pastel(color));
 #endif
 			if (routeInGame) {
-				host.Con?.ColorPrintf(in color, sub);
+				if (Con.Initialized)
+					Con.ColorPrintf(in color, sub);
 			}
 		}
 		void flushTxt(Span<char> buffer, in Color color) {
@@ -155,9 +158,11 @@ public class Sys(Host host, ICommandLine CommandLine)
 			bufferIdx = 0;
 		}
 		void writeGroup(ReadOnlySpan<char> group, in Color color) {
+#if WRITE_GROUP_TO_STDOUT
 			writeTxt("[", in color);
 			writeTxt(group, in color);
 			writeTxt("] ", in color);
+#endif
 		}
 		void writeNewLine() {
 			writeTxt(Environment.NewLine, new(255, 255, 255));
@@ -176,17 +181,19 @@ public class Sys(Host host, ICommandLine CommandLine)
 				writeNewLine();
 			}
 			else {
+#if WRITE_GROUP_TO_STDOUT
 				if (groupWrite.Value != group) {
 					flushTxt(buffer, in color);
 					writeGroup(group, in color);
 					groupWrite.Value = group;
 				}
+#endif
 				writeBuffer(buffer, in color, c);
 			}
 		}
 		flushTxt(buffer, in color);
 	}
-	public SpewRetval SpewFunc(SpewType spewType, ReadOnlySpan<char> msg) {
+	public static SpewRetval SpewFunc(SpewType spewType, ReadOnlySpan<char> msg) {
 		if (!inSpew.IsValueCreated)
 			inSpew.Value = false;
 
@@ -230,7 +237,7 @@ public class Sys(Host host, ICommandLine CommandLine)
 		}
 
 		if (spewType == SpewType.Assert) {
-			if (CommandLine.FindParm("-noassert") == 0)
+			if (commandLine.FindParm("-noassert") == 0)
 				return SpewRetval.Debugger;
 			else
 				return SpewRetval.Continue;

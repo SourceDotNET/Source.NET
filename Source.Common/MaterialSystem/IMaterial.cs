@@ -511,4 +511,5 @@ public interface IMaterialInternal : IMaterial
 	bool GetNeedsWhiteLightmap();
 	void SetNeedsWhiteLightmap(bool value);
 	void Uncache(bool preserveVars = false);
+	void ClearContextData();
 }

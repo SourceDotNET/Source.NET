@@ -1,4 +1,10 @@
-﻿namespace Game.Server;
+﻿using Game.Shared;
+
+using Source.Common.Formats.BSP;
+
+using System.Diagnostics;
+
+namespace Game.Server;
 
 using Game.Shared;
 
@@ -31,6 +37,56 @@ public partial class BaseEntity
 			if (hadObject)
 				DestroyDataObject(DataObjectType.StepSimulation);
 		}
+	}
+
+	static void Physics_TraceEntity(BaseEntity baseEntity, in Vector3 absStart, in Vector3 absEnd, Mask mask, out Trace ptr) {
+		if (baseEntity.GetDamageType() != DamageType.Generic)
+			g_pGameRules.WeaponTraceEntity(baseEntity, absStart, absEnd, mask, out ptr);
+		else
+			Util.TraceEntity(baseEntity, absStart, absEnd, mask, out ptr);
+	}
+
+	static void PhysicsCheckSweep(BaseEntity entity, in Vector3 absStart, in Vector3 absDelta, ref Trace trace) {
+		Mask mask = entity.PhysicsSolidMaskForEntity();
+
+		MathLib.VectorAdd(absStart, absDelta, out Vector3 absEnd);
+
+		// Set collision type
+		if (!entity.IsSolid() || entity.IsSolidFlagSet(SolidFlags.VolumeContents)) {
+			if (entity.GetMoveParent() != null) {
+				Util.ClearTrace(ref trace);
+				return;
+			}
+
+			// don't collide with monsters
+			mask &= ~(Mask)Contents.Monster;
+		}
+
+		Physics_TraceEntity(entity, absStart, absEnd, mask, out trace);
+	}
+
+
+	public void PhysicsPushEntity(in Vector3 push, ref Trace trace) {
+		if (GetMoveParent() != null) {
+			Warning($"pushing entity ({GetDebugName()}) that has parent ({GetMoveParent()!.GetDebugName()})!\n");
+			Assert(0);
+		}
+
+		// NOTE: absorigin and origin must be equal because there is no moveparent
+		Vector3 prevOrigin;
+		MathLib.VectorCopy(GetAbsOrigin(), out prevOrigin);
+
+		PhysicsCheckSweep(this, prevOrigin, push, ref trace);
+
+		if (trace.Fraction != 0)
+			SetAbsOrigin(trace.EndPos);
+
+		// Passing in the previous abs origin here will cause the relinker
+		// to test the swept ray from previous to current location for trigger intersections
+		PhysicsTouchTriggers(prevOrigin);
+
+		if (trace.Ent != null)
+			PhysicsImpact(trace.Ent, in trace);
 	}
 
 	public void PhysicsStepRunTimestep(TimeUnit_t timestep) {
@@ -521,8 +577,6 @@ public partial class BaseEntity
 		MathLib.VectorMA(GetLocalOrigin(), gpGlobals.FrameCount, Velocity, out Vector3 origin);
 		SetLocalOrigin(origin);
 	}
-
-	void PhysicsToss() { }
 
 	void PhysicsCustom() { }
 

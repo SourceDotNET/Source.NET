@@ -82,8 +82,6 @@ public class DispInfo : DispUtilsHelper, IDispInfo
 
 	public DispArray? DispArray;
 
-	static readonly MatSysInterface MatSys = Singleton<MatSysInterface>();
-
 	static readonly PooledLinkedList<DispShadowDecal> s_DispShadowDecals = new();
 	static readonly PooledLinkedList<DispShadowFragment> s_DispShadowFragments = new();
 	static readonly PooledLinkedList<DispDecal> s_DispDecals = new();
@@ -201,7 +199,7 @@ public class DispInfo : DispUtilsHelper, IDispInfo
 			using MatRenderContextPtr renderContext = new(materials);
 
 			if (ShouldDrawInWireFrameMode()) {
-				renderContext.Bind(MatSys.MaterialWireframe!, null);
+				renderContext.Bind(MatSysInterface.MaterialWireframe!, null);
 				SpecifyDynamicMesh();
 				normalRender = false;
 			}
@@ -269,7 +267,7 @@ public class DispInfo : DispUtilsHelper, IDispInfo
 
 #if !SWDS
 		MatSysInterface.SurfaceCtx ctx = default;
-		MatSys.SurfSetupSurfaceContext(ref ctx, ref GetParent());
+		MatSysInterface.SurfSetupSurfaceContext(ref ctx, ref GetParent());
 #endif
 
 		if (restoring) {

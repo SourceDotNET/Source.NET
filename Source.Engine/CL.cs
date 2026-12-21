@@ -29,23 +29,16 @@ namespace Source.Engine;
 /// Various clientside methods. In Source, these would mostly be represented by
 /// CL_MethodName's in the static global namespace
 /// </summary>
-public partial class CL(IServiceProvider services, Net Net,
-	ClientGlobalVariables clientGlobalVariables,
-	CommonHostState host_state, Host Host, Cbuf Cbuf, Scr Scr,
-#if !SWDS
-	IEngineVGuiInternal? EngineVGui,
-#endif
-	Shader Shader, ClientDLL ClientDLL, EngineRecvTable RecvTable, Sound Sound)
+public static partial class CL
 {
-	public IPrediction ClientSidePrediction => ClientDLL.ClientSidePrediction;
-	public IClientEntityList EntityList => ClientDLL.EntityList;
-	public ICenterPrint CenterPrint => ClientDLL.CenterPrint;
-	public IClientLeafSystemEngine ClientLeafSystem => ClientDLL.ClientLeafSystem;
+	public static IPrediction ClientSidePrediction => ClientDLL.ClientSidePrediction;
+	public static IClientEntityList EntityList => ClientDLL.EntityList;
+	public static ICenterPrint CenterPrint => ClientDLL.CenterPrint;
+	public static IClientLeafSystemEngine ClientLeafSystem => ClientDLL.ClientLeafSystem;
 
 
-	public IBaseClientDLL clientDLL = null!;
-	public IEngineClient engineClient = null!;
-	public void ApplyAddAngle() {
+	public static IEngineClient engineClient = null!;
+	public static void ApplyAddAngle() {
 
 	}
 
@@ -53,7 +46,7 @@ public partial class CL(IServiceProvider services, Net Net,
 	static readonly ConVar cl_LocalNetworkBackdoor =new("cl_localnetworkbackdoor", "1", 0, "Enable network optimizations for single player games.");
 	static readonly ConVar cl_ignorepackets = new("cl_ignorepackets", "0", FCvar.Cheat, "Force client to ignore packets (for debugging).");
 
-	public void CheckClientState() {
+	public static void CheckClientState() {
 		bool useBackdoor = cl_LocalNetworkBackdoor.GetInt() != 0 &&
 						(cl.NetChannel != null && cl.NetChannel.IsLoopback()) &&
 						sv.IsActive() &&
@@ -64,24 +57,23 @@ public partial class CL(IServiceProvider services, Net Net,
 
 
 
-	public void ExtraMouseUpdate(double frameTime) {
+	public static void ExtraMouseUpdate(double frameTime) {
 		if (!cl.IsActive())
 			return;
 
 		if (!Host.ShouldRun())
 			return;
 
-		clientDLL.ExtraMouseSample(frameTime, !cl.Paused);
+		g_ClientDLL.ExtraMouseSample(frameTime, !cl.Paused);
 	}
 
-	public void Init() {
+	public static void Init() {
 		cl.Clear();
 
-		clientDLL = services.GetRequiredService<IBaseClientDLL>();
-		engineClient = services.GetRequiredService<IEngineClient>();
+		engineClient = Singleton<IEngineClient>();
 	}
 
-	public void ReadPackets(bool finalTick) {
+	public static void ReadPackets(bool finalTick) {
 		//if(!Host.ShouldRun) return;
 
 		cl.OldTickCount = cl.GetServerTickCount();
@@ -99,7 +91,7 @@ public partial class CL(IServiceProvider services, Net Net,
 		Net.ProcessSocket(NetSocketType.Client, cl);
 	}
 
-	public void RunPrediction(PredictionReason reason) {
+	public static void RunPrediction(PredictionReason reason) {
 		if (!cl.IsActive())
 			return;
 
@@ -111,11 +103,11 @@ public partial class CL(IServiceProvider services, Net Net,
 		Predict(cl.DeltaTick, valid, cl.LastCommandAck, cl.LastOutgoingCommand + cl.ChokedCommands);
 	}
 
-	private void Predict(int worldStartState, bool validFrame, int startCommand, int stopCommand) {
+	private static void Predict(int worldStartState, bool validFrame, int startCommand, int stopCommand) {
 		g_ClientSidePrediction.Update(worldStartState, validFrame, startCommand, stopCommand);
 	}
 
-	public void SendMove() {
+	public static void SendMove() {
 		byte[] data = ArrayPool<byte>.Shared.Rent(MAX_CMD_BUFFER);
 		{
 			int nextcommandnr = cl.LastOutgoingCommand + cl.ChokedCommands + 1;
@@ -131,7 +123,7 @@ public partial class CL(IServiceProvider services, Net Net,
 			bool ok = true;
 			for (int to = nextcommandnr - numcmds + 1; to <= nextcommandnr; to++) {
 				bool isnewcmd = to >= (nextcommandnr - move.NewCommands + 1);
-				ok = ok && clientDLL.WriteUsercmdDeltaToBuffer(move.DataOut, from, to, isnewcmd);
+				ok = ok && g_ClientDLL.WriteUsercmdDeltaToBuffer(move.DataOut, from, to, isnewcmd);
 				from = to;
 			}
 
@@ -141,8 +133,8 @@ public partial class CL(IServiceProvider services, Net Net,
 		ArrayPool<byte>.Shared.Return(data, true);
 	}
 
-	ConVarRef cl_cmdrate;
-	public void Move(double accumulatedExtraSamples, bool finalTick) {
+	static ConVarRef cl_cmdrate;
+	public static void Move(double accumulatedExtraSamples, bool finalTick) {
 		if (!cl.IsConnected())
 			return;
 
@@ -157,7 +149,7 @@ public partial class CL(IServiceProvider services, Net Net,
 
 		if (cl.IsActive()) {
 			int nextcmdnr = cl.LastOutgoingCommand + cl.ChokedCommands + 1;
-			clientDLL.CreateMove(nextcmdnr, host_state.IntervalPerTick - accumulatedExtraSamples, !cl.IsPaused());
+			g_ClientDLL.CreateMove(nextcmdnr, host_state.IntervalPerTick - accumulatedExtraSamples, !cl.IsPaused());
 
 			if (sendPacket)
 				SendMove();
@@ -207,9 +199,9 @@ public partial class CL(IServiceProvider services, Net Net,
 		}
 	}
 
-	public void FullyConnected() {
+	public static void FullyConnected() {
 #if !SWDS
-		EngineVGui?.UpdateProgressBar(LevelLoadingProgress.FullyConnected);
+		EngineVGui()?.UpdateProgressBar(LevelLoadingProgress.FullyConnected);
 #endif
 		StaticPropMgr().LevelInitClient();
 
@@ -225,7 +217,7 @@ public partial class CL(IServiceProvider services, Net Net,
 		// Pending pure file reloads
 
 		// Level init post entity
-		clientDLL.LevelInitPostEntity();
+		g_ClientDLL.LevelInitPostEntity();
 
 #if !SWDS
 		IShaderSystem shaderSystem = Singleton<IShaderSystem>();
@@ -236,7 +228,7 @@ public partial class CL(IServiceProvider services, Net Net,
 			if (percent == lastShaderPercent)
 				return;
 			lastShaderPercent = percent;
-			EngineVGui?.UpdateCustomProgressBar((float)done / total, "Compiling shaders..."); // TODO: LOCALIZE THIS STRING #214
+			EngineVGui()?.UpdateCustomProgressBar((float)done / total, "Compiling shaders..."); // TODO: LOCALIZE THIS STRING #214
 		});
 #endif
 
@@ -252,8 +244,8 @@ public partial class CL(IServiceProvider services, Net Net,
 		int queryPort = GetServerQueryPort();
 
 #if !SWDS
-		EngineVGui!.NotifyOfServerConnect(Common.Gamedir, (int)ip, port, queryPort);
-		EngineVGui!.UpdateProgressBar(LevelLoadingProgress.ReadyToPlay);
+		EngineVGui()!.NotifyOfServerConnect(Common.Gamedir, (int)ip, port, queryPort);
+		EngineVGui()!.UpdateProgressBar(LevelLoadingProgress.ReadyToPlay);
 #endif
 #if GMOD_DLL && !SWDS
 		launcherMgr.FlashWindow(true);
@@ -272,16 +264,16 @@ public partial class CL(IServiceProvider services, Net Net,
 			Host.AllowQueuedMaterialSystem(true);
 	}
 
-	public void Connect(ReadOnlySpan<char> address, string sourceTag) {
+	public static void Connect(ReadOnlySpan<char> address, string sourceTag) {
 		if (strcmp(address[..Math.Min(address.Length, 9)], "localhost") != 0) {
 			Host.Disconnect(false);
 			Net.SetMultiplayer(true);
 #if !SWDS
-			EngineVGui?.EnabledProgressBarForNextLoad();
+			EngineVGui()?.EnabledProgressBarForNextLoad();
 #endif
 			Scr.BeginLoadingPlaque();
 #if !SWDS
-			EngineVGui?.UpdateProgressBar(LevelLoadingProgress.BeginConnect);
+			EngineVGui()?.UpdateProgressBar(LevelLoadingProgress.BeginConnect);
 #endif
 		}
 		else {
@@ -291,12 +283,12 @@ public partial class CL(IServiceProvider services, Net Net,
 		cl.Connect(address, sourceTag);
 	}
 
-	int GetServerQueryPort() {
+	static int GetServerQueryPort() {
 		return 0; // TODO
 	}
 
 	[ConCommand]
-	public void connect(in TokenizedCommand cmd) {
+	public static void connect(in TokenizedCommand cmd) {
 		var splits = cmd.ArgS().Split(' ');
 		if (splits.Length == 1) {
 			Connect(splits[0], "");
@@ -310,11 +302,11 @@ public partial class CL(IServiceProvider services, Net Net,
 	}
 
 	[ConCommand(helpText: "Retry connection to last server.", flags: FCvar.DontRecord | FCvar.ServerCanExecute | FCvar.ClientCmdCanExecute)]
-	void retry() {
+	static void retry() {
 		Retry();
 	}
 
-	public void Retry() {
+	public static void Retry() {
 		if (cl == null) return;
 
 		if (cl.RetryAddress == null) {
@@ -332,7 +324,7 @@ public partial class CL(IServiceProvider services, Net Net,
 			Cbuf.AddText(command);
 	}
 
-	internal void ProcessVoiceData() {
+	internal static void ProcessVoiceData() {
 		Voice.Idle(Host.FrameTime);
 		SendVoicePacket(false);
 	}
@@ -340,13 +332,13 @@ public partial class CL(IServiceProvider services, Net Net,
 #if !SWDS
 	static readonly ConVar cl_screenshotname = new("cl_screenshotname", "", 0, "Custom Screenshot name");
 
-	bool cl_takesnapshot;
-	bool cl_takejpeg;
-	int cl_snapshotnum;
-	readonly char[] cl_snapshotname = new char[MAX_OSPATH];
-	readonly char[] cl_snapshot_subdirname = new char[MAX_OSPATH];
+	static bool cl_takesnapshot;
+	static bool cl_takejpeg;
+	static int cl_snapshotnum;
+	static readonly char[] cl_snapshotname = new char[MAX_OSPATH];
+	static readonly char[] cl_snapshot_subdirname = new char[MAX_OSPATH];
 
-	public void TakeScreenshot(ReadOnlySpan<char> name) {
+	public static void TakeScreenshot(ReadOnlySpan<char> name) {
 		cl_takesnapshot = true;
 		cl_takejpeg = false;
 
@@ -371,7 +363,7 @@ public partial class CL(IServiceProvider services, Net Net,
 	}
 
 	[ConCommand(helpText: "Take a screenshot.", flags: FCvar.ClientCmdCanExecute)]
-	void screenshot(in TokenizedCommand args) {
+	static void screenshot(in TokenizedCommand args) {
 		// todo: test script checkpoint, cl_playback_screenshots while a demo plays
 
 		if (args.ArgC() == 2)
@@ -381,7 +373,7 @@ public partial class CL(IServiceProvider services, Net Net,
 	}
 #endif
 
-	internal void TakeSnapshotAndSwap() {
+	internal static void TakeSnapshotAndSwap() {
 		bool readPixelsFromFrontBuffer = HardwareConfig.ReadPixelsFromFrontBuffer();
 		if (readPixelsFromFrontBuffer)
 			Shader.SwapBuffers();
@@ -451,7 +443,7 @@ public partial class CL(IServiceProvider services, Net Net,
 	}
 
 	[ConCommand(helpText: "Adds a new user info value", flags: FCvar.ClientCmdCanExecute)]
-	void setinfo(in TokenizedCommand args) {
+	static void setinfo(in TokenizedCommand args) {
 		if (args.ArgC() != 3) {
 			Msg("Syntax: setinfo <key> <value>\n");
 			return;
@@ -514,15 +506,15 @@ public partial class CL(IServiceProvider services, Net Net,
 		}
 	}
 
-	public void DumpStringTables() => cl.StringTableContainer?.Dump();
+	public static void DumpStringTables() => cl.StringTableContainer?.Dump();
 
-	internal bool CheckCRCs(ReadOnlySpan<char> levelFileName) {
+	internal static bool CheckCRCs(ReadOnlySpan<char> levelFileName) {
 		return true;
 	}
 
-	readonly byte[] voiceData = new byte[2048];
+	static readonly byte[] voiceData = new byte[2048];
 
-	public void SendVoicePacket(bool final) {
+	public static void SendVoicePacket(bool final) {
 		if (!Voice.IsRecording())
 			return;
 
@@ -541,13 +533,13 @@ public partial class CL(IServiceProvider services, Net Net,
 			cl.NetChannel!.SendNetMsg(voiceMsg);
 	}
 
-	internal void RegisterResources() {
+	internal static void RegisterResources() {
 		host_state.SetWorldModel(cl.GetModel(1));
 		if (host_state.WorldModel == null)
 			Host.Error("CL.RegisterResources: host_state.WorldModel/cl.GetModel(1) == NULL\n");
 	}
 
-	public ref PrecacheUserData GetPrecacheUserData(INetworkStringTable table, int index) {
+	public static ref PrecacheUserData GetPrecacheUserData(INetworkStringTable table, int index) {
 		Span<byte> d = table.GetStringUserData(index);
 		ref PrecacheUserData data = ref MemoryMarshal.Cast<byte, PrecacheUserData>(d)[0];
 		if (!Unsafe.IsNullRef(ref data) && d.Length != Unsafe.SizeOf<PrecacheUserData>())
@@ -556,10 +548,10 @@ public partial class CL(IServiceProvider services, Net Net,
 		return ref data;
 	}
 
-	public int PropsDecoded;
+	public static int PropsDecoded;
 
 
-	private void CallPostDataUpdates(EntityReadInfo u) {
+	private static void CallPostDataUpdates(EntityReadInfo u) {
 		for (int i = 0; i < u.NumPostDataUpdateCalls; i++) {
 			ref PostDataUpdateCall call = ref u.PostDataUpdateCalls[i];
 
@@ -570,7 +562,7 @@ public partial class CL(IServiceProvider services, Net Net,
 		}
 	}
 
-	private void MarkEntitiesOutOfPVS(ref MaxEdictsBitSet pvsFlags) {
+	private static void MarkEntitiesOutOfPVS(ref MaxEdictsBitSet pvsFlags) {
 		int highest_index = EntityList.GetHighestEntityIndex();
 		for (int i = 0; i <= highest_index; i++) {
 			IClientNetworkable? ent = EntityList.GetClientNetworkable(i);
@@ -589,7 +581,7 @@ public partial class CL(IServiceProvider services, Net Net,
 		}
 	}
 
-	public void DeleteDLLEntity(int entIndex, ReadOnlySpan<char> reason, bool onRecreatingAllEntities = false) {
+	public static void DeleteDLLEntity(int entIndex, ReadOnlySpan<char> reason, bool onRecreatingAllEntities = false) {
 		IClientNetworkable? net = EntityList.GetClientNetworkable(entIndex);
 
 		if (net != null) {
@@ -603,7 +595,7 @@ public partial class CL(IServiceProvider services, Net Net,
 		}
 	}
 
-	private void FlushEntityPacket(ClientFrame newFrame, ReadOnlySpan<char> v) {
+	private static void FlushEntityPacket(ClientFrame newFrame, ReadOnlySpan<char> v) {
 		ConMsg(v);
 
 		Span<char> str = stackalloc char[2048];
@@ -623,7 +615,7 @@ public partial class CL(IServiceProvider services, Net Net,
 		cl.FrameManager.FreeFrame(newFrame);
 	}
 
-	internal void PreprocessEntities() {
+	internal static void PreprocessEntities() {
 		bool isUsingMultiplayerNetworking = Net.IsMultiplayer();
 		bool lastOutgoingCommandEqualsLastAcknowledgedCommand = cl.LastOutgoingCommand == cl.CommandAck;
 
@@ -634,7 +626,7 @@ public partial class CL(IServiceProvider services, Net Net,
 		ClientSidePrediction.PreEntityPacketReceived(number_of_commands_executed, cl.CurrentSequence);
 	}
 
-	internal bool DetermineUpdateType(EntityReadInfo u) {
+	internal static bool DetermineUpdateType(EntityReadInfo u) {
 		if (!u.IsEntity || (u.NewEntity > u.OldEntity)) {
 			if (u.From == null || (u.OldEntity > u.From.LastEntity)) {
 				Assert(!u.IsEntity);
@@ -656,7 +648,7 @@ public partial class CL(IServiceProvider services, Net Net,
 		return true;
 	}
 
-	public void ParseDeltaHeader(EntityReadInfo u) {
+	public static void ParseDeltaHeader(EntityReadInfo u) {
 		u.UpdateFlags = DeltaEncodingFlags.Zero;
 
 		u.NewEntity = (int)(u.HeaderBase + 1 + u.Buf!.ReadUBitVar());
@@ -674,7 +666,7 @@ public partial class CL(IServiceProvider services, Net Net,
 		}
 	}
 
-	internal void CopyNewEntity(EntityReadInfo u, int iClass, int iSerialNum) {
+	internal static void CopyNewEntity(EntityReadInfo u, int iClass, int iSerialNum) {
 		if (u.NewEntity < 0 || u.NewEntity >= MAX_EDICTS) {
 			Host.Error("CL.CopyNewEntity: u.m_nNewEntity < 0 || m_nNewEntity >= MAX_EDICTS");
 			return;
@@ -700,7 +692,7 @@ public partial class CL(IServiceProvider services, Net Net,
 			ent = CreateDLLEntity(u.NewEntity, iClass, iSerialNum);
 			if (ent == null) {
 				ReadOnlySpan<char> networkName = cl.ServerClasses[iClass]?.ClientClass?.NetworkName ?? "";
-				clientDLL.ErrorCreatingEntity(u.NewEntity, iClass, iSerialNum);
+				g_ClientDLL.ErrorCreatingEntity(u.NewEntity, iClass, iSerialNum);
 				Host.Error($"CL.CopyNewEntity: Error creating entity {networkName}({u.NewEntity})\n");
 				return;
 			}
@@ -738,18 +730,18 @@ public partial class CL(IServiceProvider services, Net Net,
 			byte[] packedData = ArrayPool<byte>.Shared.Rent(MAX_PACKEDENTITY_DATA);
 			bf_write writeBuf = new(packedData, packedData.Length);
 
-			RecvTable.MergeDeltas(recvTable, fromBuf, u.Buf, writeBuf, -1, null, true);
+			EngineRecvTable.MergeDeltas(recvTable, fromBuf, u.Buf, writeBuf, -1, null, true);
 
 			cl.SetEntityBaseline((u.Baseline == 0) ? 1 : 0, pClass, u.NewEntity, packedData, writeBuf.BytesWritten);
 
 			fromBuf.StartReading(packedData, writeBuf.BytesWritten);
 
-			RecvTable.Decode(recvTable, ent.GetDataTableBasePtr(), fromBuf, u.NewEntity, false);
+			EngineRecvTable.Decode(recvTable, ent.GetDataTableBasePtr(), fromBuf, u.NewEntity, false);
 			ArrayPool<byte>.Shared.Return(packedData, true);
 		}
 		else {
-			RecvTable.Decode(recvTable, ent.GetDataTableBasePtr(), fromBuf, u.NewEntity, false);
-			RecvTable.Decode(recvTable, ent.GetDataTableBasePtr(), u.Buf, u.NewEntity, true);
+			EngineRecvTable.Decode(recvTable, ent.GetDataTableBasePtr(), fromBuf, u.NewEntity, false);
+			EngineRecvTable.Decode(recvTable, ent.GetDataTableBasePtr(), u.Buf, u.NewEntity, true);
 		}
 
 		// A decode that overflows the buffer means this entity's datatable consumed
@@ -783,12 +775,12 @@ public partial class CL(IServiceProvider services, Net Net,
 		}
 	}
 
-	private RecvTable? GetEntRecvTable(int entityNum) {
+	private static RecvTable? GetEntRecvTable(int entityNum) {
 		IClientNetworkable? networkable = EntityList.GetClientNetworkable(entityNum);
 		return networkable?.GetClientClass().RecvTable;
 	}
 
-	private IClientNetworkable? CreateDLLEntity(int iEnt, int iClass, int iSerialNum) {
+	private static IClientNetworkable? CreateDLLEntity(int iEnt, int iClass, int iSerialNum) {
 		ClientClass? clientClass;
 		if ((clientClass = cl.ServerClasses![iClass]?.ClientClass) != null) {
 			RecordAddEntity(iEnt);
@@ -802,11 +794,11 @@ public partial class CL(IServiceProvider services, Net Net,
 		return null;
 	}
 
-	public bool IsPlayerIndex(int index) {
+	public static bool IsPlayerIndex(int index) {
 		return (index >= 1 && index <= cl.MaxClients);
 	}
 
-	private void AddPostDataUpdateCall(EntityReadInfo u, int entIdx, DataUpdateType updateType) {
+	private static void AddPostDataUpdateCall(EntityReadInfo u, int entIdx, DataUpdateType updateType) {
 		ErrorIfNot(u.NumPostDataUpdateCalls < MAX_EDICTS, "CL_AddPostDataUpdateCall: overflowed u.m_PostDataUpdateCalls");
 
 		u.PostDataUpdateCalls[u.NumPostDataUpdateCalls].Ent = entIdx;
@@ -814,7 +806,7 @@ public partial class CL(IServiceProvider services, Net Net,
 		++u.NumPostDataUpdateCalls;
 	}
 
-	internal void CopyExistingEntity(EntityReadInfo u) {
+	internal static void CopyExistingEntity(EntityReadInfo u) {
 		int start_bit = u.Buf!.BitsRead;
 
 		IClientNetworkable? ent = EntityList.GetClientNetworkable(u.NewEntity);
@@ -831,7 +823,7 @@ public partial class CL(IServiceProvider services, Net Net,
 			return;
 		}
 
-		RecvTable.Decode(recvTable, ent.GetDataTableBasePtr(), u.Buf, u.NewEntity);
+		EngineRecvTable.Decode(recvTable, ent.GetDataTableBasePtr(), u.Buf, u.NewEntity);
 
 		AddPostDataUpdateCall(u, u.NewEntity, DataUpdateType.DataTableChanged);
 
@@ -851,7 +843,7 @@ public partial class CL(IServiceProvider services, Net Net,
 		}
 	}
 
-	internal void PreserveExistingEntity(int oldEntity) {
+	internal static void PreserveExistingEntity(int oldEntity) {
 		IClientNetworkable? pEnt = EntityList.GetClientNetworkable(oldEntity);
 		if (pEnt == null) {
 			Host.Error($"CL.PreserveExistingEntity: missing client entity {oldEntity}.\n");
@@ -862,19 +854,19 @@ public partial class CL(IServiceProvider services, Net Net,
 	}
 
 
-	internal void Shutdown() {
+	internal static void Shutdown() {
 
 	}
 
 
 	// TODO: This shouldn't be a list
-	readonly List<SoundInfo> SoundMessages = [];
+	static readonly List<SoundInfo> SoundMessages = [];
 
-	public void AddSound(in SoundInfo soundInfo) {
+	public static void AddSound(in SoundInfo soundInfo) {
 		SoundMessages.Add(soundInfo);
 	}
 
-	public void DispatchSounds() {
+	public static void DispatchSounds() {
 		Span<SoundInfo> sounds = SoundMessages.AsSpan();
 		for (int i = 0; i < sounds.Length; i++) {
 			ref readonly SoundInfo msg = ref sounds[i];
@@ -884,9 +876,9 @@ public partial class CL(IServiceProvider services, Net Net,
 		SoundMessages.Clear();
 	}
 
-	ConVar? snd_show;
+	static ConVar? snd_show;
 
-	private void DispatchSound(in SoundInfo sound) {
+	private static void DispatchSound(in SoundInfo sound) {
 		int nSoundNum = sound.SoundNum;
 
 		SfxTable? pSfx = null;
@@ -950,13 +942,13 @@ public partial class CL(IServiceProvider services, Net Net,
 	}
 
 
-	internal void ClearState() {
+	internal static void ClearState() {
 		ResetEntityBits();
 
-		R.UnloadSkys();
+		Render.UnloadSkys();
 		g_ClientDLL?.LevelShutdown();
 
-		R.LevelShutdown();
+		Render.LevelShutdown();
 
 		if (LocalNetworkBackdoor != null)
 			LocalNetworkBackdoor.ClearState();
@@ -1074,51 +1066,45 @@ public partial class CL(IServiceProvider services, Net Net,
 /// <summary>
 /// Loads and shuts down the client DLL
 /// </summary>
-/// <param name="services"></param>
-public class ClientDLL(IServiceProvider services
-#if !SWDS
-, EngineRecvTable RecvTable
-#endif
-)
+public static class ClientDLL
 {
-	public IPrediction ClientSidePrediction = null!;
-	public IClientEntityList EntityList = null!;
-	public ICenterPrint CenterPrint = null!;
-	public IClientLeafSystemEngine ClientLeafSystem = null!;
-	public void Init() {
+	public static IPrediction ClientSidePrediction = null!;
+	public static IClientEntityList EntityList = null!;
+	public static ICenterPrint CenterPrint = null!;
+	public static IClientLeafSystemEngine ClientLeafSystem = null!;
+	public static void Init() {
 		if (!g_ClientDLL!.Init())
 			Sys.Error("Client.dll Init() in library client failed.");
 
-		ClientSidePrediction = services.GetRequiredService<IPrediction>();
+		ClientSidePrediction = Singleton<IPrediction>();
 		ClientSidePrediction.Init();
 
-		EntityList = services.GetRequiredService<IClientEntityList>();
-		CenterPrint = services.GetRequiredService<ICenterPrint>();
-		ClientLeafSystem = services.GetRequiredService<IClientLeafSystemEngine>();
+		EntityList = Singleton<IClientEntityList>();
+		CenterPrint = Singleton<ICenterPrint>();
+		ClientLeafSystem = Singleton<IClientLeafSystemEngine>();
 
 		InitRecvTableMgr();
 		InitExtraClientCmdCanExecuteVars();
 	}
 
-	void InitExtraClientCmdCanExecuteVars() {
-		Cmd cmd = services.GetRequiredService<Cmd>();
-		cmd.AddClientCmdCanExecuteVar("cancelselect");
-		cmd.AddClientCmdCanExecuteVar("spec_next");
-		cmd.AddClientCmdCanExecuteVar("spec_prev");
-		cmd.AddClientCmdCanExecuteVar("spec_mode");
-		cmd.AddClientCmdCanExecuteVar("spec_menu");
-		cmd.AddClientCmdCanExecuteVar("spec_autodirector");
-		cmd.AddClientCmdCanExecuteVar("overview_zoom");
-		cmd.AddClientCmdCanExecuteVar("overview_mode");
-		cmd.AddClientCmdCanExecuteVar("overview_health");
-		cmd.AddClientCmdCanExecuteVar("overview_names");
-		cmd.AddClientCmdCanExecuteVar("overview_tracks");
-		cmd.AddClientCmdCanExecuteVar("overview_locked");
-		cmd.AddClientCmdCanExecuteVar("overview_alpha");
-		cmd.AddClientCmdCanExecuteVar("playgamesound");
+	static void InitExtraClientCmdCanExecuteVars() {
+		Cmd.AddClientCmdCanExecuteVar("cancelselect");
+		Cmd.AddClientCmdCanExecuteVar("spec_next");
+		Cmd.AddClientCmdCanExecuteVar("spec_prev");
+		Cmd.AddClientCmdCanExecuteVar("spec_mode");
+		Cmd.AddClientCmdCanExecuteVar("spec_menu");
+		Cmd.AddClientCmdCanExecuteVar("spec_autodirector");
+		Cmd.AddClientCmdCanExecuteVar("overview_zoom");
+		Cmd.AddClientCmdCanExecuteVar("overview_mode");
+		Cmd.AddClientCmdCanExecuteVar("overview_health");
+		Cmd.AddClientCmdCanExecuteVar("overview_names");
+		Cmd.AddClientCmdCanExecuteVar("overview_tracks");
+		Cmd.AddClientCmdCanExecuteVar("overview_locked");
+		Cmd.AddClientCmdCanExecuteVar("overview_alpha");
+		Cmd.AddClientCmdCanExecuteVar("playgamesound");
 	}
 
-	private void InitRecvTableMgr() {
+	private static void InitRecvTableMgr() {
 		RecvTable?[] recvTables = new RecvTable[MAX_DATATABLES];
 		int nRecvTables = 0;
 		for (ClientClass? cur = GetAllClasses(); cur != null; cur = cur.Next) {
@@ -1126,12 +1112,12 @@ public class ClientDLL(IServiceProvider services
 			recvTables[nRecvTables++] = cur.RecvTable;
 		}
 #if !SWDS
-		RecvTable.Init(recvTables.AsSpan()[..nRecvTables]!); // << ! is acceptable here; anything beyond recvTables is null, anything before it shouldnt be
+		EngineRecvTable.Init(recvTables.AsSpan()[..nRecvTables]!); // << ! is acceptable here; anything beyond recvTables is null, anything before it shouldnt be
 																												 // (and if something is null before that point something else is already horribly broken)
 #endif
 	}
 
-	public void Update() {
+	public static void Update() {
 		if (sv.IsDedicated())
 			return;
 
@@ -1141,17 +1127,17 @@ public class ClientDLL(IServiceProvider services
 		g_ClientDLL.HudUpdate(true);
 	}
 
-	public void ProcessInput() => g_ClientDLL?.HudProcessInput(cl.IsConnected());
+	public static void ProcessInput() => g_ClientDLL?.HudProcessInput(cl.IsConnected());
 
 	public static void FrameStageNotify(ClientFrameStage stage) {
 		g_ClientDLL?.FrameStageNotify(stage);
 	}
 
-	public ClientClass? GetAllClasses() {
+	public static ClientClass? GetAllClasses() {
 		return g_ClientDLL != null ? g_ClientDLL.GetAllClasses() : ClientClass.Head;
 	}
 
-	internal void Shutdown() {
+	internal static void Shutdown() {
 		g_ClientDLL?.Shutdown();
 	}
 }

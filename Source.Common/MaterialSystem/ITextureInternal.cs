@@ -27,6 +27,7 @@ public interface ITextureInternal : ITexture
 	void Bind(Sampler sampler, int frame);
 	int GetTextureHandle(int frame, int textureChannel = 0);
 	void OnRestore();
+	int GetReferenceCount();
 	void SetFilteringAndClampingMode(bool onlyLodValues = false);
 	void Precache();
 	bool SetRenderTarget(int rt, ITexture? depthTexture = null);
@@ -55,6 +56,7 @@ file sealed class EnvCubemapSentinel : ITextureInternal
 	public void SetTextureRegenerator(ITextureRegenerator textureRegen) => throw new NotSupportedException();
 	public void IncrementReferenceCount() => throw new NotSupportedException();
 	public void DecrementReferenceCount() => throw new NotSupportedException();
+	public int GetReferenceCount() => throw new NotSupportedException();
 	public void DeleteIfUnreferenced() => throw new NotSupportedException();
 	public void Download(Rectangle rect = default, int additionalCreationFlags = 0) => throw new NotSupportedException();
 	public void CopyFrameBufferToMe(int renderTargetID = 0, Rectangle? srcRect = null, Rectangle? dstRect = null) => throw new NotSupportedException();

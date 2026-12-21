@@ -402,7 +402,7 @@ public static class GLRSurf
 			IMesh mesh = renderContext.GetDynamicMesh();
 			MeshBuilder meshBuilder = new();
 			meshBuilder.Begin(mesh, MaterialPrimitiveType.Polygon, ModelLoader.MSurf_VertCount(ref surface));
-			MatSys.BuildMSurfaceVertexArrays(host_state!.WorldBrush!, ref surface, IMaterialSystem.OVERBRIGHT, ref meshBuilder);
+			MatSysInterface.BuildMSurfaceVertexArrays(host_state!.WorldBrush!, ref surface, IMaterialSystem.OVERBRIGHT, ref meshBuilder);
 			meshBuilder.End();
 			mesh.Draw();
 			return;
@@ -428,8 +428,8 @@ public static class GLRSurf
 						return;
 				}
 				Assert(current.IndexCount != 0);
-				MatSys.BuildMSurfacePrimVerts(current.Type, host_state.WorldBrush, ref current, ref meshBuilder, ref surface);
-				MatSys.BuildMSurfacePrimIndices(current.Type, host_state.WorldBrush, ref current, ref meshBuilder);
+				MatSysInterface.BuildMSurfacePrimVerts(current.Type, host_state.WorldBrush, ref current, ref meshBuilder, ref surface);
+				MatSysInterface.BuildMSurfacePrimIndices(current.Type, host_state.WorldBrush, ref current, ref meshBuilder);
 				meshBuilder.End();
 				mesh.Draw();
 			}
@@ -438,7 +438,7 @@ public static class GLRSurf
 			IMesh mesh = renderContext.GetDynamicMesh();
 			MeshBuilder meshBuilder = new();
 			meshBuilder.Begin(mesh, MaterialPrimitiveType.Triangles, ModelLoader.MSurf_VertCount(ref surface), prim.IndexCount);
-			MatSys.BuildMSurfaceVertexArrays(host_state.WorldBrush, ref surface, IMaterialSystem.OVERBRIGHT, ref meshBuilder);
+			MatSysInterface.BuildMSurfaceVertexArrays(host_state.WorldBrush, ref surface, IMaterialSystem.OVERBRIGHT, ref meshBuilder);
 			for (int primIndex = 0; primIndex < prim.IndexCount; primIndex++)
 				meshBuilder.FastIndex(host_state.WorldBrush.PrimIndices![prim.FirstIndex + primIndex]);
 			meshBuilder.End();
@@ -485,7 +485,7 @@ public static class GLRSurf
 			ref SurfaceSortGroup groupBase = ref groupList[listIndex];
 			ref BSPMSurface2 surfIDBase = ref sortList.GetSurfaceAtHead(in groupBase);
 			int sortIDBase = ModelLoader.MSurf_MaterialSortID(ref surfIDBase);
-			IMesh pBuildMesh = renderContext.GetDynamicMesh(false, MatSys.WorldStaticMeshes[sortIDBase]);
+			IMesh pBuildMesh = renderContext.GetDynamicMesh(false, MatSysInterface.WorldStaticMeshes[sortIDBase]);
 			MeshBuilder meshBuilder = new();
 			meshBuilder.Begin(pBuildMesh, MaterialPrimitiveType.Triangles, 0, nMaxIndices);
 			IMesh? lastMesh = null;
@@ -514,9 +514,9 @@ public static class GLRSurf
 
 				int sortID = ModelLoader.MSurf_MaterialSortID(ref surfID);
 
-				if (!ReferenceEquals(MatSys.WorldStaticMeshes[sortID], lastMesh)) {
+				if (!ReferenceEquals(MatSysInterface.WorldStaticMeshes[sortID], lastMesh)) {
 					if (meshListCount < MAX_VERTEX_FORMAT_CHANGES - 1) {
-						lastMesh = MatSys.WorldStaticMeshes[sortID];
+						lastMesh = MatSysInterface.WorldStaticMeshes[sortID];
 						Assert(lastMesh != null);
 						meshList[meshListCount++] = new VertexFormatList { NumBatches = 0, FirstBatch = (ushort)batchList.Count, Mesh = lastMesh, MeshOrder = RuntimeHelpers.GetHashCode(lastMesh) };
 						meshIndex = meshListCount - 1;
@@ -568,13 +568,13 @@ public static class GLRSurf
 			Span<BatchList> batchL = batchList.AsSpan();
 			for (int m = 0; m < meshTotal; m++) {
 				ref VertexFormatList mesh = ref meshList[meshMap[m]];
-				IMaterial? pBindMaterial = MatSys.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref ModelLoader.SurfaceHandleFromIndex(batchL[mesh.FirstBatch].SurfID))].Material;
+				IMaterial? pBindMaterial = MatSysInterface.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref ModelLoader.SurfaceHandleFromIndex(batchL[mesh.FirstBatch].SurfID))].Material;
 				Assert(mesh.Mesh != null);
 				renderContext.BindBatch(mesh.Mesh!, pBindMaterial);
 
 				for (int b = 0; b < mesh.NumBatches; b++) {
 					ref BatchList batch = ref batchL[b + mesh.FirstBatch];
-					IMaterial pDrawMaterial = MatSys.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref ModelLoader.SurfaceHandleFromIndex(batch.SurfID))].Material!;
+					IMaterial pDrawMaterial = MatSysInterface.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref ModelLoader.SurfaceHandleFromIndex(batch.SurfID))].Material!;
 
 					if (shadowDepth) {
 						// TODO!!!!!!!!!!
@@ -590,7 +590,7 @@ public static class GLRSurf
 								renderContext.BindLightmapPage(StandardLightmap.White);
 						}
 						else
-							renderContext.BindLightmapPage(MatSys.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref ModelLoader.SurfaceHandleFromIndex(batch.SurfID))].LightmapPageID);
+							renderContext.BindLightmapPage(MatSysInterface.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref ModelLoader.SurfaceHandleFromIndex(batch.SurfID))].LightmapPageID);
 					}
 					renderContext.DrawBatch(batch.FirstIndex, batch.NumIndex);
 				}
@@ -626,7 +626,7 @@ public static class GLRSurf
 		using MatRenderContextPtr renderContext = new(materials);
 
 #if !SWDS
-		renderContext.Bind(MatSys.MaterialWorldWireframe!, null);
+		renderContext.Bind(MatSysInterface.MaterialWorldWireframe!, null);
 #endif
 		IMesh mesh = renderContext.GetDynamicMesh(false);
 		MeshBuilder meshBuilder = new();
@@ -671,9 +671,9 @@ public static class GLRSurf
 					using MatRenderContextPtr renderContext = new(materials);
 #if !SWDS
 					if (wireFrameMode == 2)
-						renderContext.Bind(MatSys.MaterialWorldWireframeZBuffer!, null);
+						renderContext.Bind(MatSysInterface.MaterialWorldWireframeZBuffer!, null);
 					else
-						renderContext.Bind(MatSys.MaterialWorldWireframe!, null);
+						renderContext.Bind(MatSysInterface.MaterialWorldWireframe!, null);
 #endif
 					for (int i = 0; i < surfaceList.Count; i++) {
 						SurfaceHandle_t surfID = surfaceList[i];
@@ -986,7 +986,7 @@ public static class GLRSurf
 				renderContext.Bind(ModelLoader.MSurf_TexInfo(ref surface).Material!, null);
 
 				if (!skipLight)
-					renderContext.BindLightmapPage(MatSys.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surface)].LightmapPageID);
+					renderContext.BindLightmapPage(MatSysInterface.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surface)].LightmapPageID);
 
 				Shader_DrawSurfaceDynamic(renderContext.Context, surfID, false);
 
@@ -1656,7 +1656,7 @@ public class BrushBatchRender
 			SurfaceHandle_t surfID = surfaceList[i].SurfID;
 			ref BSPMSurface2 surface = ref ModelLoader.SurfaceHandleFromIndex(surfID, model.Brush.Shared);
 			int sortID = ModelLoader.MSurf_MaterialSortID(ref surface);
-			if (!ReferenceEquals(MatSys.WorldStaticMeshes[sortID], lastMesh)) {
+			if (!ReferenceEquals(MatSysInterface.WorldStaticMeshes[sortID], lastMesh)) {
 				tmpMesh[meshCount].FirstBatch = (short)batchCount;
 				tmpMesh[meshCount].BatchCount = 0;
 				lastSortID = -1;
@@ -1671,7 +1671,7 @@ public class BrushBatchRender
 				tmpMesh[meshCount - 1].BatchCount++;
 				batchCount++;
 			}
-			lastMesh = MatSys.WorldStaticMeshes[sortID];
+			lastMesh = MatSysInterface.WorldStaticMeshes[sortID];
 			lastSortID = sortID;
 			tmpBatch[batchCount - 1].SurfaceCount++;
 			int vertCount = ModelLoader.MSurf_VertCount(ref surface);
@@ -1743,11 +1743,11 @@ public class BrushBatchRender
 
 					ModulateMaterial(material!, oldColor);
 					if (!skipLight)
-						renderContext.BindLightmapPage(MatSys.MaterialSortInfoArray![batch.SortID].LightmapPageID);
+						renderContext.BindLightmapPage(MatSysInterface.MaterialSortInfoArray![batch.SortID].LightmapPageID);
 				}
 
 				renderContext.Bind(material!, proxyData);
-				IMesh pBuildMesh = renderContext.GetDynamicMesh(false, MatSys.WorldStaticMeshes[batch.SortID]);
+				IMesh pBuildMesh = renderContext.GetDynamicMesh(false, MatSysInterface.WorldStaticMeshes[batch.SortID]);
 				meshBuilder.Begin(pBuildMesh, MaterialPrimitiveType.Triangles, 0, batch.IndexCount);
 
 				for (; k < batch.SurfaceCount; k++) {
@@ -1954,10 +1954,10 @@ public class BrushBatchRender
 				ModulateMaterial(material, oldColor);
 
 				if (!skipLight)
-					renderContext.BindLightmapPage(MatSys.MaterialSortInfoArray![batch.SortID].LightmapPageID);
+					renderContext.BindLightmapPage(MatSysInterface.MaterialSortInfoArray![batch.SortID].LightmapPageID);
 				renderContext.Bind(material, proxyData);
 
-				IMesh buildMesh = renderContext.GetDynamicMesh(false, MatSys.WorldStaticMeshes[batch.SortID]);
+				IMesh buildMesh = renderContext.GetDynamicMesh(false, MatSysInterface.WorldStaticMeshes[batch.SortID]);
 				meshBuilder.Begin(buildMesh, MaterialPrimitiveType.Triangles, 0, batch.IndexCount);
 
 				for (int k = 0; k < batch.SurfaceCount; k++) {
@@ -2018,7 +2018,7 @@ public class BrushBatchRender
 		using MatRenderContextPtr renderContext = new(materials);
 
 #if !SWDS
-		renderContext.Bind(MatSys.MaterialShadowBuild!, renderable);
+		renderContext.Bind(MatSysInterface.MaterialShadowBuild!, renderable);
 #endif
 
 		SurfaceHandle_t surfID = model!.Brush.FirstModelSurface;

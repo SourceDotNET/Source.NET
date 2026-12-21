@@ -29,9 +29,6 @@ public enum ServerState
 public abstract class BaseServer : IServer
 {
 
-	protected readonly Net Net = Singleton<Net>();
-	protected readonly Host Host = Singleton<Host>();
-	protected readonly Filter Filter = Singleton<Filter>();
 	protected readonly FrameSnapshotManager framesnapshotmanager = Singleton<FrameSnapshotManager>();
 	internal static readonly ConVar sv_region = new("sv_region", "-1", FCvar.None, "The region of the world to report this server in.");
 	internal static readonly ConVar sv_instancebaselines = new("sv_instancebaselines", "1", FCvar.DevelopmentOnly, "Enable instanced baselines. Saves network overhead.");

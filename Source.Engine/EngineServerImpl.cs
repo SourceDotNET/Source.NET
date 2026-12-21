@@ -21,7 +21,7 @@ using System.Runtime.Intrinsics.X86;
 
 namespace Source.Engine;
 
-internal class EngineServer(Cbuf Cbuf, Host Host) : IEngineServer
+internal class EngineServer : IEngineServer
 {
 	public void AddOriginToPVS(in Vector3 origin) => SV.AddOriginToPVS(origin);
 
@@ -143,7 +143,7 @@ internal class EngineServer(Cbuf Cbuf, Host Host) : IEngineServer
 			return;
 		}
 
-		cbuf.AddText(cmd);
+		Cbuf.AddText(cmd);
 	}
 
 	public void ChangeTeam(ReadOnlySpan<char> pTeamName) {

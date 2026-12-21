@@ -149,6 +149,7 @@ public partial class
 		return false;
 	}
 
-	public void SetBloodColor(BloodColor color) => BloodColor = color;
+	public void SetBloodColor(BloodColor color) => bloodColor = color;
+	public override BloodColor BloodColor() => bloodColor;
 }
 #endif

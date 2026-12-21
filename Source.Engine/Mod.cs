@@ -16,7 +16,6 @@ public class Mod(bool serverOnly, IEngineAPI engineAPI)
 		ModResult res = ModResult.RunOK;
 		IEngine eng = engineAPI.GetRequiredService<IEngine>();
 		var host_parms = engineAPI.GetRequiredService<EngineParms>();
-		SV SV = engineAPI.GetRequiredService<SV>();
 		ISceneFileCache scenefilecache = engineAPI.GetRequiredService<ISceneFileCache>();
 
 		scenefilecache.Init();

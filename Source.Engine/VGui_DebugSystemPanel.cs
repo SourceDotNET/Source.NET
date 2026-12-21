@@ -27,7 +27,7 @@ class DebugCommandButton : Button
 	}
 
 	public override void OnCommand(ReadOnlySpan<char> command) {
-		cbuf.AddText(command.ToString() + "\n");
+		Cbuf.AddText(command.ToString() + "\n");
 	}
 
 	public override void OnTick() { }
@@ -47,7 +47,7 @@ class DebugCommandCheckbox : CheckButton
 		if (Var == null)
 			return;
 
-		cbuf.AddText($"{Var.GetName()} {Var.GetInt()}\n");
+		Cbuf.AddText($"{Var.GetName()} {Var.GetInt()}\n");
 	}
 }
 
@@ -248,6 +248,6 @@ class DebugSystemPanel : Panel
 	private void OnToggleDebugPanel() => OptionsPanel?.SetVisible(!OptionsPanel.IsVisible());
 
 	[UiCommand("quit")]
-	private void OnQuit() => cbuf.AddText("quit\n");
+	private void OnQuit() => Cbuf.AddText("quit\n");
 }
 #endif

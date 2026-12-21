@@ -1099,6 +1099,10 @@ public class Material : IMaterialInternal
 
 	}
 
+	public void ClearContextData(){
+		ShaderRenderState.ClearContextData();
+	}
+
 	public bool IsRealTimeVersion() {
 		return true;
 	}

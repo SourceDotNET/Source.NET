@@ -7,6 +7,13 @@ namespace Game.Server;
 [LinkEntityToClass("func_breakable")]
 public class Breakable : BaseEntity, IBreakableWithPropData
 {
+	public const int SF_BREAK_TRIGGER_ONLY = 0x0001;
+	public const int SF_BREAK_TOUCH = 0x0002;
+	public const int SF_BREAK_PRESSURE = 0x0004;
+	public const int SF_BREAK_PHYSICS_BREAK_IMMEDIATELY = 0x0200;
+	public const int SF_BREAK_DONT_TAKE_PHYSICS_DAMAGE = 0x0400;
+	public const int SF_BREAK_NO_BULLET_PENETRATION = 0x0800;
+
 	// todo: SetHealth/AddHealth/RemoveHealth inputs, they need UpdateHealth, OnHealthChanged and Break ported first
 	public void SetDmgModBullet(float dmgMod) => DmgModBullet = dmgMod;
 	public void SetDmgModClub(float dmgMod) => DmgModClub = dmgMod;

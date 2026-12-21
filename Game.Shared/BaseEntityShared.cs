@@ -53,6 +53,7 @@ using FIELD = Source.FIELD<BaseEntity>;
 using System.Runtime.CompilerServices;
 
 using Source.Common.Commands;
+using Source.Common.Engine;
 using Source.Common.Formats.BSP;
 using Source.Common.Physics;
 
@@ -71,6 +72,32 @@ public static class BaseEntityConstants
 
 	public const int NUM_PARENTATTACHMENT_BITS = 8; // < gmod increased 6 . 8
 	public const int VPHYSICS_MAX_OBJECT_LIST_COUNT = 1024;
+
+	public static void SpawnBlood(Vector3 spot, in Vector3 dir, BloodColor bloodColor, float damage) {
+		Util.BloodDrips(spot, dir, bloodColor, (int)damage);
+	}
+}
+
+public struct BulletsTraceFilter(CollisionGroup collisionGroup) : ITraceFilter
+{
+	public TraceFilterSimpleList SimpleList = new(collisionGroup);
+
+	public void SetPassEntity(IHandleEntity? passEntity) => SimpleList.Simple.PassEntity = passEntity;
+	public void AddEntityToIgnore(IHandleEntity? entity) => SimpleList.AddEntityToIgnore(entity);
+
+	public bool ShouldHitEntity(IHandleEntity handleEntity, Contents contentsMask) {
+#if GAME_DLL
+		if (SimpleList.PassEntities.Count != 0) {
+			BaseEntity? entity = EntityFromEntityHandle(handleEntity);
+			BaseEntity? passEntity = EntityFromEntityHandle(SimpleList.PassEntities[0]);
+			if (entity != null && passEntity != null && entity.GetOwnerEntity() == passEntity &&
+				passEntity.IsSolidFlagSet(SolidFlags.NotSolid) && passEntity.IsSolidFlagSet(SolidFlags.CustomBoxTest) &&
+				passEntity.IsSolidFlagSet(SolidFlags.CustomRayTest))
+				return false;
+		}
+#endif
+		return SimpleList.ShouldHitEntity(handleEntity, contentsMask);
+	}
 }
 
 [Flags]
@@ -115,7 +142,448 @@ public partial class
 
 	static int FireBullets__tracerCount;
 	public virtual void FireBullets(in FireBulletsInfo info) {
-		// todo
+		Trace tr = default;
+		AmmoDef ammoDef = GetAmmoDef();
+		DamageType damageType = ammoDef.DamageType(info.AmmoType);
+		AmmoFlags ammoFlags = ammoDef.Flags(info.AmmoType);
+
+#if HL2MP && GAME_DLL
+		bool doServerEffects = false;
+#else
+		bool doServerEffects = true;
+#endif
+
+		int playerDamage = info.PlayerDamage;
+		if (playerDamage == 0) {
+			if ((ammoFlags & AmmoFlags.InterpretPlrDamageAsDamageToPlayer) != 0)
+				playerDamage = ammoDef.PlrDamage(info.AmmoType);
+		}
+
+		BaseEntity attacker = info.Attacker ?? this;
+
+		if (g_MultiDamage.GetTarget() != null)
+			ApplyMultiDamage();
+
+		ClearMultiDamage();
+		g_MultiDamage.TakeDamageInfo.SetDamageType(damageType | DamageType.NeverGib);
+
+		Vector3 vecDir;
+		Vector3 vecEnd;
+
+		BulletsTraceFilter traceFilter = new(Source.CollisionGroup.None);
+		traceFilter.SetPassEntity(this);
+		traceFilter.AddEntityToIgnore(info.AdditionalIgnoreEnt);
+
+#if HL2_EPISODIC && GAME_DLL
+		if (MyCombatCharacterPointer() != null && MyCombatCharacterPointer()!.IsInAVehicle())
+			traceFilter.AddEntityToIgnore(MyCombatCharacterPointer()!.GetVehicleEntity());
+#endif
+
+		bool underwaterBullets = ShouldDrawUnderwaterBulletBubbles();
+		bool startedInWater = false;
+		if (underwaterBullets)
+			startedInWater = (enginetrace.GetPointContents(info.Src, out _) & (Contents.Water | Contents.Slime)) != 0;
+
+		int seed = 0;
+		if (IsPlayer())
+			seed = GetPredictionRandomSeed() & 255;
+
+#if HL2MP && GAME_DLL
+		int effectSeed = seed;
+#endif
+
+		ShotManipulator manipulator = new(info.DirShooting);
+
+		bool doImpacts = false;
+		bool doTracers = false;
+
+		float cumulativeDamage = 0.0f;
+
+		for (int shot = 0; shot < info.Shots; shot++) {
+			bool hitWater = false;
+			bool hitGlass = false;
+
+			if (IsPlayer())
+				RandomSeed(seed);
+
+			if (shot == 0 && info.Shots > 1 && (info.Flags & FireBulletsFlags.FirstShotAccurate) != 0)
+				vecDir = manipulator.GetShotDirection();
+			else
+				vecDir = manipulator.ApplySpread(info.Spread);
+
+			vecEnd = info.Src + vecDir * info.Distance;
+
+			if (IsPlayer() && info.Shots > 1 && (shot % 2) != 0)
+				Util.TraceHull(info.Src, vecEnd, new Vector3(-3, -3, -3), new Vector3(3, 3, 3), Mask.Shot, ref traceFilter, out tr);
+			else
+				Util.TraceLine(info.Src, vecEnd, Mask.Shot, ref traceFilter, out tr);
+
+			if (tr.StartSolid) {
+				tr.EndPos = tr.StartPos;
+				tr.Fraction = 0.0f;
+			}
+
+#if GAME_DLL
+			if (ai_debug_shoot_positions.GetBool())
+				DebugOverlay.Line(info.Src, vecEnd, 255, 255, 255, false, .1f);
+#endif
+
+			if (startedInWater) {
+#if GAME_DLL
+				CreateBubbleTrailTracer(info.Src, tr.EndPos, vecDir);
+#endif
+				hitWater = true;
+			}
+
+			TakeDamageInfo triggerInfo = new(attacker, attacker, info.Damage, damageType);
+			CalculateBulletDamageForce(ref triggerInfo, info.AmmoType, vecDir, tr.EndPos, 1.0f);
+			triggerInfo.ScaleDamageForce(info.DamageForceScale);
+			triggerInfo.SetAmmoType(info.AmmoType);
+#if GAME_DLL
+			TraceAttackToTriggers(triggerInfo, tr.StartPos, tr.EndPos, vecDir);
+#endif
+
+			if (info.AmmoType == -1) {
+				DevMsg("ERROR: Undefined ammo type!\n");
+				return;
+			}
+
+			Vector3 tracerDest = tr.EndPos;
+
+			if (tr.Fraction != 1.0f) {
+#if GAME_DLL
+				UpdateShotStatistics(ref tr);
+
+				SoundEntChannel soundEntChannel = (info.Flags & FireBulletsFlags.TemporaryDangerSound) != 0 ? SoundEntChannel.BulletImpact : SoundEntChannel.Unspecified;
+
+				SoundEnt.InsertSound(SoundInstanceType.BulletImpact, tr.EndPos, 200, 0.5f, this, soundEntChannel);
+#endif
+
+				if (!hitWater && (enginetrace.GetPointContents(tr.EndPos, out _) & (Contents.Water | Contents.Slime)) != 0)
+					hitWater = HandleShotImpactingWater(info, vecEnd, ref traceFilter, ref tracerDest);
+
+				float actualDamage = info.Damage;
+
+				if (playerDamage != 0) {
+					if (tr.Ent!.IsPlayer())
+						actualDamage = playerDamage;
+#if GAME_DLL
+					else if (tr.Ent!.GetServerVehicle() != null) {
+						if (tr.Ent!.GetServerVehicle()!.GetPassenger() != null && tr.Ent!.GetServerVehicle()!.GetPassenger()!.IsPlayer())
+							actualDamage = playerDamage;
+					}
+#endif
+				}
+
+				DamageType actualDamageType = damageType;
+				if (actualDamage == 0.0f)
+					actualDamage = g_pGameRules.GetAmmoDamage(attacker, tr.Ent, info.AmmoType);
+				else
+					actualDamageType = damageType | ((actualDamage > 16) ? DamageType.AlwaysGib : DamageType.NeverGib);
+
+				if (!hitWater || (info.Flags & FireBulletsFlags.DontHitUnderwater) == 0) {
+					TakeDamageInfo dmgInfo = new(this, attacker, actualDamage, actualDamageType);
+					ModifyFireBulletsDamage(ref dmgInfo);
+					CalculateBulletDamageForce(ref dmgInfo, info.AmmoType, vecDir, tr.EndPos, 1.0f);
+					dmgInfo.ScaleDamageForce(info.DamageForceScale);
+					dmgInfo.SetAmmoType(info.AmmoType);
+					tr.Ent!.DispatchTraceAttack(dmgInfo, vecDir, ref tr);
+
+					if (ToBaseCombatCharacter(tr.Ent) != null)
+						cumulativeDamage += dmgInfo.GetDamage();
+
+					if (startedInWater || !hitWater || (info.Flags & FireBulletsFlags.AllowWaterSurfaceImpacts) != 0) {
+						if (doServerEffects)
+							DoImpactEffect(ref tr, damageType);
+						else
+							doImpacts = true;
+					}
+					else {
+						EffectData data = new();
+						data.Start = tr.StartPos;
+						data.Origin = tr.EndPos;
+						data.DamageType = (int)damageType;
+
+						DispatchEffect("RagdollImpact", data);
+					}
+
+#if GAME_DLL
+					if ((ammoFlags & AmmoFlags.ForceDropIfCarried) != 0)
+						Pickup.ForcePlayerToDropThisObject(tr.Ent);
+#endif
+				}
+			}
+
+			if (tr.Ent != null) {
+#if GAME_DLL
+				SurfaceData_ptr? psurf = physprops.GetSurfaceData(tr.Surface.SurfaceProps);
+				if (psurf != null && (CharTex)psurf.Game.Material == CharTex.Glass && tr.Ent.ClassMatches("func_breakable")) {
+					if (!tr.Ent.HasSpawnFlags(Breakable.SF_BREAK_NO_BULLET_PENETRATION))
+						hitGlass = true;
+				}
+#endif
+			}
+
+			if (info.TracerFreq != 0 && (FireBullets__tracerCount++ % info.TracerFreq) == 0 && !hitGlass) {
+				if (doServerEffects) {
+					ComputeTracerStartPosition(info.Src, out Vector3 tracerSrc);
+
+					Trace tracer = tr;
+					tracer.EndPos = tracerDest;
+
+					MakeTracer(tracerSrc, tracer, ammoDef.TracerType(info.AmmoType));
+				}
+				else
+					doTracers = true;
+			}
+
+#if GAME_DLL
+			if (hitGlass)
+				HandleShotImpactingGlass(info, ref tr, vecDir, ref traceFilter);
+#endif
+
+			seed++;
+		}
+
+#if HL2MP && GAME_DLL
+		if (!doServerEffects)
+			TE_HL2MPFireBullets(EntIndex(), tr.StartPos, info.DirShooting, info.AmmoType, effectSeed, info.Shots, info.Spread.X, info.Spread.Y, doTracers, doImpacts);
+#endif
+
+#if GAME_DLL
+		ApplyMultiDamage();
+#endif
+	}
+
+	public bool ShouldDrawUnderwaterBulletBubbles() {
+#if HL2_DLL && GAME_DLL
+		BaseEntity? player = (gpGlobals.MaxClients == 1) ? Util.GetLocalPlayer() : null;
+		return player != null && player.GetWaterLevel() == Shared.WaterLevel.Eyes;
+#else
+		return false;
+#endif
+	}
+
+	public bool IsStandable() {
+		if ((GetSolidFlags() & SolidFlags.NotStandable) != 0)
+			return false;
+
+		if (GetSolid() == SolidType.BSP || GetSolid() == SolidType.VPhysics || GetSolid() == SolidType.BBox)
+			return true;
+
+		return IsBSPModel();
+	}
+
+	public bool IsBSPModel() {
+		if (GetSolid() == SolidType.BSP)
+			return true;
+
+		Model? model = modelinfo.GetModel(GetModelIndex());
+		if (GetSolid() == SolidType.VPhysics && modelinfo.GetModelType(model) == ModelType.Brush)
+			return true;
+
+		return false;
+	}
+
+	public virtual bool ShouldDrawWaterImpacts() => true;
+	public virtual void ModifyFireBulletsDamage(ref TakeDamageInfo dmgInfo) { }
+
+	public bool HandleShotImpactingWater<IF>(in FireBulletsInfo info, in Vector3 vecEnd, ref IF traceFilter, ref Vector3 tracerDest) where IF : struct, ITraceFilter {
+		Util.TraceLine(info.Src, vecEnd, Mask.Shot | (Mask)(Contents.Water | Contents.Slime), ref traceFilter, out Trace waterTrace);
+
+		if ((enginetrace.GetPointContents(waterTrace.EndPos - new Vector3(0, 0, 0.1f), out _) & (Contents.Water | Contents.Slime)) == 0)
+			return false;
+
+		if (ShouldDrawWaterImpacts()) {
+			int minSplashSize = GetAmmoDef().MinSplashSize(info.AmmoType);
+			int maxSplashSize = GetAmmoDef().MaxSplashSize(info.AmmoType);
+
+			EffectData data = new();
+			data.Origin = waterTrace.EndPos;
+			data.Normal = waterTrace.Plane.Normal;
+			data.Scale = random.RandomFloat(minSplashSize * 1.0f, maxSplashSize * 1.0f);
+			if ((waterTrace.Contents & Contents.Slime) != 0)
+				data.Flags |= (int)WaterSplashFlags.InSlime;
+
+			DispatchEffect("gunshotsplash", data);
+		}
+
+#if GAME_DLL
+		if (ShouldDrawUnderwaterBulletBubbles()) {
+			WaterBullet? waterBullet = (WaterBullet?)CreateEntityByName("waterbullet");
+			if (waterBullet != null) {
+				waterBullet.Spawn(waterTrace.EndPos, info.DirShooting);
+
+				EffectData tracerData = new();
+				tracerData.Start = waterTrace.EndPos;
+				tracerData.Origin = waterTrace.EndPos + info.DirShooting * 400.0f;
+				tracerData.Flags = (int)TracerType.WaterBullet;
+				DispatchEffect("TracerSound", tracerData);
+			}
+		}
+#endif
+
+		tracerDest = waterTrace.EndPos;
+		return true;
+	}
+
+	public virtual void TraceAttack(in TakeDamageInfo info, in Vector3 dir, ref Trace ptr, ref DmgAccumulator accumulator) {
+		Vector3 origin = ptr.EndPos - dir * 4;
+
+		if (m_takedamage != 0) {
+#if GAME_DLL
+			if (!Unsafe.IsNullRef(ref accumulator))
+				accumulator.AccumulateMultiDamage(info, this);
+			else
+#endif
+				AddMultiDamage(info, this);
+
+			BloodColor blood = BloodColor();
+
+			if (blood != Shared.BloodColor.DontBleed) {
+				SpawnBlood(origin, dir, blood, info.GetDamage());
+				TraceBleed(info.GetDamage(), dir, ref ptr, info.GetDamageType());
+			}
+		}
+	}
+
+	public virtual void DoImpactEffect(ref Trace tr, DamageType damageType) {
+		Util.ImpactTrace(ref tr, damageType);
+	}
+
+	public void ComputeTracerStartPosition(in Vector3 shotSrc, out Vector3 tracerStart) {
+#if !HL2MP
+		if (g_pGameRules.IsMultiplayer()) {
+			tracerStart = new Vector3(999, 999, 999);
+			return;
+		}
+#endif
+
+		if (IsPlayer()) {
+			BasePlayer player = ToBasePlayer(this)!;
+			player.EyeVectors(out Vector3 forward, out Vector3 right);
+			tracerStart = shotSrc + new Vector3(0, 0, -4) + right * 2 + forward * 16;
+		}
+		else {
+			tracerStart = shotSrc;
+
+			BaseCombatCharacter? bcc = MyCombatCharacterPointer();
+			if (bcc != null) {
+				BaseCombatWeapon? weapon = bcc.GetActiveWeapon();
+
+				if (weapon != null) {
+					if (weapon.GetAttachment(1, out Vector3 muzzle, out QAngle _))
+						tracerStart = muzzle;
+				}
+			}
+		}
+	}
+
+	public virtual void MakeTracer(in Vector3 tracerSrc, in Trace tr, AmmoTracer tracerType) {
+		ReadOnlySpan<char> tracerName = GetTracerType();
+
+		Vector3 newSrc = tracerSrc;
+
+		int attachment = GetTracerAttachment();
+
+		switch (tracerType) {
+			case AmmoTracer.Line:
+				Util.Tracer(newSrc, tr.EndPos, EntIndex(), attachment, 0.0f, false, tracerName);
+				break;
+
+			case AmmoTracer.LineAndWhiz:
+				Util.Tracer(newSrc, tr.EndPos, EntIndex(), attachment, 0.0f, true, tracerName);
+				break;
+		}
+	}
+
+	public virtual int GetTracerAttachment() {
+		int attachment = TRACER_DONT_USE_ATTACHMENT;
+
+		if (g_pGameRules.IsMultiplayer())
+			attachment = 1;
+
+		return attachment;
+	}
+
+	public virtual BloodColor BloodColor() => Shared.BloodColor.DontBleed;
+
+	public void TraceBleed(float damage, in Vector3 dir, ref Trace ptr, DamageType bitsDamageType) {
+		if (BloodColor() == Shared.BloodColor.DontBleed || BloodColor() == Shared.BloodColor.Mech)
+			return;
+
+		if (damage == 0)
+			return;
+
+		if ((bitsDamageType & (DamageType.Crush | DamageType.Bullet | DamageType.Slash | DamageType.Blast | DamageType.Club | DamageType.Airboat)) == 0)
+			return;
+
+		float noise;
+		int count;
+
+#if GAME_DLL
+		if (!IsAlive()) {
+			if (GetMaxHealth() <= 0)
+				return;
+			else
+				MaxHealth -= 1;
+		}
+#endif
+
+		if (damage < 10) {
+			noise = 0.1f;
+			count = 1;
+		}
+		else if (damage < 25) {
+			noise = 0.2f;
+			count = 2;
+		}
+		else {
+			noise = 0.3f;
+			count = 4;
+		}
+
+		float traceDist = (bitsDamageType & DamageType.Airboat) != 0 ? 384.0f : 172.0f;
+		for (int i = 0; i < count; i++) {
+			Vector3 traceDir = dir * -1;
+
+			traceDir.X += random.RandomFloat(-noise, noise);
+			traceDir.Y += random.RandomFloat(-noise, noise);
+			traceDir.Z += random.RandomFloat(-noise, noise);
+
+			Util.TraceLine(ptr.EndPos, ptr.EndPos + traceDir * -traceDist, Mask.SolidBrushOnly & ~(Mask)Contents.Grate, this, Source.CollisionGroup.None, out Trace bloodtr);
+
+			if (bloodtr.Fraction != 1.0f)
+				Util.BloodDecalTrace(ref bloodtr, BloodColor());
+		}
+	}
+
+	public virtual ReadOnlySpan<char> GetTracerType() => default;
+
+	public virtual void DecalTrace(ref Trace trace, ReadOnlySpan<char> decalName) {
+	}
+
+	public virtual void ImpactTrace(ref Trace trace, DamageType damageType, ReadOnlySpan<char> customImpactName = default) {
+		Assert(trace.Ent != null);
+
+		BaseEntity entity = trace.Ent!;
+
+		EffectData data = new();
+		data.Origin = trace.EndPos;
+		data.Start = trace.StartPos;
+		data.SurfaceProp = (short)trace.Surface.SurfaceProps;
+		data.DamageType = (int)damageType;
+		data.HitBox = trace.HitBox;
+#if CLIENT_DLL
+		data.Entity = cl_entitylist.EntIndexToHandle(entity.EntIndex());
+#else
+		data.EntIndex = entity.EntIndex();
+#endif
+
+		if (customImpactName.IsEmpty)
+			DispatchEffect("Impact", data);
+		else
+			DispatchEffect(customImpactName, data);
 	}
 	public virtual Vector3 EyePosition() => GetAbsOrigin() + GetViewOffset();
 	public virtual ref readonly QAngle EyeAngles() => ref GetAbsAngles();
@@ -220,7 +688,12 @@ public partial class
 	}
 
 	public void DispatchTraceAttack(in TakeDamageInfo info, in Vector3 dir, ref Trace ptr, ref DmgAccumulator accumulator) {
+#if GAME_DLL
+		if (!PassesDamageFilter(info))
+			return;
+#endif
 
+		TraceAttack(info, dir, ref ptr, ref accumulator);
 	}
 	public void DispatchTraceAttack(in TakeDamageInfo info, in Vector3 dir, ref Trace ptr)
 		=> DispatchTraceAttack(in info, in dir, ref ptr, ref Unsafe.NullRef<DmgAccumulator>());
@@ -713,7 +1186,21 @@ public partial class
 	}
 
 	public void StopFollowingEntity() {
+#if CLIENT_DLL
+		Assert(IsFollowingEntity());
+#else
+		if (!IsFollowingEntity())
+			return;
+#endif
 
+		SetParent(null);
+		RemoveEffects(EntityEffects.BoneMerge);
+		RemoveSolidFlags(SolidFlags.NotSolid);
+		SetMoveType(Source.MoveType.None);
+
+#if GAME_DLL
+		CollisionRulesChanged();
+#endif
 	}
 
 	public EntityFlags GetFlags() => (EntityFlags)flags;
@@ -728,7 +1215,20 @@ public partial class
 		}
 	}
 
-	public void CollisionRulesChanged() { } // TODO
+	IPhysicsObject[] CollisionRulesChanged_list = new IPhysicsObject[VPHYSICS_MAX_OBJECT_LIST_COUNT];
+	public void CollisionRulesChanged() {
+		if (VPhysicsGetObject() != null) {
+			if (PhysIsInCallback()) {
+				Warning("Changing collision rules within a callback is likely to cause crashes!\n");
+				Assert(false);
+			}
+			int count = VPhysicsGetObjectList(CollisionRulesChanged_list);
+			for (int i = 0; i < count; i++)
+				CollisionRulesChanged_list[i].RecheckCollisionFilter();
+
+			Array.Clear(CollisionRulesChanged_list);
+		}
+	}
 
 	public void SetSimulatedEveryTick(bool sim) {
 		if (SimulatedEveryTick != sim) {

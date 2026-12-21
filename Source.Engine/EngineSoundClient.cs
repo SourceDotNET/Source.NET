@@ -12,7 +12,7 @@ using static Source.Common.Mathematics.MathLib;
 
 namespace Source.Engine;
 
-public class EngineSoundClient(Sound Sound) : IEngineSound
+public class EngineSoundClient : IEngineSound
 {
 	public void EmitAmbientSound(ReadOnlySpan<char> pSample, float volume, int pitch = 100, int flags = 0, double soundTime = 0) {
 		float delay = 0.0f;

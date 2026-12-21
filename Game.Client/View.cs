@@ -110,11 +110,9 @@ public class ViewRender : IViewRender
 
 	internal readonly IMaterialSystem materials;
 	readonly IServiceProvider services;
-	readonly Render engineRenderer;
-	public ViewRender(IMaterialSystem materials, IServiceProvider services, Render engineRenderer) {
+	public ViewRender(IMaterialSystem materials, IServiceProvider services) {
 		this.materials = materials;
 		this.services = services;
-		this.engineRenderer = engineRenderer;
 		SimpleExecutor = new(this);
 	}
 
@@ -629,7 +627,7 @@ public class ViewRender : IViewRender
 			alphaVar.SetFloatValue(pass.Alpha);
 
 			ITexture texture = RenderTexture.GetFullFrameFrameBufferTexture(0)!;
-			renderUtils.DrawScreenSpaceRectangle(overlayMaterial, 0, 0, view.Width, view.Height,
+			RenderUtils.DrawScreenSpaceRectangle(overlayMaterial, 0, 0, view.Width, view.Height,
 				actualRect.X, actualRect.Y, actualRect.X + actualRect.Width - 1, actualRect.Y + actualRect.Height - 1,
 				texture.GetActualWidth(), texture.GetActualHeight(), null, 1, 1, 0);
 		}
@@ -648,9 +646,6 @@ public class ViewRender : IViewRender
 		// Debugging info goes over the top
 		DebugViewRender.Draw3DDebuggingInfo(in view);
 	}
-
-	static RenderUtils? _renderUtils;
-	static RenderUtils renderUtils => _renderUtils ??= Singleton<RenderUtils>();
 
 	float CheapWaterStartDistance = 0.0f;
 	float CheapWaterEndDistance = 0.1f;

@@ -22,11 +22,11 @@ using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace Source.Common.Networking;
 
-public class Net
+public static class Net
 {
 	const int LOOPBACK_SOCKETS = 2;
-	InlineArray2<Queue<Loopback>> Loopbacks = new();
-	public Net() {
+	static InlineArray2<Queue<Loopback>> Loopbacks = new();
+	static Net() {
 		Loopbacks[0] = [];
 		Loopbacks[1] = [];
 	}
@@ -51,13 +51,13 @@ public class Net
 	internal static readonly ConVar net_maxpacketdrop = new("net_maxpacketdrop", "5000", 0, "Ignore any packets with the sequence number more than this ahead (0 == no limit)");
 
 
-	public readonly NetAddress LocalAdr = new();
+	public static readonly NetAddress LocalAdr = new();
 
 
 
-	public List<VecSplitPacketEntries> SplitPackets = [];
+	public static List<VecSplitPacketEntries> SplitPackets = [];
 
-	public void DiscardStaleSplitPackets(NetSocketType sock) {
+	public static void DiscardStaleSplitPackets(NetSocketType sock) {
 		VecSplitPacketEntries splitPacketEntries = SplitPackets[(int)sock];
 		int i;
 		for (i = splitPacketEntries.Count - 1; i >= 0; i--) {
@@ -80,7 +80,7 @@ public class Net
 		}
 	}
 
-	public SplitPacketEntry? FindOrCreateSplitPacketEntry(NetSocketType sock, NetAddress from) {
+	public static SplitPacketEntry? FindOrCreateSplitPacketEntry(NetSocketType sock, NetAddress from) {
 		VecSplitPacketEntries splitPacketEntries = SplitPackets[(int)sock];
 		int i = 0;
 		int count = splitPacketEntries.Count;
@@ -106,29 +106,29 @@ public class Net
 		return entry;
 	}
 
-	public string DescribeSocket(int sock) {
+	public static string DescribeSocket(int sock) {
 		switch (sock) {
 			case 0: return "cl ";
 			case 1: return "sv ";
 			default: return "?? ";
 		}
 	}
-	public string DescribeSocket(NetSocketType sock) => DescribeSocket((int)sock);
+	public static string DescribeSocket(NetSocketType sock) => DescribeSocket((int)sock);
 
 	public static int Bits2Bytes(int b) {
 		return b + 7 >> 3;
 	}
 	public static TimeUnit_t Time { get; private set; }
 
-	public bool IsMultiplayer() => Multiplayer; // its always going to be true; listen servers don't exist yet (if ever)
+	public static bool IsMultiplayer() => Multiplayer; // its always going to be true; listen servers don't exist yet (if ever)
 
 
-	public readonly List<NetSocket> NetSockets = [];
-	public readonly List<NetPacket> NetPackets = [];
-	public readonly List<NetChannel> NetChannels = [];
-	public readonly Stack<NetScratchBuffer> NetScratchBuffers = [];
+	public static readonly List<NetSocket> NetSockets = [];
+	public static readonly List<NetPacket> NetPackets = [];
+	public static readonly List<NetChannel> NetChannels = [];
+	public static readonly Stack<NetScratchBuffer> NetScratchBuffers = [];
 
-	public NetScratchBuffer ObtainScratchBuffer() {
+	public static NetScratchBuffer ObtainScratchBuffer() {
 		if (NetScratchBuffers.TryPop(out var res))
 			return res;
 
@@ -142,10 +142,10 @@ public class Net
 		bf_write msg = new(buffer, buffer.Length);
 		msg.WriteLong(CONNECTIONLESS_HEADER);
 		msg.WriteString(text, limit: MAX_ROUTABLE_PAYLOAD - 5);
-		Singleton<Net>().SendPacket(null!, sock, adr, msg.GetData(), msg.BytesWritten);
+		Net.SendPacket(null!, sock, adr, msg.GetData(), msg.BytesWritten);
 	}
 
-	public bool StringToAdr(ReadOnlySpan<char> host, [NotNullWhen(true)] out IPEndPoint? ep) {
+	public static bool StringToAdr(ReadOnlySpan<char> host, [NotNullWhen(true)] out IPEndPoint? ep) {
 		host = host.SliceNullTerminatedString();
 		ep = null;
 		if (host.IsEmpty) return false;
@@ -186,7 +186,7 @@ public class Net
 		return true;
 	}
 
-	public NetChannel? CreateNetChannel(
+	public static NetChannel? CreateNetChannel(
 		NetSocketType socket, NetAddress address, string name, INetChannelHandler handler,
 		bool forceNewChannel = false, int protocolVersion = VERSION
 	) {
@@ -197,7 +197,7 @@ public class Net
 			channel.Clear();
 
 		if (channel == null) {
-			channel = new NetChannel(this);
+			channel = new NetChannel();
 			lock (NetChannels) {
 				NetChannels.Add(channel);
 			}
@@ -210,7 +210,7 @@ public class Net
 		return channel;
 	}
 
-	public void RemoveNetChannel(NetChannel netchan, bool delete) {
+	public static void RemoveNetChannel(NetChannel netchan, bool delete) {
 		if (netchan == null) return;
 
 		lock (NetChannels) {
@@ -240,7 +240,7 @@ public class Net
 		}
 	}
 
-	public NetChannel? FindNetChannel(NetSocketType socket, NetAddress address) {
+	public static NetChannel? FindNetChannel(NetSocketType socket, NetAddress address) {
 		lock (NetChannels) {
 			foreach (var chan in NetChannels) {
 				if (socket != chan.Socket)
@@ -255,12 +255,12 @@ public class Net
 		}
 	}
 
-	public bool TryFindNetChannel(NetSocketType socket, NetAddress address, [NotNullWhen(true)] out NetChannel? netchan) {
+	public static bool TryFindNetChannel(NetSocketType socket, NetAddress address, [NotNullWhen(true)] out NetChannel? netchan) {
 		netchan = FindNetChannel(socket, address);
 		return netchan != null;
 	}
 
-	public void ProcessSocket(NetSocketType sock, IConnectionlessPacketHandler handler) {
+	public static void ProcessSocket(NetSocketType sock, IConnectionlessPacketHandler handler) {
 		NetPacket? packet;
 		lock (NetChannels) {
 			int numChannels = NetChannels.Count;
@@ -303,7 +303,7 @@ public class Net
 		NetScratchBuffers.Push(scratch);
 	}
 
-	public bool GetLoopPacket(NetPacket packet) {
+	public static bool GetLoopPacket(NetPacket packet) {
 		if (packet.Source > NetSocketType.Server)
 			return false;
 
@@ -330,12 +330,12 @@ public class Net
 		return LagPacket(true, packet);
 	}
 
-	private int net_error;
-	private void ClearLastError() => net_error = 0;
-	private int GetLastError() => net_error;
-	private bool Errored => net_error > 0;
+	private static int net_error;
+	private static void ClearLastError() => net_error = 0;
+	private static int GetLastError() => net_error;
+	private static bool Errored => net_error > 0;
 
-	public unsafe bool GetLong(NetSocketType sock, NetPacket packet) {
+	public static unsafe bool GetLong(NetSocketType sock, NetPacket packet) {
 		int packetNumber, packetCount, sequenceNumber, offset;
 		short packetID;
 
@@ -445,7 +445,7 @@ public class Net
 	}
 	public const int LZSS_LOOKSHIFT = 4;
 	public const int LZSS_LOOKAHEAD = 1 << LZSS_LOOKSHIFT;
-	public unsafe uint GetActualSize(byte* pInput) {
+	public static unsafe uint GetActualSize(byte* pInput) {
 		LZSSHeader* asU = (LZSSHeader*)pInput;
 
 		if (asU != null && asU->ID == LZSS_ID)
@@ -453,7 +453,7 @@ public class Net
 
 		return 0;
 	}
-	public unsafe uint SafeUncompress(byte* pInput, byte* pOutput) {
+	public static unsafe uint SafeUncompress(byte* pInput, byte* pOutput) {
 		uint totalBytes = 0;
 		int cmdByte = 0;
 		int getCmdByte = 0;
@@ -499,7 +499,7 @@ public class Net
 
 		return totalBytes;
 	}
-	public unsafe uint LZSS_GetActualSize(byte* pInput) {
+	public static unsafe uint LZSS_GetActualSize(byte* pInput) {
 		LZSSHeader* pHeader = (LZSSHeader*)pInput;
 		if (pHeader != null && pHeader->ID == LZSS_ID)
 			return pHeader->ActualSize;
@@ -507,7 +507,7 @@ public class Net
 		return 0;
 	}
 
-	public bool BufferToBufferDecompress(Span<byte> dst, ref uint dstLen, Span<byte> src, uint srcLen) {
+	public static bool BufferToBufferDecompress(Span<byte> dst, ref uint dstLen, Span<byte> src, uint srcLen) {
 		if (CLZSS.IsCompressed(src)) {
 			uint uDecompressedLen = CLZSS.GetActualSize(src);
 			if (uDecompressedLen > dstLen) {
@@ -536,8 +536,8 @@ public class Net
 		return true;
 	}
 
-	private ArrayPool<byte> DecompressionPool = ArrayPool<byte>.Create();
-	public uint GetDecompressedBufferSize(Span<byte> compressedbuf) {
+	private static ArrayPool<byte> DecompressionPool = ArrayPool<byte>.Create();
+	public static uint GetDecompressedBufferSize(Span<byte> compressedbuf) {
 		if (compressedbuf.IsEmpty)
 			return 0;
 
@@ -547,7 +547,7 @@ public class Net
 		return CLZSS.GetActualSize(compressedbuf);
 	}
 
-	public bool ReceiveDatagram(NetSocketType sock, NetPacket packet) {
+	public static bool ReceiveDatagram(NetSocketType sock, NetPacket packet) {
 		if (packet.Data == null)
 			return false;
 
@@ -613,7 +613,7 @@ public class Net
 		return false;
 	}
 
-	public bool ReceiveValidDatagram(NetSocketType sock, NetPacket packet) {
+	public static bool ReceiveValidDatagram(NetSocketType sock, NetPacket packet) {
 		for (int i = 0; i < 1000; i++) {
 			ClearLastError();
 			if (ReceiveDatagram(sock, packet))
@@ -625,7 +625,7 @@ public class Net
 
 		return false;
 	}
-	public bool LagPacket(bool newdata, NetPacket packet) {
+	public static bool LagPacket(bool newdata, NetPacket packet) {
 		if ((int)packet.Source >= NetSocket.MAX)
 			return newdata; // Fake lag not supported for extra sockets
 
@@ -640,7 +640,7 @@ public class Net
 		return newdata;
 	}
 
-	public NetPacket? GetPacket(NetSocketType sock, byte[] scratch) {
+	public static NetPacket? GetPacket(NetSocketType sock, byte[] scratch) {
 		DiscardStaleSplitPackets(sock);
 		NetPacket packet = NetPackets[(int)sock];
 
@@ -670,7 +670,7 @@ public class Net
 		return packet;
 	}
 
-	public void SetMultiplayer(bool multiplayer) {
+	public static void SetMultiplayer(bool multiplayer) {
 		if (net_noip && multiplayer) {
 			Warning("Warning: Cannot use multiplayer networking with no Internet Protocol\n");
 			return;
@@ -690,7 +690,7 @@ public class Net
 			ClearLoopbackBuffers();
 	}
 
-	public void Config() {
+	public static void Config() {
 		CloseAllSockets();
 		Time = 0;
 		if (Multiplayer) {
@@ -705,11 +705,11 @@ public class Net
 		Msg("Net.Config: ready!\n");
 	}
 
-	public NetSocket GetSocket(NetSocketType type) {
+	public static NetSocket GetSocket(NetSocketType type) {
 		return NetSockets[(int)type];
 	}
 
-	public void CloseSocket(Socket socket, NetSocketType socketType = NetSocketType.NotApplicable) {
+	public static void CloseSocket(Socket socket, NetSocketType socketType = NetSocketType.NotApplicable) {
 		socket.Close();
 
 		if (socketType != NetSocketType.NotApplicable) {
@@ -721,7 +721,7 @@ public class Net
 		}
 	}
 
-	public Socket? OpenSocket(ReadOnlySpan<char> netInterface, ref int port, ProtocolType protocol) {
+	public static Socket? OpenSocket(ReadOnlySpan<char> netInterface, ref int port, ProtocolType protocol) {
 		AddressFamily addressFamily = AddressFamily.InterNetwork;
 		SocketType socketType = (protocol == ProtocolType.Tcp) ? SocketType.Stream : SocketType.Dgram;
 
@@ -814,17 +814,17 @@ public class Net
 		}
 	}
 
-	public bool Multiplayer { get; private set; }
-	public bool Dedicated { get; private set; }
+	public static bool Multiplayer { get; private set; }
+	public static bool Dedicated { get; private set; }
 
-	public void SetDedicated() {
+	public static void SetDedicated() {
 		Dedicated = true;
 	}
 
-	public void ClearLoopbackBuffers() {
+	public static void ClearLoopbackBuffers() {
 		// unimplemented
 	}
-	public void CloseAllSockets() {
+	public static void CloseAllSockets() {
 		for (int i = 0; i < NetSockets.Count; i++) {
 			if (NetSockets[i] != null && NetSockets[i].Port > 0) {
 				if (NetSockets[i].UDP != null) CloseSocket(NetSockets[i].UDP!);
@@ -839,12 +839,12 @@ public class Net
 
 		Msg("Closed all sockets.\n");
 	}
-	public void ConfigLoopbackBuffers(bool alloc) {
+	public static void ConfigLoopbackBuffers(bool alloc) {
 		ClearLoopbackBuffers();
 	}
 
 	// todo
-	public void GetLocalAddress() {
+	public static void GetLocalAddress() {
 		LocalAdr.Clear();
 		if (net_noip)
 			Msg("TCP/UDP Disabled.\n");
@@ -864,7 +864,7 @@ public class Net
 		}
 	}
 
-	private void gethostname(Span<char> buff) {
+	private static void gethostname(Span<char> buff) {
 		Dns.GetHostEntry(Dns.GetHostName())!.AddressList.First().MapToIPv4().ToString().CopyTo(buff);
 	}
 
@@ -876,18 +876,18 @@ public class Net
 	public const int PORT_HLTV = 27020;
 
 	static string NETSTRING(int i) => $"{i}";
-	public readonly ConVar ipname = new("ip", "localhost", 0, "Overrides IP for multihomed hosts");
-	public readonly ConVar hostport = new("hostport", NETSTRING(PORT_SERVER), 0, "Host game server port");
-	public readonly ConVar hostip = new("hostip", "", 0, "Host game server ip");
-	public readonly ConVar clientport = new("clientport", NETSTRING(PORT_CLIENT), 0, "Host game client port");
-	public readonly ConVar hltvport = new("tv_port", NETSTRING(PORT_HLTV), 0, "Host SourceTV port");
+	public static readonly ConVar ipname = new("ip", "localhost", 0, "Overrides IP for multihomed hosts");
+	public static readonly ConVar hostport = new("hostport", NETSTRING(PORT_SERVER), 0, "Host game server port");
+	public static readonly ConVar hostip = new("hostip", "", 0, "Host game server ip");
+	public static readonly ConVar clientport = new("clientport", NETSTRING(PORT_CLIENT), 0, "Host game client port");
+	public static readonly ConVar hltvport = new("tv_port", NETSTRING(PORT_HLTV), 0, "Host SourceTV port");
 
-	public void OpenSockets() {
+	public static void OpenSockets() {
 		OpenSocketInternal(NetSocketType.Server, hostport.GetInt(), PORT_SERVER, "server", ProtocolType.Udp, false);
 		OpenSocketInternal(NetSocketType.Client, clientport.GetInt(), PORT_SERVER, "client", ProtocolType.Udp, true);
 	}
 
-	bool OpenSocketInternal(NetSocketType module, int setPort, int defaultPort, string name, ProtocolType protocol, bool tryAny) {
+	static bool OpenSocketInternal(NetSocketType module, int setPort, int defaultPort, string name, ProtocolType protocol, bool tryAny) {
 		int port = setPort > 0 ? setPort : defaultPort;
 		var netSock = NetSockets[(int)module];
 		Socket? socket;
@@ -925,7 +925,7 @@ public class Net
 		return netSock.Port != 0;
 	}
 
-	public void Init(bool isDedicated) {
+	public static void Init(bool isDedicated) {
 		Time = 0;
 
 		ICommandLine commandLine = Singleton<ICommandLine>();
@@ -948,8 +948,8 @@ public class Net
 			ConfigLoopbackBuffers(true);
 	}
 
-	private double lastRealTime = 0;
-	public void SetTime(double realTime) {
+	private static double lastRealTime = 0;
+	public static void SetTime(double realTime) {
 		double frametime = realTime - lastRealTime;
 		lastRealTime = realTime;
 
@@ -962,9 +962,9 @@ public class Net
 		Time += frametime * 1.0; // host timescale... later
 	}
 
-	public bool NoTCP { get; set; }
+	public static bool NoTCP { get; set; }
 
-	public void RunFrame(double realTime) {
+	public static void RunFrame(double realTime) {
 		SetTime(realTime);
 
 		if (!IsMultiplayer() || NoTCP)
@@ -973,14 +973,14 @@ public class Net
 		// process TCP sockets? todo
 	}
 
-	public void Shutdown() {
+	public static void Shutdown() {
 		Multiplayer = false;
 		Dedicated = false;
 		CloseAllSockets();
 		ConfigLoopbackBuffers(false);
 	}
 
-	public int SendPacket(NetChannel chan, NetSocketType sock, NetAddress? to, byte[]? data, int length, bf_write? voicePayload = null, bool useCompression = false) {
+	public static int SendPacket(NetChannel chan, NetSocketType sock, NetAddress? to, byte[]? data, int length, bf_write? voicePayload = null, bool useCompression = false) {
 		int ret = -1;
 
 		if (data == null)
@@ -1054,18 +1054,18 @@ public class Net
 		return ret;
 	}
 
-	public int SendTo(bool verbose, Socket s, byte[] buf, int len, NetAddress to, int gameDataLength) {
+	public static int SendTo(bool verbose, Socket s, byte[] buf, int len, NetAddress to, int gameDataLength) {
 		int send = SendToImpl(s, buf, len, to, gameDataLength);
 		return send;
 	}
 
-	private int SendToImpl(Socket s, Span<byte> buf, int len, NetAddress to, int gameDataLength) {
+	private static int SendToImpl(Socket s, Span<byte> buf, int len, NetAddress to, int gameDataLength) {
 		return s.SendTo(buf.Slice(0, len), 0, to);
 	}
 
-	private readonly int net_splitrate = 1;
+	private static readonly int net_splitrate = 1;
 
-	public unsafe int SendLong(NetChannel netchan, NetSocketType sock, Socket s, byte[] buf, int len, NetAddress to, int maxRoutable) {
+	public static unsafe int SendLong(NetChannel netchan, NetSocketType sock, Socket s, byte[] buf, int len, NetAddress to, int maxRoutable) {
 		short splitSizeMinusHeader = (short)(maxRoutable - sizeof(SPLITPACKET));
 
 		int sequenceNumber = -1;
@@ -1143,7 +1143,7 @@ public class Net
 	}
 
 
-	public void SendLoopPacket(NetSocketType sock, int length, byte[] data, NetAddress? to) {
+	public static void SendLoopPacket(NetSocketType sock, int length, byte[] data, NetAddress? to) {
 		if (length > MAX_PAYLOAD) {
 			DevMsg("NET_SendLoopPacket:  packet too big (%i).\n", length);
 			return;
@@ -1169,24 +1169,24 @@ public class Net
 		}
 	}
 
-	public void SendQueuedPackets() {
+	public static void SendQueuedPackets() {
 
 	}
 
-	float FakeLag = 0;
+	static float FakeLag = 0;
 
-	public float GetFakeLag() {
+	public static float GetFakeLag() {
 		return FakeLag;
 	}
 
-	public int GetUDPPort(NetSocketType socket) {
+	public static int GetUDPPort(NetSocketType socket) {
 		if (socket < 0 || (int)socket >= NetSockets.Count)
 			return 0;
 
 		return NetSockets[(int)socket].Port;
 	}
 
-	public void ListenSocket(NetSocketType sock, bool listen) {
+	public static void ListenSocket(NetSocketType sock, bool listen) {
 		Assert((sock >= 0) && ((int)sock < NetSockets.Count));
 
 		NetSocket netsock = NetSockets[(int)sock];

@@ -52,13 +52,13 @@ public interface IRender
 	// Returns true if the point is behind the camera
 	bool ScreenTransform(in Vector3 point, out Vector3 screen);
 
-	void Push3DView(in ViewSetup view, ClearFlags flags, ITexture? renderTarget, Frustum frustumPlanes);
-	void Push3DView(in ViewSetup view, ClearFlags flags, ITexture? renderTarget, Frustum frustumPlanes, ITexture? depthTexture);
-	void Push2DView(in ViewSetup view, ClearFlags flags, ITexture? renderTarget, Frustum frustumPlanes);
-	void PopView(Frustum frustumPlanes);
+	void Push3DView(in ViewSetup view, ClearFlags flags, ITexture? renderTarget, ref Frustum frustumPlanes);
+	void Push3DView(in ViewSetup view, ClearFlags flags, ITexture? renderTarget, ref Frustum frustumPlanes, ITexture? depthTexture);
+	void Push2DView(in ViewSetup view, ClearFlags flags, ITexture? renderTarget, ref Frustum frustumPlanes);
+	void PopView(ref Frustum frustumPlanes);
 	void SetMainView(in Vector3 origin, in QAngle angles);
-	void ViewSetupVisEx(bool novis, Span<Vector3> origin, out uint returnFlags);
-	void OverrideViewFrustum(Frustum custom);
+	void ViewSetupVisEx(bool novis, ReadOnlySpan<Vector3> origin, out uint returnFlags);
+	void OverrideViewFrustum(ref Frustum custom);
 	void UpdateBrushModelLightmap(Model? model, IClientRenderable? renderable);
 	void BeginUpdateLightmaps();
 	void EndUpdateLightmaps();

@@ -35,16 +35,11 @@ namespace Source.Engine.Client;
 /// </summary>
 public class ClientState : BaseClientState
 {
-	readonly Host Host;
 	readonly IFileSystem fileSystem;
-	readonly Net Net;
 	readonly CommonHostState host_state;
-	readonly CL CL;
 	readonly IEngineVGuiInternal? EngineVGui;
 	readonly IHostState HostState;
 	readonly ICvar cvar;
-	readonly DtCommonEng DtCommonEng;
-	readonly EngineRecvTable RecvTable;
 	readonly IPrediction ClientSidePrediction;
 	readonly IModelLoader modelloader;
 	readonly ClientGlobalVariables clientGlobalVariables;
@@ -52,7 +47,6 @@ public class ClientState : BaseClientState
 	IEngineClient engineClient => engineClient_LAZY.Value;
 	readonly IServiceProvider services;
 	readonly ICommandLine CommandLine;
-	readonly Scr Scr;
 
 	public readonly ClientFrameManager FrameManager = new();
 
@@ -116,11 +110,7 @@ public class ClientState : BaseClientState
 	public static ConVar cl_allowdownload = new("1", FCvar.Archive, "Client downloads customization files");
 	public static ConVar cl_downloadfilter = new("all", FCvar.Archive, "Determines which files can be downloaded from the server (all, none, nosounds, mapsonly)");
 
-	readonly Common Common;
-	readonly Sound Sound;
-
-	public ClientState(Host Host, IFileSystem fileSystem, Net Net, CommonHostState host_state, Common Common,
-		Cbuf Cbuf, Cmd Cmd, ICvar cvar, IHostState HostState, Scr Scr, IEngineAPI engineAPI,
+	public ClientState(IFileSystem fileSystem, CommonHostState host_state, ICvar cvar, IHostState HostState, IEngineAPI engineAPI,
 		IServiceProvider services,
 IModelLoader modelloader, ICommandLine commandLine,
 		[FromKeyedServices(Realm.Client)] NetworkStringTableContainer networkStringTableContainerClient,
@@ -128,34 +118,23 @@ IModelLoader modelloader, ICommandLine commandLine,
 #if !SWDS
 		IPrediction ClientSidePrediction,
 		IEngineVGuiInternal? EngineVGui,
-		CL CL,
-		DtCommonEng DtCommonEng,
-		EngineRecvTable RecvTable,
 #endif
-		ClientGlobalVariables clientGlobalVariables, Sound Sound
+		ClientGlobalVariables clientGlobalVariables
 		)
-		: base(Host, fileSystem, Net, Cbuf, cvar, networkStringTableContainerClient
+		: base(fileSystem, cvar, networkStringTableContainerClient
 		) {
-		this.Host = Host;
 		this.fileSystem = fileSystem;
-		this.Net = Net;
 		this.host_state = host_state;
 		this.cvar = cvar;
-		this.CL = CL;
-		this.Scr = Scr;
 		this.modelloader = modelloader;
-		this.ClockDriftMgr = new(Host, host_state, Net, clientGlobalVariables);
+		this.ClockDriftMgr = new(host_state, clientGlobalVariables);
 		this.EngineVGui = EngineVGui;
 		this.HostState = HostState;
-		this.DtCommonEng = DtCommonEng;
-		this.Common = Common;
 		this.services = services;
 		this.ClientSidePrediction = ClientSidePrediction;
 		this.clientGlobalVariables = clientGlobalVariables;
-		this.Sound = Sound;
 		engineClient_LAZY = new(ProduceEngineClient);
 		CommandLine = commandLine;
-		this.RecvTable = RecvTable;
 	}
 
 	private IEngineClient ProduceEngineClient() => services.GetRequiredService<IEngineClient>();
@@ -230,7 +209,7 @@ IModelLoader modelloader, ICommandLine commandLine,
 	public override bool HookClientStringTable(ReadOnlySpan<char> tableName) {
 		INetworkStringTable? table = GetStringTable(tableName);
 		if (table == null) {
-			Host.clientDLL?.InstallStringTableCallback(tableName);
+			g_ClientDLL?.InstallStringTableCallback(tableName);
 			return false;
 		}
 
@@ -264,7 +243,7 @@ IModelLoader modelloader, ICommandLine commandLine,
 				return true;
 		}
 
-		Host.clientDLL?.InstallStringTableCallback(tableName);
+		g_ClientDLL?.InstallStringTableCallback(tableName);
 		return false;
 	}
 
@@ -390,7 +369,7 @@ IModelLoader modelloader, ICommandLine commandLine,
 			base.ProcessClassInfo(msg);
 
 		bool allowMismatches = false;
-		if (!RecvTable.CreateDecoders(allowMismatches, out _)) {
+		if (!EngineRecvTable.CreateDecoders(allowMismatches, out _)) {
 			Host.EndGame(true, "CL.ProcessClassInfo: CreateDecoders failed.\n");
 			return false;
 		}
@@ -665,7 +644,7 @@ IModelLoader modelloader, ICommandLine commandLine,
 					return false;
 				}
 
-				RecvTable.MergeDeltas(clientClass.RecvTable, null, buffer, toBuf);
+				EngineRecvTable.MergeDeltas(clientClass.RecvTable, null, buffer, toBuf);
 			}
 			else {
 				Assert(ei != null);
@@ -673,7 +652,7 @@ IModelLoader modelloader, ICommandLine commandLine,
 				uint buffer_size = (uint)PAD_NUMBER(Protocol.Bits2Bytes(ei.Bits), 4);
 				bf_read fromBuf = new(ei.Data!, buffer_size);
 
-				RecvTable.MergeDeltas(clientClass!.RecvTable!, fromBuf, buffer, toBuf);
+				EngineRecvTable.MergeDeltas(clientClass!.RecvTable!, fromBuf, buffer, toBuf);
 			}
 
 			ei = new();
@@ -928,7 +907,7 @@ IModelLoader modelloader, ICommandLine commandLine,
 		}
 
 		// We can start loading the world now
-		Host.Render.LevelInit(); // Tells the rendering system that a new set of world moels exists
+		Render.LevelInit(); // Tells the rendering system that a new set of world moels exists
 
 		EngineVGui?.UpdateProgressBar(LevelLoadingProgress.SendClientInfo);
 

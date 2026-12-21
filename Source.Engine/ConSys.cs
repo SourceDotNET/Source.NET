@@ -78,9 +78,7 @@ public class ConPanel : BasePanel
 	}
 #endif
 
-	public Host Host = Singleton<Host>();
 	public IBaseClientDLL ClientDLL = Singleton<IBaseClientDLL>();
-	public Con Con = Singleton<Con>();
 	public VideoMode_Common videomode = (VideoMode_Common)Singleton<IVideoMode>();
 
 	public override void ApplySchemeSettings(IScheme scheme) {
@@ -499,11 +497,7 @@ public class NotifyOverlayPanel : Panel
 #endif
 
 
-public class Con(
-#if !SWDS
- IEngineVGuiInternal EngineVGui, IVGuiInput Input, IBaseClientDLL ClientDLL
-#endif
-)
+public static class Con
 {
 #if !SWDS
 	static ConPanel? conPanel = null;
@@ -511,67 +505,67 @@ public class Con(
 	static ConVar con_enable = new("1", FCvar.Archive, "Allows the console to be activated.");
 
 	[ConCommand]
-	void toggleconsole() => ToggleConsole();
+	static void toggleconsole() => ToggleConsole();
 
-	public void ShowConsole() {
+	public static void ShowConsole() {
 #if !SWDS
 		if (Input.GetAppModalSurface() != null)
 			return;
 
-		if (!ClientDLL.ShouldAllowConsole())
+		if (!g_ClientDLL!.ShouldAllowConsole())
 			return;
 
 		if (con_enable.GetBool()) {
-			EngineVGui.ShowConsole();
-			Singleton<Scr>().EndLoadingPlaque();
+			EngineVGui().ShowConsole();
+			Scr.EndLoadingPlaque();
 		}
 #endif
 	}
 
-	public void HideConsole() {
+	public static void HideConsole() {
 #if !SWDS
-		if (EngineVGui.IsConsoleVisible())
-			EngineVGui.HideConsole();
+		if (EngineVGui().IsConsoleVisible())
+			EngineVGui().HideConsole();
 #endif
 	}
 
-	public void ToggleConsole() {
+	public static void ToggleConsole() {
 #if !SWDS
-		if (EngineVGui.IsConsoleVisible()) {
+		if (EngineVGui().IsConsoleVisible()) {
 			HideConsole();
-			EngineVGui.HideGameUI();
+			EngineVGui().HideGameUI();
 		}
 		else
 			ShowConsole();
 #endif
 	}
 
-	public void Init() {
+	public static void Init() {
 		con_initialized = true;
 	}
-	public void Shutdown() { }
-	public void Execute() { }
+	public static void Shutdown() { }
+	public static void Execute() { }
 
 	// TODO: ConPanel
 
-	internal void ClearNotify() {
+	internal static void ClearNotify() {
 #if !SWDS
 		conPanel?.ClearNotify();
 #endif
 	}
 
-	public void Clear() {
+	public static void Clear() {
 		Singleton<IEngineVGui>().ClearConsole();
 		ClearNotify();
 	}
 
-	[ConCommand] void clear() => Clear();
+	[ConCommand] static void clear() => Clear();
 
 	static bool g_fColorPrintf;
 	static bool g_fIsDebugPrint;
 	static bool g_bInColorPrint;
 
-	public void ColorPrintf(in Color clr, ReadOnlySpan<char> fmt) {
+	public static void ColorPrintf(in Color clr, ReadOnlySpan<char> fmt) {
 #if !SWDS
 		g_fColorPrintf = true;
 		ColorPrint(clr, fmt);
@@ -656,7 +650,7 @@ public class Con(
 	public static bool IsVisible() => __EngineVGui.IsConsoleVisible();
 #endif
 
-	internal void CreateConsolePanel(Panel parent) {
+	internal static void CreateConsolePanel(Panel parent) {
 #if !SWDS
 		conPanel = new(parent);
 		conPanel.SetVisible(false);
@@ -669,6 +663,7 @@ public class Con(
 
 	static bool con_debuglog = false;
 	static bool con_initialized = false;
+	public static bool Initialized => con_initialized;
 	static bool con_debuglogmapprefixed = false;
 
 	public static bool HandleRedirectAndDebugLog(ReadOnlySpan<char> msg) {
@@ -719,6 +714,6 @@ public class Con(
 	}
 
 #if !SWDS
-	public ConPanel? GetConsolePanel() => conPanel;
+	public static ConPanel? GetConsolePanel() => conPanel;
 #endif
 }

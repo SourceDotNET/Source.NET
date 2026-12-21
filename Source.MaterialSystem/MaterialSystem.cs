@@ -1706,9 +1706,7 @@ public class MaterialSystem : IMaterialSystemInternal, IShaderUtil
 
 	public void ExecuteQueued() { }
 
-	public MaterialHandle_t FirstMaterial() {
-		throw new NotImplementedException("Incomplete port of IMaterialSystem");
-	}
+	public MaterialHandle_t FirstMaterial() => MaterialDict.FirstMaterial();
 
 	public void Flush(bool flushHardware = false) => GetRenderContextInternal().Flush(flushHardware);
 
@@ -1762,17 +1760,14 @@ public class MaterialSystem : IMaterialSystemInternal, IShaderUtil
 		throw new NotImplementedException("Incomplete port of IMaterialSystem");
 	}
 
-	public IMaterial? GetMaterial(MaterialHandle_t h) {
-		throw new NotImplementedException("Incomplete port of IMaterialSystem");
-	}
+	public IMaterial? GetMaterial(MaterialHandle_t h) => MaterialDict.GetMaterial(h);
+	public IMaterialInternal? GetMaterialInternal(MaterialHandle_t h) => MaterialDict.GetMaterialInternal(h);
 
 	public uint GetModeCount(uint adapter) {
 		throw new NotImplementedException("Incomplete port of IMaterialSystem");
 	}
 
-	public int GetNumMaterials() {
-		throw new NotImplementedException("Incomplete port of IMaterialSystem");
-	}
+	public int GetNumMaterials() => MaterialDict.GetNumMaterials();
 
 	public bool GetRecommendedConfigurationInfo(int nDXLevel, KeyValues keyValues) {
 		throw new NotImplementedException("Incomplete port of IMaterialSystem");
@@ -1805,9 +1800,7 @@ public class MaterialSystem : IMaterialSystemInternal, IShaderUtil
 		throw new NotImplementedException("Incomplete port of IMaterialSystem");
 	}
 
-	public MaterialHandle_t InvalidMaterial() {
-		throw new NotImplementedException("Incomplete port of IMaterialSystem");
-	}
+	public MaterialHandle_t InvalidMaterial() => MaterialDict.InvalidMaterial();
 
 	public bool IsMaterialLoaded(ReadOnlySpan<char> materialName) {
 		throw new NotImplementedException("Incomplete port of IMaterialSystem");
@@ -1847,9 +1840,7 @@ public class MaterialSystem : IMaterialSystemInternal, IShaderUtil
 		throw new NotImplementedException("Incomplete port of IMaterialSystem");
 	}
 
-	public MaterialHandle_t NextMaterial(MaterialHandle_t h) {
-		throw new NotImplementedException("Incomplete port of IMaterialSystem");
-	}
+	public MaterialHandle_t NextMaterial(MaterialHandle_t h) => MaterialDict.NextMaterial(h);
 
 	public void OverrideRenderTargetAllocation(bool rtAlloc) {
 		throw new NotImplementedException("Incomplete port of IMaterialSystem");
@@ -1954,7 +1945,44 @@ public class MaterialSystem : IMaterialSystemInternal, IShaderUtil
 	}
 
 	public void UncacheUnusedMaterials(bool bRecomputeStateSnapshots = false) {
-		throw new NotImplementedException("Incomplete port of IMaterialSystem");
+		MaterialLock hLock = Lock();
+		Flush(true);
+
+		// We need two loops to make sure we don't reset the snapshots if nothing got removed,
+		// otherwise the snapshot recomputation is expensive and avoided at load time
+		bool bDidUncacheMaterial = false;
+		for (MaterialHandle_t i = FirstMaterial(); i != InvalidMaterial(); i = NextMaterial(i)) {
+			IMaterialInternal? matInternal = GetMaterialInternal(i);
+			Assert(matInternal.GetReferenceCount() >= 0);
+			if (matInternal.GetReferenceCount() <= 0) {
+				bDidUncacheMaterial = true;
+				matInternal.Uncache();
+			}
+		}
+
+		if (bDidUncacheMaterial && bRecomputeStateSnapshots) {
+			// Clear the state snapshots since we are going to rebuild all of them.
+			ShaderAPI.ClearSnapshots();
+			ShaderAPI.ClearVertexAndPixelShaderRefCounts();
+
+			for (MaterialHandle_t i = FirstMaterial(); i != InvalidMaterial(); i = NextMaterial(i)) {
+				IMaterialInternal? matInternal = GetMaterialInternal(i);
+				if (matInternal!.GetReferenceCount() > 0) {
+					// Recompute the state snapshots for the materials that we are keeping
+					// since we blew all of them away above.
+					matInternal.RecomputeStateSnapshots();
+				}
+			}
+			ShaderAPI.PurgeUnusedVertexAndPixelShaders();
+		}
+
+		if (bRecomputeStateSnapshots) 
+			// kick out all per material context datas
+			for (MaterialHandle_t i = MaterialDict.FirstMaterial(); i != MaterialDict.InvalidMaterial(); i = MaterialDict.NextMaterial(i)) 
+				GetMaterialInternal(i)!.ClearContextData();
+
+		TextureSystem.RemoveUnusedTextures();
+		Unlock(hLock);
 	}
 
 	public void Unlock(MaterialLock l) {

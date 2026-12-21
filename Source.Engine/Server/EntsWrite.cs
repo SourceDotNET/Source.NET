@@ -22,7 +22,6 @@ class EntityWriteInfo : EntityInfo
 static class EntsWrite
 {
 	static readonly FrameSnapshotManager framesnapshotmanager = Singleton<FrameSnapshotManager>();
-	static readonly Host host = Singleton<Host>();
 
 	public static bool NeedsExplicitDestroy(int entnum, FrameSnapshot? from, FrameSnapshot to) {
 		if (entnum >= to.NumEntities || to.Entities![entnum].Class == null) {
@@ -220,7 +219,7 @@ static class EntsWrite
 		ServerClass? entryClass = entry.Class;
 
 		if (entryClass == null)
-			host.Error($"SV_CreatePacketEntities: GetEntServerClass failed for ent {u.NewEntity}.\n");
+			Host.Error($"SV_CreatePacketEntities: GetEntServerClass failed for ent {u.NewEntity}.\n");
 
 		if (entryClass.ClassID >= u.Server.ServerClasses) {
 			ConMsg($"entryClass.ClassID({entryClass.ClassID}) >= {u.Server.ServerClasses}\n");

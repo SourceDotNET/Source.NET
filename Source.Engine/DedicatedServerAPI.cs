@@ -14,7 +14,7 @@ using System.Runtime.ExceptionServices;
 
 namespace Source.Engine;
 
-public class DedicatedServerAPI(Cbuf Cbuf, IGame game, IServiceProvider services, Common COM, Sys Sys, EngineParms host_parms, SV SV) : IDedicatedServerAPI
+public class DedicatedServerAPI(IGame game, IServiceProvider services, EngineParms host_parms) : IDedicatedServerAPI
 {
 	public List<MemberInfo> __INTERNAL_FilledDependencies { get; set; } = [];
 	public object? GetService(Type serviceType) => services.GetService(serviceType);
@@ -29,8 +29,6 @@ public class DedicatedServerAPI(Cbuf Cbuf, IGame game, IServiceProvider services
 
 	Mod? dedicatedServer = null;
 	IEngine eng = null!;
-	Host? host;
-	Host Host => host ??= services.GetRequiredService<Host>();
 
 	public bool ModInit(in StartupInfo info) {
 		ConVar.Register();
@@ -43,7 +41,7 @@ public class DedicatedServerAPI(Cbuf Cbuf, IGame game, IServiceProvider services
 		host_parms.BaseDir = info.BaseDirectory;
 		host_parms.Mod = GetModDirFromPath(info.InitialMod);
 		host_parms.Game = info.InitialGame;
-		COM.InitFilesystem(info.InitialMod);
+		Common.InitFilesystem(info.InitialMod);
 
 		Sys.TextMode = info.TextMode;
 

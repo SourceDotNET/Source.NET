@@ -203,7 +203,7 @@ public class LightVecState
 	public List<IDispInfo> LightTestDisps = [];
 }
 
-public partial class Render
+public static partial class Render
 {
 	public const int MAXLOCALLIGHTS = 4;
 	public const int SURFACE_HANDLE_INVALID = -1;
@@ -248,7 +248,7 @@ public partial class Render
 	private static ref LightCache GetLightLRUHead() => ref LightCaches[LIGHT_LRU_HEAD_INDEX];
 	private static ref LightCache GetLightLRUTail() => ref LightCaches[LIGHT_LRU_TAIL_INDEX];
 
-	public void R_StudioInitLightingCache() {
+	public static void R_StudioInitLightingCache() {
 		int i;
 
 		for (i = 0; i < MAX_CACHE_ENTRY + 2; i++)
@@ -450,7 +450,7 @@ public partial class Render
 		}
 	}
 
-	private void R_StudioGetAmbientLightForPoint(int leafID, in Vector3 start, Span<Vector3> lightBoxColor, bool isStaticProp, out bool addedLeafAmbientCube) {
+	private static void R_StudioGetAmbientLightForPoint(int leafID, in Vector3 start, Span<Vector3> lightBoxColor, bool isStaticProp, out bool addedLeafAmbientCube) {
 		addedLeafAmbientCube = false;
 
 		int i;
@@ -506,7 +506,7 @@ public partial class Render
 	}
 
 	static int messagecount = 0;
-	private void ComputeLightmapColor(ref BSPMSurface2 surf, ref BSPMSurfaceLighting lighting, int ds, int dt, bool useLightStyles, ref Vector3 c) {
+	private static void ComputeLightmapColor(ref BSPMSurface2 surf, ref BSPMSurfaceLighting lighting, int ds, int dt, bool useLightStyles, ref Vector3 c) {
 		Span<ColorRGBExp32> lightmap = lighting.Samples.Span;
 		if (lightmap.IsEmpty) {
 			if (++messagecount < 10)
@@ -534,7 +534,7 @@ public partial class Render
 		}
 	}
 
-	private void ComputeLightmapColorFromAverage(ref BSPMSurfaceLighting lighting, bool useLightStyles, ref Vector3 c) {
+	private static void ComputeLightmapColorFromAverage(ref BSPMSurfaceLighting lighting, bool useLightStyles, ref Vector3 c) {
 		int maxMaps = useLightStyles ? BSPFileCommon.MAXLIGHTMAPS : 1;
 		for (int maps = 0; maps < maxMaps && lighting.Styles[maps] != 255; ++maps) {
 			float scale = LightStyleValue(lighting.Styles[maps]);
@@ -546,7 +546,7 @@ public partial class Render
 		}
 	}
 
-	private bool FindIntersectionAtSurface(int surfID, float f, ref Vector3 c, LightVecState state) {
+	private static bool FindIntersectionAtSurface(int surfID, float f, ref Vector3 c, LightVecState state) {
 		ref BSPMSurface2 surf = ref ModelLoader.SurfaceHandleFromIndex(surfID);
 
 		if ((ModelLoader.MSurf_Flags(ref surf) & SurfDraw.NoLight) != 0)
@@ -609,12 +609,12 @@ public partial class Render
 		return true;
 	}
 
-	private void ComputeTextureCoordsAtIntersection(ModelTexInfo tex, Vector3 pt, float[]? textureS, float[]? textureT) {
+	private static void ComputeTextureCoordsAtIntersection(ModelTexInfo tex, Vector3 pt, float[]? textureS, float[]? textureT) {
 		// TODO!
 		// TODO!
 	}
 
-	private int FindIntersectionSurfaceAtNode(BSPMNode node, float t, ref Vector3 c, LightVecState state) {
+	private static int FindIntersectionSurfaceAtNode(BSPMNode node, float t, ref Vector3 c, LightVecState state) {
 		int surfID = node.FirstSurface;
 		for (int i = 0; i < node.NumSurfaces; ++i, ++surfID) {
 			ref BSPMSurface2 surf = ref ModelLoader.SurfaceHandleFromIndex(surfID);
@@ -634,7 +634,7 @@ public partial class Render
 		return SURFACE_HANDLE_INVALID;
 	}
 
-	private int R_LightVecDisplacementChain(LightVecState state, bool useLightStyles, ref Vector3 c) {
+	private static int R_LightVecDisplacementChain(LightVecState state, bool useLightStyles, ref Vector3 c) {
 		SurfaceHandle_t surfID = SURFACE_HANDLE_INVALID;
 
 		// TODO!
@@ -642,7 +642,7 @@ public partial class Render
 		return surfID;
 	}
 
-	private void AddDisplacementsInLeafToTestList(BSPMLeaf leaf, LightVecState state) {
+	private static void AddDisplacementsInLeafToTestList(BSPMLeaf leaf, LightVecState state) {
 		for (int i = 0; i < leaf.DispCount; i++) {
 			IDispInfo dispInfo = DispInfo.MLeaf_Disaplcement(leaf, i)!;
 			BSPMSurface2 parentSurfID = dispInfo.GetParent();
@@ -654,7 +654,7 @@ public partial class Render
 		}
 	}
 
-	private int FindIntersectionSurfaceAtLeaf(BSPMLeaf leaf, float start, float end, ref Vector3 c, LightVecState state) {
+	private static int FindIntersectionSurfaceAtLeaf(BSPMLeaf leaf, float start, float end, ref Vector3 c, LightVecState state) {
 		SurfaceHandle_t closestSurfID = SURFACE_HANDLE_INVALID;
 
 		AddDisplacementsInLeafToTestList(leaf, state);
@@ -700,7 +700,7 @@ public partial class Render
 		return closestSurfID;
 	}
 
-	private int RecursiveLightPoint(BSPMNode node, float start, float end, ref Vector3 c, LightVecState state) {
+	private static int RecursiveLightPoint(BSPMNode node, float start, float end, ref Vector3 c, LightVecState state) {
 		if (node.Contents >= 0)
 			return FindIntersectionSurfaceAtLeaf((BSPMLeaf)node, start, end, ref c, state);
 
@@ -734,7 +734,7 @@ public partial class Render
 		return surfID;
 	}
 
-	private int R_LightVec(in Vector3 start, in Vector3 end, bool useLightStyles, out Vector3 c) {
+	private static int R_LightVec(in Vector3 start, in Vector3 end, bool useLightStyles, out Vector3 c) {
 		int retSurfID;
 		int dispSurfID;
 
@@ -764,7 +764,7 @@ public partial class Render
 		return retSurfID;
 	}
 
-	private void ComputeAmbientFromSurface(int surfID, BSPDWorldLight? skylight, ref Vector3 radcolor) {
+	private static void ComputeAmbientFromSurface(int surfID, BSPDWorldLight? skylight, ref Vector3 radcolor) {
 		if (IS_SURF_VALID(surfID)) {
 			ref BSPMSurface2 surf = ref ModelLoader.SurfaceHandleFromIndex(surfID);
 			if ((ModelLoader.MSurf_Flags(ref surf) & SurfDraw.Sky) != 0) {
@@ -778,7 +778,7 @@ public partial class Render
 		}
 	}
 
-	private void ComputeAmbientFromSphericalSamples(in Vector3 start, Span<Vector3> lightBoxColor) {
+	private static void ComputeAmbientFromSphericalSamples(in Vector3 start, Span<Vector3> lightBoxColor) {
 		BSPDWorldLight? skylight = FindAmbientLight();
 
 		Span<Vector3> radcolor = stackalloc Vector3[MathLib.Anorms.Length];
@@ -831,7 +831,7 @@ public partial class Render
 		return true;
 	}
 
-	private void AdjustLightCacheOrigin(ref LightCache cache, in Vector3 origin, int originLeaf) {
+	private static void AdjustLightCacheOrigin(ref LightCache cache, in Vector3 origin, int originLeaf) {
 		Trace tr;
 		Ray ray = default;
 		TraceFilterWorldOnly worldTraceFilter = new();
@@ -877,7 +877,7 @@ public partial class Render
 		}
 	}
 
-	private ITexture? FindEnvCubemapForPoint(in Vector3 origin) {
+	private static ITexture? FindEnvCubemapForPoint(in Vector3 origin) {
 		WorldBrushData? brushData = host_state.WorldBrush;
 		if (brushData != null && brushData.NumCubemapSamples > 0) {
 			int smallestIndex = 0;
@@ -898,7 +898,7 @@ public partial class Render
 			return null;
 	}
 
-	private ReadOnlySpan<byte> ComputeStaticLightingForCacheEntry(ref BaseLightCache cache, scoped in Vector3 origin, int leaf, bool staticProp = false) {
+	private static ReadOnlySpan<byte> ComputeStaticLightingForCacheEntry(ref BaseLightCache cache, scoped in Vector3 origin, int leaf, bool staticProp = false) {
 		ReadOnlySpan<byte> vis = CM.ClusterPVS(CM.LeafCluster(leaf));
 
 		R_StudioGetAmbientLightForPoint(leaf, origin, cache.StaticLightingState.BoxColor, staticProp, out bool addedLeafAmbientCube);
@@ -909,7 +909,7 @@ public partial class Render
 		return vis;
 	}
 
-	private ReadOnlySpan<byte> PrecalcLightingState(ref LightCache cache, ReadOnlySpan<byte> vis) {
+	private static ReadOnlySpan<byte> PrecalcLightingState(ref LightCache cache, ReadOnlySpan<byte> vis) {
 		LightingState lightingState = default;
 		lightingState.ZeroLightingState();
 
@@ -941,7 +941,7 @@ public partial class Render
 			lightingState.LocalLight[i] = cache.StaticPrecalcLocalLight[i];
 	}
 
-	private ReadOnlySpan<byte> AddLightingState(scoped ref LightingState dst, scoped in LightingState src, scoped ref LightingStateInfo info, scoped in Vector3 bucketOrigin, ReadOnlySpan<byte> vis, bool dynamic, bool ignoreVis) {
+	private static ReadOnlySpan<byte> AddLightingState(scoped ref LightingState dst, scoped in LightingState src, scoped ref LightingStateInfo info, scoped in Vector3 bucketOrigin, ReadOnlySpan<byte> vis, bool dynamic, bool ignoreVis) {
 		int i;
 		for (i = 0; i < src.NumLights; i++)
 			vis = AddWorldLightToLightingState(src.LocalLight[i], null, ref dst, ref info, bucketOrigin, vis, dynamic, ignoreVis);
@@ -1014,7 +1014,7 @@ public partial class Render
 
 	static readonly BSPDWorldLight[] s_pDynamicLight = new BSPDWorldLight[Constants.MAX_DLIGHTS + Constants.MAX_ELIGHTS];
 
-	private ReadOnlySpan<byte> AddDLights(scoped ref LightingStateInfo info, scoped ref LightingState lightingState, scoped in Vector3 origin, int leaf, ReadOnlySpan<byte> vis) {
+	private static ReadOnlySpan<byte> AddDLights(scoped ref LightingStateInfo info, scoped ref LightingState lightingState, scoped in Vector3 origin, int leaf, ReadOnlySpan<byte> vis) {
 		if (!CL.ActiveDlights)
 			return vis;
 
@@ -1043,7 +1043,7 @@ public partial class Render
 		return vis;
 	}
 
-	private ReadOnlySpan<byte> AddELights(scoped ref LightingStateInfo info, scoped ref LightingState lightingState, scoped in Vector3 origin, int leaf, ReadOnlySpan<byte> vis) {
+	private static ReadOnlySpan<byte> AddELights(scoped ref LightingStateInfo info, scoped ref LightingState lightingState, scoped in Vector3 origin, int leaf, ReadOnlySpan<byte> vis) {
 		if (!CL.ActiveElights)
 			return vis;
 
@@ -1072,7 +1072,7 @@ public partial class Render
 		return vis;
 	}
 
-	private ReadOnlySpan<byte> FastRejectLightSource(bool ignoreVis, ReadOnlySpan<byte> vis, scoped in Vector3 bucketOrigin, EmitType lightType, int lightCluster, out bool reject) {
+	private static ReadOnlySpan<byte> FastRejectLightSource(bool ignoreVis, ReadOnlySpan<byte> vis, scoped in Vector3 bucketOrigin, EmitType lightType, int lightCluster, out bool reject) {
 		reject = false;
 		if (!ignoreVis) {
 			if (vis.IsEmpty) {
@@ -1093,7 +1093,7 @@ public partial class Render
 		return vis;
 	}
 
-	private ReadOnlySpan<byte> AddWorldLightToLightingState(scoped in BSPDWorldLightPtr light, LightZBuffer[]? zBuf, scoped ref LightingState lightingState, scoped ref LightingStateInfo info, scoped in Vector3 bucketOrigin, ReadOnlySpan<byte> vis, bool dynamic = false, bool ignoreVis = false, bool ignoreVisTest = false) {
+	private static ReadOnlySpan<byte> AddWorldLightToLightingState(scoped in BSPDWorldLightPtr light, LightZBuffer[]? zBuf, scoped ref LightingState lightingState, scoped ref LightingStateInfo info, scoped in Vector3 bucketOrigin, ReadOnlySpan<byte> vis, bool dynamic = false, bool ignoreVis = false, bool ignoreVisTest = false) {
 		Assert(lightingState.NumLights >= 0 && lightingState.NumLights <= MAXLOCALLIGHTS);
 
 		BSPDWorldLightPtr worldLightPtr = light;
@@ -1163,7 +1163,7 @@ public partial class Render
 		return vis;
 	}
 
-	private void AddStaticLighting(ref BaseLightCache cache, in Vector3 origin, ReadOnlySpan<byte> vis, bool staticProp, bool addedLeafAmbientCube) {
+	private static void AddStaticLighting(ref BaseLightCache cache, in Vector3 origin, ReadOnlySpan<byte> vis, bool staticProp, bool addedLeafAmbientCube) {
 		int i;
 		cache.StaticLightingState.NumLights = 0;
 		cache.Info.LightingStateHasSkylight = false;
@@ -1212,7 +1212,7 @@ public partial class Render
 		}
 	}
 
-	private ReadOnlySpan<byte> ComputeLightStyles(ref LightCache cache, scoped ref LightingState lightingState, scoped in Vector3 origin, int leaf, ReadOnlySpan<byte> vis) {
+	private static ReadOnlySpan<byte> ComputeLightStyles(ref LightCache cache, scoped ref LightingState lightingState, scoped in Vector3 origin, int leaf, ReadOnlySpan<byte> vis) {
 		LightingStateInfo info = new();
 
 		lightingState.ZeroLightingState();
@@ -1236,7 +1236,7 @@ public partial class Render
 		return vis;
 	}
 
-	private ReadOnlySpan<byte> ComputeDynamicLighting(ref LightCache cache, scoped ref LightingState lightingState, scoped in Vector3 lightingOrigin, int leaf, ReadOnlySpan<byte> vis) {
+	private static ReadOnlySpan<byte> ComputeDynamicLighting(ref LightCache cache, scoped ref LightingState lightingState, scoped in Vector3 lightingOrigin, int leaf, ReadOnlySpan<byte> vis) {
 		if (cache.Base.LastFrameUpdatedDynamicLighting != r_framecount) {
 			LightingStateInfo info = new();
 
@@ -1254,7 +1254,7 @@ public partial class Render
 		return vis;
 	}
 
-	public void StudioCheckReinitLightingCache() {
+	public static void StudioCheckReinitLightingCache() {
 		if (HardwareConfig.MaxNumLights() < r_worldlights.GetInt())
 			r_worldlights.SetValue(HardwareConfig.MaxNumLights());
 
@@ -1266,9 +1266,9 @@ public partial class Render
 			R_StudioInitLightingCache();
 		}
 	}
-	private readonly List<PropLightcache> PropCaches = [];
+	private static readonly List<PropLightcache> PropCaches = [];
 
-	public ref LightingState LightcacheGetStatic(LightCacheHandle_t cache, out ITexture? envCubemap, LightCacheFlags flags = LightCacheFlags.Static | LightCacheFlags.Dynamic | LightCacheFlags.LightStyle) {
+	public static ref LightingState LightcacheGetStatic(LightCacheHandle_t cache, out ITexture? envCubemap, LightCacheFlags flags = LightCacheFlags.Static | LightCacheFlags.Dynamic | LightCacheFlags.LightStyle) {
 		ref PropLightcache pcache = ref CollectionsMarshal.AsSpan(PropCaches)[(int)cache - 1];
 
 		envCubemap = pcache.Base.EnvCubemapTexture;
@@ -1329,7 +1329,7 @@ public partial class Render
 		return ref pcache.Base.DynamicLightingState;
 	}
 
-	private void AddLightStylesForStaticProp(ref PropLightcache pcache, ref LightingState lightingState) {
+	private static void AddLightStylesForStaticProp(ref PropLightcache pcache, ref LightingState lightingState) {
 		for (int i = 0; i < pcache.LightStyleWorldLights.Count; ++i) {
 			Assert(pcache.LightStyleWorldLights[i] >= 0);
 			Assert(pcache.LightStyleWorldLights[i] < host_state.WorldBrush!.NumWorldLights);
@@ -1340,11 +1340,11 @@ public partial class Render
 		}
 	}
 
-	private void AddDLightsForStaticProps(scoped ref LightingStateInfo info, ref LightingState lightingState, ref PropLightcache pcache) {
+	private static void AddDLightsForStaticProps(scoped ref LightingStateInfo info, ref LightingState lightingState, ref PropLightcache pcache) {
 		// todo
 	}
 
-	public ITexture? LightcacheGetDynamic(in Vector3 origin, ref LightingState lightingState, ref LightcacheGetDynamic_Stats stats, LightCacheFlags flags = (LightCacheFlags.Static | LightCacheFlags.Dynamic | LightCacheFlags.LightStyle), bool debugModel = false) {
+	public static ITexture? LightcacheGetDynamic(in Vector3 origin, ref LightingState lightingState, ref LightcacheGetDynamic_Stats stats, LightCacheFlags flags = (LightCacheFlags.Static | LightCacheFlags.Dynamic | LightCacheFlags.LightStyle), bool debugModel = false) {
 		LightingStateInfo info = new();
 
 		int originLeaf = CM.PointLeafnum(origin);
@@ -1424,13 +1424,13 @@ public partial class Render
 		return cache.Base.EnvCubemapTexture;
 	}
 
-	public void InvalidateStaticLightingCache() {
+	public static void InvalidateStaticLightingCache() {
 		// todo
 	}
 
 	static readonly Vector3[] ZeroAmbientCube = new Vector3[6];
 
-	public void ComputeDynamicLighting(in Vector3 pt, in Vector3 normal, out Vector3 color) {
+	public static void ComputeDynamicLighting(in Vector3 pt, in Vector3 normal, out Vector3 color) {
 		if (!CL.ActiveDlights && !CL.ActiveElights) {
 			color = Vector3.Zero;
 			return;
@@ -1475,7 +1475,7 @@ public partial class Render
 #endif
 	}
 
-	public void ComputeLighting(in Vector3 pt, Vector3? normal, bool clamp, out Vector3 color, Span<Vector3> boxColors) {
+	public static void ComputeLighting(in Vector3 pt, Vector3? normal, bool clamp, out Vector3 color, Span<Vector3> boxColors) {
 		LightingState lightingState = default;
 		LightcacheGetDynamic_Stats stats = default;
 		LightcacheGetDynamic(pt, ref lightingState, ref stats, LightCacheFlags.Static | LightCacheFlags.Dynamic | LightCacheFlags.LightStyle | LightCacheFlags.AllowFast);
@@ -1525,7 +1525,7 @@ public partial class Render
 		}
 	}
 
-	public Vector3 GetLightForPointFast(in Vector3 pos, bool clamp) {
+	public static Vector3 GetLightForPointFast(in Vector3 pos, bool clamp) {
 		Vector3 ret = Vector3.Zero;
 		int leafIndex = CM.PointLeafnum(pos);
 		Span<Vector3> cube = stackalloc Vector3[6];
@@ -1548,7 +1548,7 @@ public partial class Render
 	}
 
 	// Finds ambient lights
-	public BSPDWorldLight? FindAmbientLight() {
+	public static BSPDWorldLight? FindAmbientLight() {
 		WorldBrushData worldBrush = host_state.WorldBrush!;
 		for (int i = 0; i < worldBrush.NumWorldLights; i++)
 			if (worldBrush.WorldLights![i].Type == EmitType.SkyAmbient)
@@ -1591,7 +1591,7 @@ public partial class Render
 		return 1.0f;
 	}
 
-	public float Engine_WorldLightAngle(in BSPDWorldLight wl, in Vector3 lnormal, in Vector3 snormal, in Vector3 delta) {
+	public static float Engine_WorldLightAngle(in BSPDWorldLight wl, in Vector3 lnormal, in Vector3 snormal, in Vector3 delta) {
 		float dot, dot2, ratio;
 
 		switch (wl.Type) {
@@ -1652,7 +1652,7 @@ public partial class Render
 		return 0;
 	}
 
-	private float LightIntensityAndDirectionAtPointOld(ref BSPDWorldLight light, in Vector3 mid, LightIntensityFlags flags, IHandleEntity? ignoreEnt, out Vector3 direction) {
+	private static float LightIntensityAndDirectionAtPointOld(ref BSPDWorldLight light, in Vector3 mid, LightIntensityFlags flags, IHandleEntity? ignoreEnt, out Vector3 direction) {
 		TraceFilterWorldOnly worldTraceFilter = new();
 		TraceFilterWorldAndPropsOnly propTraceFilter = new();
 		bool occludeVsProps = (flags & LightIntensityFlags.OccludeVsProps) != 0;
@@ -1713,7 +1713,7 @@ public partial class Render
 		return ratio;
 	}
 
-	private float LightIntensityAndDirectionAtPointNew(ref BSPDWorldLight light, LightZBuffer[]? zBuf, in Vector3 mid, LightIntensityFlags flags, IHandleEntity? ignoreEnt, out Vector3 direction) {
+	private static float LightIntensityAndDirectionAtPointNew(ref BSPDWorldLight light, LightZBuffer[]? zBuf, in Vector3 mid, LightIntensityFlags flags, IHandleEntity? ignoreEnt, out Vector3 direction) {
 		const int SHADOW_ZBUF_RES = 8;
 
 		TraceFilterWorldOnly worldTraceFilter = new();
@@ -1805,14 +1805,14 @@ public partial class Render
 		return ratio;
 	}
 
-	private float LightIntensityAndDirectionAtPoint(ref BSPDWorldLight light, LightZBuffer[]? zBuf, in Vector3 mid, LightIntensityFlags flags, IHandleEntity? ignoreEnt, out Vector3 direction) {
+	private static float LightIntensityAndDirectionAtPoint(ref BSPDWorldLight light, LightZBuffer[]? zBuf, in Vector3 mid, LightIntensityFlags flags, IHandleEntity? ignoreEnt, out Vector3 direction) {
 		if (zBuf != null)
 			return LightIntensityAndDirectionAtPointNew(ref light, zBuf, mid, flags, ignoreEnt, out direction);
 		else
 			return LightIntensityAndDirectionAtPointOld(ref light, mid, flags, ignoreEnt, out direction);
 	}
 
-	private float LightIntensityAndDirectionInBox(ref BSPDWorldLight light, LightZBuffer[]? zBuf, in Vector3 mid, in Vector3 mins, in Vector3 maxs, LightIntensityFlags flags, out Vector3 direction) {
+	private static float LightIntensityAndDirectionInBox(ref BSPDWorldLight light, LightZBuffer[]? zBuf, in Vector3 mid, in Vector3 mins, in Vector3 maxs, LightIntensityFlags flags, out Vector3 direction) {
 		if (!r_oldlightselection.GetBool()) {
 			switch (light.Type) {
 				case EmitType.SpotLight: {
@@ -1874,7 +1874,7 @@ public partial class Render
 		return LightIntensityAndDirectionAtPoint(ref light, zBuf, mid, flags | LightIntensityFlags.NoRadiusCheck, null, out direction);
 	}
 
-	private void BuildStaticLightingCacheLightStyleInfo(ref PropLightcache cache, in Vector3 mins, in Vector3 maxs) {
+	private static void BuildStaticLightingCacheLightStyleInfo(ref PropLightcache cache, in Vector3 mins, in Vector3 maxs) {
 		Span<byte> vis = default;
 		bool haveVis = false;
 		Assert(cache.LightStyleWorldLights.Count == 0);
@@ -1914,7 +1914,7 @@ public partial class Render
 	}
 
 	// Precache lighting
-	public LightCacheHandle_t CreateStaticLightingCache(in Vector3 origin, in Vector3 mins, in Vector3 maxs) {
+	public static LightCacheHandle_t CreateStaticLightingCache(in Vector3 origin, in Vector3 mins, in Vector3 maxs) {
 		PropLightcache pcache = new() {
 			Flags = 0,
 			Mins = mins,
@@ -1930,21 +1930,21 @@ public partial class Render
 		return PropCaches.Count;
 	}
 
-	public void ClearStaticLightingCache() {
+	public static void ClearStaticLightingCache() {
 		PropCaches.Clear();
 		// AllStaticProps = null;
 	}
 
-	public bool ComputeVertexLightingFromSphericalSamples(in Vector3 vertex, in Vector3 normal, IHandleEntity? ignoreEnt, out Vector3 linearColor) {
+	public static bool ComputeVertexLightingFromSphericalSamples(in Vector3 vertex, in Vector3 normal, IHandleEntity? ignoreEnt, out Vector3 linearColor) {
 		throw new NotImplementedException();
 	}
 
-	public bool StaticLightCacheAffectedByDynamicLight(LightCacheHandle_t handle) {
+	public static bool StaticLightCacheAffectedByDynamicLight(LightCacheHandle_t handle) {
 		ref PropLightcache pcache = ref CollectionsMarshal.AsSpan(PropCaches)[(int)handle - 1];
 		return pcache.HasDlights();
 	}
 
-	public bool StaticLightCacheAffectedByAnimatedLightStyle(LightCacheHandle_t handle) {
+	public static bool StaticLightCacheAffectedByAnimatedLightStyle(LightCacheHandle_t handle) {
 		ref PropLightcache pcache = ref CollectionsMarshal.AsSpan(PropCaches)[(int)handle - 1];
 		if (!pcache.Base.HasLightStyle())
 			return false;
@@ -1961,7 +1961,7 @@ public partial class Render
 		}
 	}
 
-	public bool StaticLightCacheNeedsSwitchableLightUpdate(LightCacheHandle_t handle) {
+	public static bool StaticLightCacheNeedsSwitchableLightUpdate(LightCacheHandle_t handle) {
 		ref PropLightcache pcache = ref CollectionsMarshal.AsSpan(PropCaches)[(int)handle - 1];
 		if (!pcache.Base.HasSwitchableLightStyle())
 			return false;
@@ -1982,7 +1982,7 @@ public partial class Render
 		}
 	}
 
-	public void AddWorldLightToAmbientCube(BSPDWorldLightPtr worldLight, in Vector3 lightingOrigin, ref AmbientCube ambientCube) {
+	public static void AddWorldLightToAmbientCube(BSPDWorldLightPtr worldLight, in Vector3 lightingOrigin, ref AmbientCube ambientCube) {
 
 	}
 

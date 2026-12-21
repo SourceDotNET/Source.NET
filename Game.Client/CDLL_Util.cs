@@ -4,9 +4,11 @@ global using static Game.Util_Globals;
 using CommunityToolkit.HighPerformance;
 
 using Game.Client;
+using Game.Shared;
 
 using Source;
 using Source.Common;
+using Source.Common.Formats.BSP;
 
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -57,6 +59,21 @@ namespace Game
 		public static void Remove(C_BaseEntity? entity) {
 			if (entity != null && !entity.IsMarkedForDeletion())
 				ClientThinkList().AddToDeleteList(entity.GetClientHandle());
+		}
+
+		public static void ImpactTrace(ref Trace trace, DamageType damageType, ReadOnlySpan<char> customImpactName = default) {
+			C_BaseEntity? entity = trace.Ent;
+
+			if (entity == null || (trace.Surface.Flags & (ushort)Surf.Sky) != 0)
+				return;
+
+			if (trace.Fraction == 1.0f)
+				return;
+
+			if ((trace.Surface.Flags & (ushort)Surf.NoDraw) != 0)
+				return;
+
+			entity.ImpactTrace(ref trace, damageType, customImpactName);
 		}
 
 		public static int EntitiesInSphere(Span<C_BaseEntity?> list, in Vector3 center, float radius, EntityFlags flagMask, PartitionListMask partitionMask) {

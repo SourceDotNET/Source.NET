@@ -32,287 +32,46 @@ public struct ViewStack
 public static class RenderAccessors
 {
 
-	public static ref readonly Vector3 CurrentViewOrigin() => ref R.CurrentViewOrigin;
-	public static ref readonly Vector3 CurrentViewForward() => ref R.CurrentViewForward;
-	public static ref readonly Vector3 CurrentViewRight() => ref R.CurrentViewRight;
-	public static ref readonly Vector3 CurrentViewUp() => ref R.CurrentViewUp;
-	public static ref readonly Vector3 MainViewOrigin() => ref R.MainViewOrigin;
-	public static ref readonly Vector3 MainViewForward() => ref R.MainViewForward;
-	public static ref readonly Vector3 MainViewRight() => ref R.MainViewRight;
-	public static ref readonly Vector3 MainViewUp() => ref R.MainViewUp;
+	public static ref readonly Vector3 CurrentViewOrigin() => ref Render.CurrentViewOrigin;
+	public static ref readonly Vector3 CurrentViewForward() => ref Render.CurrentViewForward;
+	public static ref readonly Vector3 CurrentViewRight() => ref Render.CurrentViewRight;
+	public static ref readonly Vector3 CurrentViewUp() => ref Render.CurrentViewUp;
+	public static ref readonly Vector3 MainViewOrigin() => ref Render.MainViewOrigin;
+	public static ref readonly Vector3 MainViewForward() => ref Render.MainViewForward;
+	public static ref readonly Vector3 MainViewRight() => ref Render.MainViewRight;
+	public static ref readonly Vector3 MainViewUp() => ref Render.MainViewUp;
 }
 
-public partial class Render(
-	CommonHostState host_state,
-	// IMaterialSystem materials,
-	Host Host,
-	MatSysInterface MaterialSystem,
-	ClientGlobalVariables gpGlobals
-	) : IRender
+public static partial class Render
 {
-	int FrameCount = 1;
-	RefStack<ViewStack> ViewStack = new();
-	Matrix4x4 MatrixView;
-	Matrix4x4 MatrixProjection;
-	Matrix4x4 MatrixWorldToScreen;
+	internal static int FrameCount = 1;
 
-	ModelLoader? _modelLoader;
-	ModelLoader modelLoader => _modelLoader ??= (ModelLoader)Singleton<IModelLoader>();
+	static ModelLoader? _modelLoader;
+	static ModelLoader modelLoader => _modelLoader ??= (ModelLoader)Singleton<IModelLoader>();
 
-	IStudioRender? _studioRender;
-	IStudioRender studioRender => _studioRender ??= Singleton<IStudioRender>();
+	static IStudioRender? _studioRender;
+	internal static IStudioRender studioRender => _studioRender ??= Singleton<IStudioRender>();
 
-	IEngineTrace? _engineTrace;
-	IEngineTrace engineTrace => _engineTrace ??= KeyedSingleton<IEngineTrace>(Realm.Client);
+	static IEngineTrace? _engineTrace;
+	static IEngineTrace engineTrace => _engineTrace ??= KeyedSingleton<IEngineTrace>(Realm.Client);
 
-	int LightmapUpdateDepth;
-	float yFOV;
-	float Framerate;
-	float ZNear;
-	float ZFar;
-	IMaterial? SkyboxOcclude;
+	static IMaterial? SkyboxOcclude;
 
-	public Vector3 CurrentViewOrigin = new(0, 0, 0);
-	public Vector3 CurrentViewForward = new(1, 0, 0);
-	public Vector3 CurrentViewRight = new(0, -1, 0);
-	public Vector3 CurrentViewUp = new(0, 0, 1);
+	public static Vector3 CurrentViewOrigin = new(0, 0, 0);
+	public static Vector3 CurrentViewForward = new(1, 0, 0);
+	public static Vector3 CurrentViewRight = new(0, -1, 0);
+	public static Vector3 CurrentViewUp = new(0, 0, 1);
 
-	public Vector3 MainViewOrigin = new(0, 0, 0);
-	public Vector3 MainViewForward = new(1, 0, 0);
-	public Vector3 MainViewRight = new(0, -1, 0);
-	public Vector3 MainViewUp = new(0, 0, 1);
+	public static Vector3 MainViewOrigin = new(0, 0, 0);
+	public static Vector3 MainViewForward = new(1, 0, 0);
+	public static Vector3 MainViewRight = new(0, -1, 0);
+	public static Vector3 MainViewUp = new(0, 0, 1);
 
-	bool CanAccessCurrentView;
-
-	public void FrameBegin() {
-		if (host_state.WorldModel != null) {
-			r_framecount++;
-			GLRLight.AnimateLight();
-			GLRLight.PushDlights();
-		}
-
-		ModelRender.UpdateStudioRenderConfig();
-		studioRender.BeginFrame();
-
-		FrameCount++;
-	}
-
-	public void FrameEnd() {
-
-	}
-
-	public ref readonly Vector3 ViewOrigin() => ref CurrentView().Origin;
-	public ref readonly QAngle ViewAngles() => ref CurrentView().Angles;
-	public ref readonly ViewSetup ViewGetCurrent() => ref CurrentView();
-	public float GetFramerate() => Framerate;
-	public virtual float GetZNear() => ZNear;
-	public virtual float GetZFar() => ZFar;
-	public float GetFov() => CurrentView().FOV;
-	public float GetFovY() => yFOV;
-	public float GetFovViewmodel() => CurrentView().FOVViewmodel;
-	public ref readonly Matrix4x4 ViewMatrix() {
-		if (ViewStack.Count > 1)
-			return ref ViewStack.Top().MatrixView;
-		return ref MatrixView;
-	}
-	public ref readonly Matrix4x4 WorldToScreenMatrix() {
-		if (ViewStack.Count > 1)
-			return ref ViewStack.Top().MatrixWorldToScreen;
-		return ref MatrixWorldToScreen;
-	}
-
-	public void PopView(Frustum frustumPlanes) {
-		if (!ViewStack.Top().NoDraw) {
-			using MatRenderContextPtr renderContext = new(materials);
-
-			renderContext.MatrixMode(MaterialMatrixMode.Projection);
-			renderContext.PopMatrix();
-
-			renderContext.MatrixMode(MaterialMatrixMode.View);
-			renderContext.PopMatrix();
-
-			renderContext.MatrixMode(MaterialMatrixMode.Model);
-			renderContext.PopMatrix();
-
-			renderContext.PopRenderTargetAndViewport();
-		}
-
-		bool reset = (ViewStack.Count > 1) ? true : false;
-		ViewStack.Pop();
-
-		if (reset) {
-			if (!ViewStack.Top().Is2DView) {
-				ExtractMatrices();
-				OnViewActive(frustumPlanes);
-			}
-		}
-	}
-
-	private void ExtractMatrices() {
-		MatrixView = ViewStack.Top().MatrixView;
-		MatrixProjection = ViewStack.Top().MatrixProjection;
-		MatrixWorldToScreen = ViewStack.Top().MatrixWorldToScreen;
-	}
-
-	public void SetMainView(in Vector3 origin, in QAngle angles) {
-		MainViewOrigin = origin;
-		angles.Vectors(out MainViewForward, out MainViewRight, out MainViewUp);
-	}
-
-	public bool ClipTransformWithProjection(in Matrix4x4 worldToScreen, in Vector3 point, out Vector3 clip) {
-		// UNDONE: Clean this up some, handle off-screen vertices
-		float w;
-
-		clip.X = worldToScreen[0][0] * point[0] + worldToScreen[0][1] * point[1] + worldToScreen[0][2] * point[2] + worldToScreen[0][3];
-		clip.Y = worldToScreen[1][0] * point[0] + worldToScreen[1][1] * point[1] + worldToScreen[1][2] * point[2] + worldToScreen[1][3];
-		//	z		 = worldToScreen[2][0] * point[0] + worldToScreen[2][1] * point[1] + worldToScreen[2][2] * point[2] + worldToScreen[2][3];
-		w = worldToScreen[3][0] * point[0] + worldToScreen[3][1] * point[1] + worldToScreen[3][2] * point[2] + worldToScreen[3][3];
-
-		// Just so we have something valid here
-		clip.Z = 0.0f;
-
-		bool behind;
-		if (w < 0.001f) {
-			behind = true;
-			clip.X *= 100000;
-			clip.Y *= 100000;
-		}
-		else {
-			behind = false;
-			float invw = 1.0f / w;
-			clip.X *= invw;
-			clip.Y *= invw;
-		}
-
-		return behind;
-	}
-
-	public bool ClipTransform(in Vector3 point, out Vector3 clip) {
-		ref readonly Matrix4x4 worldToScreen = ref g_EngineRenderer.WorldToScreenMatrix();
-		return ClipTransformWithProjection(worldToScreen, point, out clip);
-	}
-
-	public bool ScreenTransform(in Vector3 point, out Vector3 screen) {
-		bool retval = ClipTransform(point, out screen);
-
-		screen.X = 0.5f * (screen.X + 1.0f) * CurrentView().Width + CurrentView().X;
-		screen.Y = 0.5f * (screen.Y + 1.0f) * CurrentView().Height + CurrentView().Y;
-
-		return retval;
-	}
-
-	private ref ViewSetup CurrentView() => ref ViewStack.Top().View;
-
-	private void OnViewActive(Frustum frustumPlanes) {
-		ref ViewSetup view = ref CurrentView();
-
-		yFOV = MathLib.CalcFovY(view.FOV, view.AspectRatio);
-
-		CurrentViewOrigin = view.Origin;
-		view.Angles.Vectors(out CurrentViewForward, out CurrentViewRight, out CurrentViewUp);
-		CanAccessCurrentView = true;
-
-		if (view.Ortho) {
-			OrthoExtractFrustumPlanes(ref frustumPlanes);
-		}
-		else {
-			ExtractFrustumPlanes(ref frustumPlanes);
-		}
-
-		// OcclusionSystem.SetView(view.Origin, view.FOV, MatrixView, MatrixProjection, frustumPlanes[FrustumPlane.NearZ]);
-
-		if (!ViewStack.Top().NoDraw) {
-			R_SceneBegin();
-		}
-
-		if (MathLib.VectorCompare(MainViewOrigin(), view.Origin))
-			DebugLeafVis.LeafVisBuild(view.Origin);
-	}
-
-	private void ExtractFrustumPlanes(ref Frustum frustumPlanes) {
-		ref ViewSetup view = ref CurrentView();
-
-		MathLib.GeneratePerspectiveFrustum(CurrentViewOrigin, CurrentViewForward, CurrentViewRight, CurrentViewUp,
-			view.ZNear, view.ZFar, view.FOV, yFOV, g_Frustum);
-
-		for (int i = 0; i < (int)FrustumPlane.NumPlanes; i++)
-			frustumPlanes.SetPlane(i, g_Frustum.GetPlane(i).Normal, g_Frustum.GetPlane(i).Dist);
-	}
-
-	private void OrthoExtractFrustumPlanes(ref Frustum frustumPlanes) => throw new NotImplementedException();
-
-	public void Push2DView(in ViewSetup view, ClearFlags flags, ITexture? renderTarget, Frustum frustumPlanes) {
-		ref ViewStack viewStack = ref ViewStack.Push();
-		viewStack.View = view;
-		viewStack.Is2DView = true;
-		viewStack.NoDraw = (flags & ClearFlags.NoDraw) != 0;
-		viewStack.MatrixView = MatrixView;
-		viewStack.MatrixProjection = MatrixProjection;
-		viewStack.MatrixWorldToScreen = MatrixWorldToScreen;
-
-		ref ViewSetup topView = ref viewStack.View;
-		using MatRenderContextPtr renderContext = new(materials);
-		renderContext.PushRenderTargetAndViewport(renderTarget, topView.X, topView.Y, topView.Width, topView.Height);
-		ClearView(topView, flags, renderTarget);
-
-		renderContext.MatrixMode(MaterialMatrixMode.Projection);
-		renderContext.PushMatrix();
-		renderContext.LoadIdentity();
-		renderContext.Scale(1, -1, 1);
-		renderContext.Ortho(0, 0, topView.Width, topView.Height, -99999, 99999);
-
-		renderContext.MatrixMode(MaterialMatrixMode.View);
-		renderContext.PushMatrix();
-		renderContext.LoadIdentity();
-
-		renderContext.MatrixMode(MaterialMatrixMode.Model);
-		renderContext.PushMatrix();
-		renderContext.LoadIdentity();
-	}
-
-	private void ClearView(ViewSetup topView, ClearFlags flags, ITexture? renderTarget, ITexture? depthTexture = null) {
-		bool clearColor = (flags & ClearFlags.ClearColor) != 0;
-		bool clearDepth = (flags & ClearFlags.ClearDepth) != 0;
-		bool clearStencil = (flags & ClearFlags.ClearStencil) != 0;
-		bool forceClearWholeRenderTarget = (flags & ClearFlags.ClearFullTarget) != 0;
-		bool obeyStencil = (flags & ClearFlags.ClearObeyStencil) != 0;
-
-		if (!clearColor && !clearDepth && !clearStencil)
-			return;
-
-		using MatRenderContextPtr renderContext = new(materials);
-
-		if (!forceClearWholeRenderTarget) {
-			// if (obeyStencil)
-			//	renderContext.ClearBuffersObeyStencil(clearColor, clearDepth);
-			// else
-			renderContext.ClearBuffers(clearColor, clearDepth, clearStencil);
-		}
-		else {
-			// Get the render target dimensions
-			int width, height;
-			if (renderTarget != null) {
-				width = renderTarget.GetActualWidth();
-				height = renderTarget.GetActualHeight();
-			}
-			else {
-				materials.GetBackBufferDimensions(out width, out height);
-			}
-
-			renderContext.PushRenderTargetAndViewport(renderTarget, depthTexture, 0, 0, width, height);
-
-			// if (obeyStencil)
-			// 	renderContext->ClearBuffersObeyStencil(clearColor, clearDepth);
-			// else
-			renderContext.ClearBuffers(clearColor, clearDepth, clearStencil);
-
-			renderContext.PopRenderTargetAndViewport();
-		}
-	}
+	internal static bool CanAccessCurrentView;
 
 #if !SWDS
 	[ConCommand(helpText: "Usage r_cleardecals <permanent>.", flags: FCvar.ClientCmdCanExecute | FCvar.ServerCanExecute)]
-	void r_cleardecals(in TokenizedCommand args) {
+	static void r_cleardecals(in TokenizedCommand args) {
 		if (host_state.WorldModel != null) {
 			bool permanent = false;
 			if (args.ArgC() == 2) {
@@ -327,7 +86,7 @@ public partial class Render(
 	}
 #endif
 
-	public void LevelInit() {
+	public static void LevelInit() {
 		ConDMsg("Initializing renderer...\n");
 
 		FrameCount = 1;
@@ -355,16 +114,16 @@ public partial class Render(
 		Areaportal_LevelInit();
 	}
 
-	private void ResetLightStyles() {
+	private static void ResetLightStyles() {
 		for (int i = 0; i < 256; i++) {
 			MatSysInterface.LightStyleValue[i] = 264;
 			MatSysInterface.LightStyleFrame[i] = FrameCount;
 		}
 	}
-	private void LoadSkys() {
+	private static void LoadSkys() {
 		bool success = true;
 		Span<char> requestedsky = stackalloc char[128];
-		ConVarRef skyname = this.skyname.Value;
+		ConVarRef skyname = Render.skyname.Value;
 		if (skyname.IsValid()) {
 			ReadOnlySpan<char> skynameValue = skyname.GetString();
 			skynameValue.CopyTo(requestedsky);
@@ -390,57 +149,40 @@ public partial class Render(
 		if (!success)
 			ConDMsg($"Unable to load sky {requestedsky}\n");
 	}
-	private void InitStudio() {
+	private static void InitStudio() {
 #if !SWDS
 		R_StudioInitLightingCache();
 #endif
 	}
-	private void LoadWorldGeometry() {
+	private static void LoadWorldGeometry() {
 		if (host_state.WorldModel == null)
 			return;
 
-		MaterialSystem.DestroySortInfo();
-		MaterialSystem.RegisterLightmapSurfaces();
-		MaterialSystem.CreateSortInfo();
+		MatSysInterface.DestroySortInfo();
+		MatSysInterface.RegisterLightmapSurfaces();
+		MatSysInterface.CreateSortInfo();
 
-		modelLoader.Map_LoadDisplacements(MaterialSystem.MaterialSortInfoArray!, host_state.WorldModel!);
+		modelLoader.Map_LoadDisplacements(MatSysInterface.MaterialSortInfoArray!, host_state.WorldModel!);
 
 		ModelLoader.Mod_MarkWaterSurfaces(host_state.WorldModel!);
 
 		RebuildLightmaps();
 	}
-	private void Surface_LevelInit() { }
-	private void Areaportal_LevelInit() => R_Areaportal_LevelInit();
+	private static void Surface_LevelInit() { }
+	private static void Areaportal_LevelInit() => R_Areaportal_LevelInit();
 
 
-	public void Init() {
+	public static void Init() {
 		KeyValues kvs = new("Occlude");
 		SkyboxOcclude = materials.CreateMaterial("__skybox_occlude", kvs);
-	}
-
-	public void DrawSceneBegin() {
-
-	}
-
-	public void DrawSceneEnd() {
-		R_SceneEnd();
-		DebugLeafVis.LeafVisDraw();
-	}
-
-	public void ViewSetupVis(bool novis, ReadOnlySpan<Vector3> origins) {
-		ViewSetupVisEx(novis, origins, out _);
-	}
-
-	public void ViewSetupVisEx(bool novis, ReadOnlySpan<Vector3> origins, out uint returnFlags) {
-		ModVis.Map_VisSetup(host_state.WorldModel, origins, novis, out returnFlags);
 	}
 
 	static ConVar r_drawskybox = new("1", FCvar.Cheat);
 
 	static readonly int[] SkyTexOrder = [0, 2, 1, 3, 4, 5];
 	static readonly int[] FakePlaneType = [1, -1, 2, -2, 3, -3];
-	ConVar fov_desired { get => field ??= cvar.FindVar("fov_desired")!; }
-	public void DrawSkybox(float zFar, int drawFlags = 0x3F) {
+	static ConVar fov_desired { get => field ??= cvar.FindVar("fov_desired")!; }
+	public static void DrawSkybox(float zFar, int drawFlags = 0x3F) {
 		if (!r_drawskybox.GetBool())
 			return;
 
@@ -522,7 +264,7 @@ public partial class Render(
 		{ -2, -1, 3 },
 		{ 2, -1, -3 }
 	};
-	private void MakeSkyVec(float s, float t, int axis, float zFar, out Vector3 position, out Vector2 texCoord) {
+	private static void MakeSkyVec(float s, float t, int axis, float zFar, out Vector3 position, out Vector2 texCoord) {
 		Vector3 v = default, b = default;
 		int j, k;
 		float width = zFar * SQRT3INV;
@@ -584,73 +326,15 @@ public partial class Render(
 		public Matrix3x4 XForm;
 	}
 
-	Comparison<LightmapUpdateInfo>? LightmapPageComparison;
+	internal static Comparison<LightmapUpdateInfo>? LightmapPageComparison;
 
-	int LightmapPageCompareFunc(LightmapUpdateInfo surf0, LightmapUpdateInfo surf1) {
-		int page0 = MaterialSystem.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surf0.SurfHandle)].LightmapPageID;
-		int page1 = MaterialSystem.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surf1.SurfHandle)].LightmapPageID;
+	internal static int LightmapPageCompareFunc(LightmapUpdateInfo surf0, LightmapUpdateInfo surf1) {
+		int page0 = MatSysInterface.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surf0.SurfHandle)].LightmapPageID;
+		int page1 = MatSysInterface.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surf1.SurfHandle)].LightmapPageID;
 		return page0 - page1;
 	}
 
-	public bool InLightmapUpdate() => LightmapUpdateDepth != 0;
-
-	public void BeginUpdateLightmaps() {
-		if (++LightmapUpdateDepth == 1) {
-			Assert(g_LightmapUpdateList.Count() == 0);
-			materials.BeginUpdateLightmaps();
-			g_LightmapTransformList.Clear();
-			g_LightmapTransformList.Add(new());
-			int index = g_LightmapTransformList.Count - 1;
-			g_LightmapTransformList.AsSpan()[index].Model = host_state.WorldModel;
-			MathLib.SetIdentityMatrix(out g_LightmapTransformList.AsSpan()[index].XForm);
-		}
-	}
-
-	public void UpdateBrushModelLightmap(ModelInfo model, IClientRenderable renderable) {
-		if (!r_drawbrushmodels.GetBool() || 0 == LightmapUpdateDepth)
-			return;
-		// todo
-	}
-
-	public void EndUpdateLightmaps() {
-		Assert(LightmapUpdateDepth > 0);
-		if (--LightmapUpdateDepth == 0) {
-			if (g_LightmapUpdateList.Count != 0 && r_dynamiclighting.GetBool() && !ModelLoader.r_unloadlightmaps.GetBool()) {
-				DLight[] lights = CL.DLights;
-				if (CL.ActiveDlights && materials.GetRenderContext().GetCallQueue() != null) {
-					lights = ThreadDLights[ThreadDLightsFrame];
-					for (int i = 0; i < lights.Length; i++) {
-						DLight src = CL.DLights[i], dst = lights[i];
-						dst.Flags = src.Flags;
-						dst.Origin = src.Origin;
-						dst.Radius = src.Radius;
-						dst.Color = src.Color;
-						dst.Die = src.Die;
-						dst.Decay = src.Decay;
-						dst.MinLight = src.MinLight;
-						dst.Key = src.Key;
-						dst.Style = src.Style;
-						dst.Direction = src.Direction;
-						dst.InnerAngle = src.InnerAngle;
-						dst.OuterAngle = src.OuterAngle;
-					}
-					ThreadDLightsFrame = (ThreadDLightsFrame + 1) & 1;
-				}
-
-				g_LightmapUpdateList.Sort(LightmapPageComparison ??= LightmapPageCompareFunc);
-				for (int i = g_LightmapUpdateList.Count - 1; i >= 0; --i) {
-					LightmapUpdateInfo lightmapUpdateInfo = g_LightmapUpdateList[i];
-					if (ModelLoader.SurfaceLighting(ref lightmapUpdateInfo.SurfHandle, host_state.WorldBrush!).LastComputedFrame != r_framecount)
-						RenderDynamicLightmaps(lights, ref lightmapUpdateInfo.SurfHandle, in g_LightmapTransformList.AsSpan()[lightmapUpdateInfo.TransformIndex].XForm);
-				}
-			}
-			materials.EndUpdateLightmaps();
-			g_LightmapUpdateList.Clear();
-			g_LightmapTransformList.Clear();
-		}
-	}
-
-	public void RenderDynamicLightmaps(DLight[] lights, ref BSPMSurface2 surfID, in Matrix3x4 xform) {
+	public static void RenderDynamicLightmaps(DLight[] lights, ref BSPMSurface2 surfID, in Matrix3x4 xform) {
 		SurfDraw fSurfFlags = ModelLoader.MSurf_Flags(ref surfID);
 
 		if ((fSurfFlags & SurfDraw.NoLight) != 0)
@@ -679,51 +363,7 @@ public partial class Render(
 			BuildLightMap(lights, ref surfID, in xform, onlyUseLightStyles);
 	}
 
-	public void Push3DView(in ViewSetup view, ClearFlags clearFlags, ITexture? rtColor, Frustum frustum) => Push3DView(in view, clearFlags, rtColor, frustum, null);
-	public void Push3DView(in ViewSetup view, ClearFlags clearFlags, ITexture? rtColor, Frustum frustum, ITexture? rtDepth) {
-		ref ViewStack writeStack = ref ViewStack.Push();
-		writeStack.View = view;
-		writeStack.Is2DView = false;
-		writeStack.NoDraw = (clearFlags & ClearFlags.NoDraw) != 0;
-
-		ref ViewSetup topView = ref writeStack.View;
-
-		if (topView.AspectRatio == 0.0f)
-			topView.AspectRatio = (topView.Height != 0) ? ((float)topView.Width / (float)topView.Height) : 1.0f;
-
-		ref ViewStack viewStack = ref ViewStack.Top();
-		topView.AspectRatio = ComputeViewMatrices(ref viewStack.MatrixView, ref viewStack.MatrixProjection, ref viewStack.MatrixWorldToScreen, in topView);
-
-		ZNear = topView.ZNear;
-		ZFar = topView.ZFar;
-
-		ExtractMatrices();
-
-		if (!writeStack.NoDraw) {
-			using MatRenderContextPtr renderContext = new(materials);
-
-			if (rtColor == null)
-				rtColor = renderContext.GetRenderTarget();
-
-			renderContext.PushRenderTargetAndViewport(rtColor, rtDepth, topView.X, topView.Y, topView.Width, topView.Height);
-
-			ClearView(topView, clearFlags, rtColor, rtDepth);
-
-			renderContext.DepthRange(0, 1);
-			renderContext.MatrixMode(MaterialMatrixMode.Projection);
-			renderContext.PushMatrix();
-			renderContext.LoadMatrix(MatrixProjection);
-			renderContext.MatrixMode(MaterialMatrixMode.View);
-			renderContext.PushMatrix();
-			renderContext.LoadMatrix(MatrixView);
-			renderContext.MatrixMode(MaterialMatrixMode.Model);
-			renderContext.PushMatrix();
-
-			OnViewActive(frustum);
-		}
-	}
-
-	internal float ComputeViewMatrices(ref Matrix4x4 worldToView, ref Matrix4x4 viewToProjection, ref Matrix4x4 worldToProjection, in ViewSetup viewSetup) {
+	internal static float ComputeViewMatrices(ref Matrix4x4 worldToView, ref Matrix4x4 viewToProjection, ref Matrix4x4 worldToProjection, in ViewSetup viewSetup) {
 		float aspectRatio = viewSetup.AspectRatio;
 		if (aspectRatio == 0.0f)
 			aspectRatio = (viewSetup.Height != 0) ? ((float)viewSetup.Width / (float)viewSetup.Height) : 1.0f;
@@ -751,7 +391,7 @@ public partial class Render(
 
 	private static Matrix4x4 baseRotation;
 	private static bool didInit = false;
-	private void ComputeViewMatrix(ref Matrix4x4 worldToView, in Vector3 origin, in QAngle angles) {
+	private static void ComputeViewMatrix(ref Matrix4x4 worldToView, in Vector3 origin, in QAngle angles) {
 		angles.Vectors(out Vector3 forward, out Vector3 right, out Vector3 up);
 
 		Matrix4x4 view = default;
@@ -768,11 +408,11 @@ public partial class Render(
 
 		worldToView = view;
 	}
-	readonly IMaterial?[] skyboxMaterials = new IMaterial?[6];
+	static readonly IMaterial?[] skyboxMaterials = new IMaterial?[6];
 	readonly static string[] skyboxsuffix = ["rt", "bk", "lf", "ft", "up", "dn"];
-	Lazy<ConVarRef> skyname = new(() => new("sv_skyname"));
+	static Lazy<ConVarRef> skyname = new(() => new("sv_skyname"));
 
-	public bool LoadNamedSkys(ReadOnlySpan<char> skyname) {
+	public static bool LoadNamedSkys(ReadOnlySpan<char> skyname) {
 		Span<char> name = stackalloc char[MAX_PATH];
 		IMaterial?[] skies = new IMaterial?[6];
 		bool success = true;
@@ -808,20 +448,20 @@ public partial class Render(
 		return true;
 	}
 
-	public void Shutdown() {
+	public static void Shutdown() {
 
 	}
 
-	bool rebuildLightmaps = false;
-	public void RebuildLightmaps() => rebuildLightmaps = true;
+	static bool rebuildLightmaps = false;
+	public static void RebuildLightmaps() => rebuildLightmaps = true;
 
-	public void CheckForLightingConfigChanges() {
+	public static void CheckForLightingConfigChanges() {
 		if (rebuildLightmaps) {
 			RedownloadAllLightmaps();
 		}
 	}
 
-	private void RedownloadAllLightmaps() {
+	private static void RedownloadAllLightmaps() {
 		double st = Sys.Time;
 
 		bool onlyUseLightStyles = false;
@@ -857,17 +497,17 @@ public partial class Render(
 		rebuildLightmaps = false;
 	}
 
-	private void BuildLightMap(DLight[] lights, ref BSPMSurface2 surfID, in Matrix3x4 entityToWorld, bool onlyUseLightStyles) {
+	private static void BuildLightMap(DLight[] lights, ref BSPMSurface2 surfID, in Matrix3x4 entityToWorld, bool onlyUseLightStyles) {
 		bool needsBumpmap = SurfNeedsBumpedLightmaps(ref surfID);
 		bool needsLightmap = SurfNeedsLightmap(ref surfID);
 
 		if (!needsBumpmap && !needsLightmap)
 			return;
 
-		if (MaterialSystem.MaterialSortInfoArray != null) {
-			Assert(ModelLoader.MSurf_MaterialSortID(ref surfID) >= 0 && ModelLoader.MSurf_MaterialSortID(ref surfID) < MaterialSystem.WorldStaticMeshes.Count);
-			if ((MaterialSystem.MaterialSortInfoArray[ModelLoader.MSurf_MaterialSortID(ref surfID)].LightmapPageID == StandardLightmap.White) ||
-				 (MaterialSystem.MaterialSortInfoArray[ModelLoader.MSurf_MaterialSortID(ref surfID)].LightmapPageID == StandardLightmap.WhiteBump)) {
+		if (MatSysInterface.MaterialSortInfoArray != null) {
+			Assert(ModelLoader.MSurf_MaterialSortID(ref surfID) >= 0 && ModelLoader.MSurf_MaterialSortID(ref surfID) < MatSysInterface.WorldStaticMeshes.Count);
+			if ((MatSysInterface.MaterialSortInfoArray[ModelLoader.MSurf_MaterialSortID(ref surfID)].LightmapPageID == StandardLightmap.White) ||
+				 (MatSysInterface.MaterialSortInfoArray[ModelLoader.MSurf_MaterialSortID(ref surfID)].LightmapPageID == StandardLightmap.WhiteBump)) {
 				return;
 			}
 		}
@@ -882,23 +522,23 @@ public partial class Render(
 		if (callQueue != null) {
 			Span<BSPMSurface2> surfaces = host_state.WorldBrush!.Surfaces2;
 			int surfaceIndex = (int)(Unsafe.ByteOffset(ref surfaces[0], ref surfID) / Unsafe.SizeOf<BSPMSurface2>());
-			callQueue.QueueCall(static s => s.Render.BuildLightMapGutsQueued(s.Lights, s.SurfaceIndex, in s.XForm, s.Mask, s.Bumpmap, s.Lightmap),
-				(Render: this, Lights: lights, SurfaceIndex: surfaceIndex, XForm: entityToWorld, Mask: dlightMask, Bumpmap: needsBumpmap, Lightmap: needsLightmap));
+			callQueue.QueueCall(static s => BuildLightMapGutsQueued(s.Lights, s.SurfaceIndex, in s.XForm, s.Mask, s.Bumpmap, s.Lightmap),
+				(Lights: lights, SurfaceIndex: surfaceIndex, XForm: entityToWorld, Mask: dlightMask, Bumpmap: needsBumpmap, Lightmap: needsLightmap));
 			return;
 		}
 
 		BuildLightMapGuts(lights, ref surfID, in entityToWorld, dlightMask, needsBumpmap, needsLightmap);
 	}
 
-	static readonly DLight[][] ThreadDLights = [new DLight[Constants.MAX_DLIGHTS].InstantiateArray(), new DLight[Constants.MAX_DLIGHTS].InstantiateArray()];
-	static int ThreadDLightsFrame;
+	internal static readonly DLight[][] ThreadDLights = [new DLight[Constants.MAX_DLIGHTS].InstantiateArray(), new DLight[Constants.MAX_DLIGHTS].InstantiateArray()];
+	internal static int ThreadDLightsFrame;
 
-	void BuildLightMapGutsQueued(DLight[] lights, int surfaceIndex, in Matrix3x4 entityToWorld, uint dlightMask, bool needsBumpmap, bool needsLightmap) {
+	static void BuildLightMapGutsQueued(DLight[] lights, int surfaceIndex, in Matrix3x4 entityToWorld, uint dlightMask, bool needsBumpmap, bool needsLightmap) {
 		ref BSPMSurface2 surfID = ref host_state.WorldBrush!.Surfaces2[surfaceIndex];
 		BuildLightMapGuts(lights, ref surfID, in entityToWorld, dlightMask, needsBumpmap, needsLightmap);
 	}
 
-	static readonly ConVar r_dynamiclighting = new("r_dynamiclighting", "1", FCvar.Cheat);
+	internal static readonly ConVar r_dynamiclighting = new("r_dynamiclighting", "1", FCvar.Cheat);
 	static readonly ConVar r_avglightmap = new("r_avglightmap", "0", FCvar.Cheat | FCvar.MaterialSystemThread);
 	static readonly ConVar r_maxdlights = new("r_maxdlights", "32", 0);
 
@@ -954,7 +594,7 @@ public partial class Render(
 		return true;
 	}
 
-	void ComputeLightmapFromLightstyle(ref BSPMSurfaceLighting lighting, bool computeLightmap, bool computeBumpmap, int lightmapSize, bool hasBumpmapLightmapData) {
+	static void ComputeLightmapFromLightstyle(ref BSPMSurfaceLighting lighting, bool computeLightmap, bool computeBumpmap, int lightmapSize, bool hasBumpmapLightmapData) {
 		Span<ColorRGBExp32> pLightmap = lighting.Samples.Span;
 
 		// Compute iteration range
@@ -1002,7 +642,7 @@ public partial class Render(
 		}
 	}
 
-	private void AccumulateLightstyles(Span<ColorRGBExp32> lightmap, int lightmapSize, float scalar) {
+	private static void AccumulateLightstyles(Span<ColorRGBExp32> lightmap, int lightmapSize, float scalar) {
 		for (int i = 0; i < lightmapSize; ++i) {
 			blocklights[0][i][0] += scalar * MathLib.TexLightToLinear(lightmap[i].R, lightmap[i].Exponent);
 			blocklights[0][i][1] += scalar * MathLib.TexLightToLinear(lightmap[i].G, lightmap[i].Exponent);
@@ -1010,7 +650,7 @@ public partial class Render(
 		}
 	}
 
-	private void AccumulateLightstylesFlat(Span<ColorRGBExp32> lightmap, int lightmapSize, float scalar) {
+	private static void AccumulateLightstylesFlat(Span<ColorRGBExp32> lightmap, int lightmapSize, float scalar) {
 		for (int i = 0; i < lightmapSize; ++i) {
 			blocklights[0][i][0] += scalar * MathLib.TexLightToLinear(lightmap[0].R, lightmap[0].Exponent);
 			blocklights[0][i][1] += scalar * MathLib.TexLightToLinear(lightmap[0].G, lightmap[0].Exponent);
@@ -1018,7 +658,7 @@ public partial class Render(
 		}
 	}
 
-	private void AccumulateBumpedLightstyles(Span<ColorRGBExp32> lightmap, int lightmapSize, float scalar) {
+	private static void AccumulateBumpedLightstyles(Span<ColorRGBExp32> lightmap, int lightmapSize, float scalar) {
 		Span<ColorRGBExp32> bumpedLightmaps_0 = lightmap[(lightmapSize)..];
 		Span<ColorRGBExp32> bumpedLightmaps_1 = lightmap[(2 * lightmapSize)..];
 		Span<ColorRGBExp32> bumpedLightmaps_2 = lightmap[(3 * lightmapSize)..];
@@ -1063,14 +703,14 @@ public partial class Render(
 		}
 	}
 
-	int ComputeLightmapSize(ref BSPMSurface2 surfID) {
+	static int ComputeLightmapSize(ref BSPMSurface2 surfID) {
 		int smax = (ModelLoader.MSurf_LightmapExtents(ref surfID)[0]) + 1;
 		int tmax = (ModelLoader.MSurf_LightmapExtents(ref surfID)[1]) + 1;
 		int size = smax * tmax;
 
 		int nMaxSize = ModelLoader.MSurf_MaxLightmapSizeWithBorder(ref surfID);
 		if (size > nMaxSize * nMaxSize) {
-			ConMsg($"Bad lightmap extents on material \"{MaterialSystem.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surfID)].Material!.GetName()}\"\n");
+			ConMsg($"Bad lightmap extents on material \"{MatSysInterface.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surfID)].Material!.GetName()}\"\n");
 			return 0;
 		}
 
@@ -1082,13 +722,13 @@ public partial class Render(
 			ret[i] = new Vector4[BSPFileCommon.MAX_LIGHTMAP_DIM_INCLUDING_BORDER * BSPFileCommon.MAX_LIGHTMAP_DIM_INCLUDING_BORDER];
 		return ret;
 	}
-	readonly Vector4[][] blocklights = _makeblocklights();
+	static readonly Vector4[][] blocklights = _makeblocklights();
 
 	public static float LightStyleValue(byte style) {
 		return (float)MatSysInterface.LightStyleValue[style] * (1.0f / 264f);
 	}
 
-	bool AddSingleDynamicLight(DLight dl, ref BSPMSurface2 surfID, in Vector3 lightOrigin, float perpDistSq, float lightRadiusSq) {
+	static bool AddSingleDynamicLight(DLight dl, ref BSPMSurface2 surfID, in Vector3 lightOrigin, float perpDistSq, float lightRadiusSq) {
 		Vector3 local;
 
 		if (dl.OuterAngle != 0) {
@@ -1145,7 +785,7 @@ public partial class Render(
 		return true;
 	}
 
-	void AddSingleDynamicLightToBumpLighting(DLight dl, ref BSPMSurface2 surfID, in Vector3 lightOrigin, float perpDistSq, float lightRadiusSq, ReadOnlySpan<Vector3> bumpBasis, in Vector3 luxelBasePosition) {
+	static void AddSingleDynamicLightToBumpLighting(DLight dl, ref BSPMSurface2 surfID, in Vector3 lightOrigin, float perpDistSq, float lightRadiusSq, ReadOnlySpan<Vector3> bumpBasis, in Vector3 luxelBasePosition) {
 		Vector3 local;
 		Assert(dl.OuterAngle == 0.0f);
 
@@ -1252,7 +892,7 @@ public partial class Render(
 		MathLib.VectorMA(luxelBasePosition, ModelLoader.MSurf_Plane(ref surfID).Dist, ModelLoader.MSurf_Plane(ref surfID).Normal, out luxelBasePosition);
 	}
 
-	public uint ComputeDynamicLightMask(DLight[] lights, ref BSPMSurface2 surfID, ref BSPMSurfaceLighting lighting, in Matrix3x4 entityToWorld) {
+	public static uint ComputeDynamicLightMask(DLight[] lights, ref BSPMSurface2 surfID, ref BSPMSurfaceLighting lighting, in Matrix3x4 entityToWorld) {
 		if (ModelLoader.SurfaceHasDispInfo(ref surfID))
 			return surfID.DispInfo!.ComputeDynamicLightMask(lights);
 
@@ -1294,7 +934,7 @@ public partial class Render(
 		return (uint)lightMask;
 	}
 
-	public void AddDynamicLights(DLight[] lights, ref BSPMSurface2 surfID, in Matrix3x4 entityToWorld, bool needsBumpmap, uint lightMask) {
+	public static void AddDynamicLights(DLight[] lights, ref BSPMSurface2 surfID, in Matrix3x4 entityToWorld, bool needsBumpmap, uint lightMask) {
 		Span<Vector3> bumpNormals = stackalloc Vector3[NUM_BUMP_VECTS];
 		bool computedBumpBasis = false;
 		Vector3 luxelBasePosition = default;
@@ -1333,7 +973,7 @@ public partial class Render(
 		}
 	}
 
-	public uint UpdateDlightState(DLight[] lights, ref BSPMSurface2 surfID, in Matrix3x4 entityToWorld, bool onlyUseLightStyles, bool lightmap) {
+	public static uint UpdateDlightState(DLight[] lights, ref BSPMSurface2 surfID, in Matrix3x4 entityToWorld, bool onlyUseLightStyles, bool lightmap) {
 		uint dlightMask = 0;
 		ref BSPMSurfaceLighting lighting = ref ModelLoader.SurfaceLighting(ref surfID, host_state.WorldBrush!);
 
@@ -1353,7 +993,7 @@ public partial class Render(
 		return dlightMask;
 	}
 
-	public void BuildLightMapGuts(DLight[] lights, ref BSPMSurface2 surfID, in Matrix3x4 entityToWorld, uint dlightMask, bool needsBumpmap, bool needsLightmap) {
+	public static void BuildLightMapGuts(DLight[] lights, ref BSPMSurface2 surfID, in Matrix3x4 entityToWorld, uint dlightMask, bool needsBumpmap, bool needsLightmap) {
 		Assert(!host_state.WorldBrush!.UnloadedLightmaps);
 		int bumpID;
 		ref BSPMSurfaceLighting pLighting = ref ModelLoader.SurfaceLighting(ref surfID, host_state.WorldBrush);
@@ -1404,31 +1044,31 @@ public partial class Render(
 		UpdateLightmapTextures(ref surfID, needsBumpmap);
 	}
 
-	private void UpdateLightmapTextures(ref BSPMSurface2 surfID, bool needsBumpmap) {
-		if (MaterialSystem.MaterialSortInfoArray != null) {
+	private static void UpdateLightmapTextures(ref BSPMSurface2 surfID, bool needsBumpmap) {
+		if (MatSysInterface.MaterialSortInfoArray != null) {
 			Span<int> lightmapSize = stackalloc int[2];
 			Span<int> offsetIntoLightmapPage = stackalloc int[2];
 			lightmapSize[0] = (ModelLoader.MSurf_LightmapExtents(ref surfID)[0]) + 1;
 			lightmapSize[1] = (ModelLoader.MSurf_LightmapExtents(ref surfID)[1]) + 1;
 			offsetIntoLightmapPage[0] = ModelLoader.MSurf_OffsetIntoLightmapPage(ref surfID)[0];
 			offsetIntoLightmapPage[1] = ModelLoader.MSurf_OffsetIntoLightmapPage(ref surfID)[1];
-			Assert(ModelLoader.MSurf_MaterialSortID(ref surfID) >= 0 && ModelLoader.MSurf_MaterialSortID(ref surfID) < MaterialSystem.WorldStaticMeshes.Count);
+			Assert(ModelLoader.MSurf_MaterialSortID(ref surfID) >= 0 && ModelLoader.MSurf_MaterialSortID(ref surfID) < MatSysInterface.WorldStaticMeshes.Count);
 			// FIXME: Should differentiate between bumped and unbumped since the perf characteristics
 			// are completely different?
 			//		MarkPage( materialSortInfoArray[MSurf_MaterialSortID( surfID )].lightmapPageID );
 
 			if (needsBumpmap) {
-				materials.UpdateLightmap(MaterialSystem.MaterialSortInfoArray[ModelLoader.MSurf_MaterialSortID(ref surfID)].LightmapPageID,
+				materials.UpdateLightmap(MatSysInterface.MaterialSortInfoArray[ModelLoader.MSurf_MaterialSortID(ref surfID)].LightmapPageID,
 					lightmapSize, offsetIntoLightmapPage, blocklights[0].AsSpan().Cast<Vector4, float>(), blocklights[1].AsSpan().Cast<Vector4, float>(), blocklights[2].AsSpan().Cast<Vector4, float>(), blocklights[3].AsSpan().Cast<Vector4, float>());
 			}
 			else {
-				materials.UpdateLightmap(MaterialSystem.MaterialSortInfoArray[ModelLoader.MSurf_MaterialSortID(ref surfID)].LightmapPageID,
+				materials.UpdateLightmap(MatSysInterface.MaterialSortInfoArray[ModelLoader.MSurf_MaterialSortID(ref surfID)].LightmapPageID,
 					lightmapSize, offsetIntoLightmapPage, blocklights[0].AsSpan().Cast<Vector4, float>(), null, null, null);
 			}
 		}
 	}
 
-	private unsafe void SortSurfacesByLightmapID(Span<int> toSort, int surfaceCount) {
+	private static unsafe void SortSurfacesByLightmapID(Span<int> toSort, int surfaceCount) {
 		Span<BSPMSurface2> surfaces = host_state.WorldBrush!.Surfaces2;
 
 		int* pSortTemp = stackalloc int[surfaceCount];
@@ -1447,7 +1087,7 @@ public partial class Render(
 				memreset(iCounts);
 				int iBitOffset = radix * 8;
 				for (int i = 0; i < surfaceCount; ++i) {
-					int val = (MaterialSystem.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surfaces[pSortTemp[i]])].LightmapPageID >> iBitOffset) & 0xFF;
+					int val = (MatSysInterface.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surfaces[pSortTemp[i]])].LightmapPageID >> iBitOffset) & 0xFF;
 					++iCounts[val];
 				}
 
@@ -1457,7 +1097,7 @@ public partial class Render(
 				}
 
 				for (int i = 0; i < surfaceCount; ++i) {
-					int val = (MaterialSystem.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surfaces[pSortTemp[i]])].LightmapPageID >> iBitOffset) & 0xFF;
+					int val = (MatSysInterface.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surfaces[pSortTemp[i]])].LightmapPageID >> iBitOffset) & 0xFF;
 					int iWriteIndex = iOffsetTable[val];
 					pToSort[iWriteIndex] = pSortTemp[i];
 					++iOffsetTable[val];
@@ -1466,13 +1106,379 @@ public partial class Render(
 		}
 	}
 
-	public void UnloadSkys() {
+	public static void UnloadSkys() {
 
 	}
 
-	public void LevelShutdown() {
+	public static void LevelShutdown() {
 		R_Surface_LevelShutdown();
 		R_Areaportal_LevelShutdown();
+	}
+
+}
+
+public class EngineRenderer : IRender
+{
+	RefStack<ViewStack> ViewStack = new();
+	Matrix4x4 MatrixView;
+	Matrix4x4 MatrixProjection;
+	Matrix4x4 MatrixWorldToScreen;
+	int LightmapUpdateDepth;
+	float yFOV;
+	float Framerate;
+	float ZNear;
+	float ZFar;
+
+	public EngineRenderer() {
+		ref ViewStack baseView = ref ViewStack.Push();
+		baseView = default;
+		baseView.Is2DView = true;
+
+		yFOV = -1;
+		Framerate = -1;
+		ZNear = ZFar = -1;
+		LightmapUpdateDepth = 0;
+	}
+
+	public void FrameBegin() {
+		if (host_state.WorldModel != null) {
+			Render.r_framecount++;
+			GLRLight.AnimateLight();
+			GLRLight.PushDlights();
+		}
+
+		ModelRender.UpdateStudioRenderConfig();
+		Render.studioRender.BeginFrame();
+
+		Render.FrameCount++;
+	}
+
+	public void FrameEnd() {
+
+	}
+
+	public ref readonly Vector3 ViewOrigin() => ref CurrentView().Origin;
+	public ref readonly QAngle ViewAngles() => ref CurrentView().Angles;
+	public ref readonly ViewSetup ViewGetCurrent() => ref CurrentView();
+	public float GetFramerate() => Framerate;
+	public float GetZNear() => ZNear;
+	public float GetZFar() => ZFar;
+	public float GetFov() => CurrentView().FOV;
+	public float GetFovY() => yFOV;
+	public float GetFovViewmodel() => CurrentView().FOVViewmodel;
+	public ref readonly Matrix4x4 ViewMatrix() {
+		if (ViewStack.Count > 1)
+			return ref ViewStack.Top().MatrixView;
+		return ref MatrixView;
+	}
+	public ref readonly Matrix4x4 WorldToScreenMatrix() {
+		if (ViewStack.Count > 1)
+			return ref ViewStack.Top().MatrixWorldToScreen;
+		return ref MatrixWorldToScreen;
+	}
+
+	public void PopView(ref Frustum frustumPlanes) {
+		if (!ViewStack.Top().NoDraw) {
+			using MatRenderContextPtr renderContext = new(materials);
+
+			renderContext.MatrixMode(MaterialMatrixMode.Projection);
+			renderContext.PopMatrix();
+
+			renderContext.MatrixMode(MaterialMatrixMode.View);
+			renderContext.PopMatrix();
+
+			renderContext.MatrixMode(MaterialMatrixMode.Model);
+			renderContext.PopMatrix();
+
+			renderContext.PopRenderTargetAndViewport();
+		}
+
+		bool reset = (ViewStack.Count > 1) ? true : false;
+		ViewStack.Pop();
+
+		Render.CanAccessCurrentView = false;
+
+		if (reset) {
+			if (!ViewStack.Top().Is2DView) {
+				ExtractMatrices();
+				OnViewActive(ref frustumPlanes);
+			}
+		}
+	}
+
+	private void ExtractMatrices() {
+		MatrixView = ViewStack.Top().MatrixView;
+		MatrixProjection = ViewStack.Top().MatrixProjection;
+		MatrixWorldToScreen = ViewStack.Top().MatrixWorldToScreen;
+	}
+
+	public void SetMainView(in Vector3 origin, in QAngle angles) {
+		Render.MainViewOrigin = origin;
+		angles.Vectors(out Render.MainViewForward, out Render.MainViewRight, out Render.MainViewUp);
+	}
+
+	public bool ClipTransformWithProjection(in Matrix4x4 worldToScreen, in Vector3 point, out Vector3 clip) {
+		// UNDONE: Clean this up some, handle off-screen vertices
+		float w;
+
+		clip.X = worldToScreen[0][0] * point[0] + worldToScreen[0][1] * point[1] + worldToScreen[0][2] * point[2] + worldToScreen[0][3];
+		clip.Y = worldToScreen[1][0] * point[0] + worldToScreen[1][1] * point[1] + worldToScreen[1][2] * point[2] + worldToScreen[1][3];
+		//	z		 = worldToScreen[2][0] * point[0] + worldToScreen[2][1] * point[1] + worldToScreen[2][2] * point[2] + worldToScreen[2][3];
+		w = worldToScreen[3][0] * point[0] + worldToScreen[3][1] * point[1] + worldToScreen[3][2] * point[2] + worldToScreen[3][3];
+
+		// Just so we have something valid here
+		clip.Z = 0.0f;
+
+		bool behind;
+		if (w < 0.001f) {
+			behind = true;
+			clip.X *= 100000;
+			clip.Y *= 100000;
+		}
+		else {
+			behind = false;
+			float invw = 1.0f / w;
+			clip.X *= invw;
+			clip.Y *= invw;
+		}
+
+		return behind;
+	}
+
+	public bool ClipTransform(in Vector3 point, out Vector3 clip) {
+		ref readonly Matrix4x4 worldToScreen = ref g_EngineRenderer.WorldToScreenMatrix();
+		return ClipTransformWithProjection(worldToScreen, point, out clip);
+	}
+
+	public bool ScreenTransform(in Vector3 point, out Vector3 screen) {
+		bool retval = ClipTransform(point, out screen);
+
+		screen.X = 0.5f * (screen.X + 1.0f) * CurrentView().Width + CurrentView().X;
+		screen.Y = 0.5f * (screen.Y + 1.0f) * CurrentView().Height + CurrentView().Y;
+
+		return retval;
+	}
+
+	private ref ViewSetup CurrentView() => ref ViewStack.Top().View;
+
+	private void OnViewActive(ref Frustum frustumPlanes) {
+		ref ViewSetup view = ref CurrentView();
+
+		yFOV = MathLib.CalcFovY(view.FOV, view.AspectRatio);
+
+		Render.CurrentViewOrigin = view.Origin;
+		view.Angles.Vectors(out Render.CurrentViewForward, out Render.CurrentViewRight, out Render.CurrentViewUp);
+		Render.CanAccessCurrentView = true;
+
+		if (view.Ortho) {
+			OrthoExtractFrustumPlanes(ref frustumPlanes);
+		}
+		else {
+			ExtractFrustumPlanes(ref frustumPlanes);
+		}
+
+		// OcclusionSystem.SetView(view.Origin, view.FOV, MatrixView, MatrixProjection, frustumPlanes[FrustumPlane.NearZ]);
+
+		if (!ViewStack.Top().NoDraw) {
+			R_SceneBegin();
+		}
+
+		if (MathLib.VectorCompare(MainViewOrigin(), view.Origin))
+			DebugLeafVis.LeafVisBuild(view.Origin);
+	}
+
+	private void ExtractFrustumPlanes(ref Frustum frustumPlanes) {
+		ref ViewSetup view = ref CurrentView();
+
+		MathLib.GeneratePerspectiveFrustum(Render.CurrentViewOrigin, Render.CurrentViewForward, Render.CurrentViewRight, Render.CurrentViewUp,
+			view.ZNear, view.ZFar, view.FOV, yFOV, g_Frustum);
+
+		for (int i = 0; i < (int)FrustumPlane.NumPlanes; i++)
+			frustumPlanes.SetPlane(i, g_Frustum.GetPlane(i).Normal, g_Frustum.GetPlane(i).Dist);
+	}
+
+	private void OrthoExtractFrustumPlanes(ref Frustum frustumPlanes) => throw new NotImplementedException();
+
+	public void Push2DView(in ViewSetup view, ClearFlags flags, ITexture? renderTarget, ref Frustum frustumPlanes) {
+		ref ViewStack viewStack = ref ViewStack.Push();
+		viewStack.View = view;
+		viewStack.Is2DView = true;
+		viewStack.NoDraw = (flags & ClearFlags.NoDraw) != 0;
+		viewStack.MatrixView = MatrixView;
+		viewStack.MatrixProjection = MatrixProjection;
+		viewStack.MatrixWorldToScreen = MatrixWorldToScreen;
+
+		ref ViewSetup topView = ref viewStack.View;
+		using MatRenderContextPtr renderContext = new(materials);
+		renderContext.PushRenderTargetAndViewport(renderTarget, topView.X, topView.Y, topView.Width, topView.Height);
+		ClearView(topView, flags, renderTarget);
+
+		renderContext.MatrixMode(MaterialMatrixMode.Projection);
+		renderContext.PushMatrix();
+		renderContext.LoadIdentity();
+		renderContext.Scale(1, -1, 1);
+		renderContext.Ortho(0, 0, topView.Width, topView.Height, -99999, 99999);
+
+		renderContext.MatrixMode(MaterialMatrixMode.View);
+		renderContext.PushMatrix();
+		renderContext.LoadIdentity();
+
+		renderContext.MatrixMode(MaterialMatrixMode.Model);
+		renderContext.PushMatrix();
+		renderContext.LoadIdentity();
+	}
+
+	private void ClearView(ViewSetup topView, ClearFlags flags, ITexture? renderTarget, ITexture? depthTexture = null) {
+		bool clearColor = (flags & ClearFlags.ClearColor) != 0;
+		bool clearDepth = (flags & ClearFlags.ClearDepth) != 0;
+		bool clearStencil = (flags & ClearFlags.ClearStencil) != 0;
+		bool forceClearWholeRenderTarget = (flags & ClearFlags.ClearFullTarget) != 0;
+		bool obeyStencil = (flags & ClearFlags.ClearObeyStencil) != 0;
+
+		if (!clearColor && !clearDepth && !clearStencil)
+			return;
+
+		using MatRenderContextPtr renderContext = new(materials);
+
+		if (!forceClearWholeRenderTarget) {
+			// if (obeyStencil)
+			//	renderContext.ClearBuffersObeyStencil(clearColor, clearDepth);
+			// else
+			renderContext.ClearBuffers(clearColor, clearDepth, clearStencil);
+		}
+		else {
+			// Get the render target dimensions
+			int width, height;
+			if (renderTarget != null) {
+				width = renderTarget.GetActualWidth();
+				height = renderTarget.GetActualHeight();
+			}
+			else {
+				materials.GetBackBufferDimensions(out width, out height);
+			}
+
+			renderContext.PushRenderTargetAndViewport(renderTarget, depthTexture, 0, 0, width, height);
+
+			// if (obeyStencil)
+			// 	renderContext->ClearBuffersObeyStencil(clearColor, clearDepth);
+			// else
+			renderContext.ClearBuffers(clearColor, clearDepth, clearStencil);
+
+			renderContext.PopRenderTargetAndViewport();
+		}
+	}
+
+	public void DrawSceneBegin() {
+
+	}
+
+	public void DrawSceneEnd() {
+		R_SceneEnd();
+		DebugLeafVis.LeafVisDraw();
+	}
+
+	public void ViewSetupVis(bool novis, ReadOnlySpan<Vector3> origins) {
+		ViewSetupVisEx(novis, origins, out _);
+	}
+
+	public void ViewSetupVisEx(bool novis, ReadOnlySpan<Vector3> origins, out uint returnFlags) {
+		ModVis.Map_VisSetup(host_state.WorldModel, origins, novis, out returnFlags);
+	}
+
+	public bool InLightmapUpdate() => LightmapUpdateDepth != 0;
+
+	public void BeginUpdateLightmaps() {
+		if (++LightmapUpdateDepth == 1) {
+			Assert(Render.g_LightmapUpdateList.Count() == 0);
+			materials.BeginUpdateLightmaps();
+			Render.g_LightmapTransformList.Clear();
+			Render.g_LightmapTransformList.Add(new());
+			int index = Render.g_LightmapTransformList.Count - 1;
+			Render.g_LightmapTransformList.AsSpan()[index].Model = host_state.WorldModel;
+			MathLib.SetIdentityMatrix(out Render.g_LightmapTransformList.AsSpan()[index].XForm);
+		}
+	}
+
+	public void EndUpdateLightmaps() {
+		Assert(LightmapUpdateDepth > 0);
+		if (--LightmapUpdateDepth == 0) {
+			if (Render.g_LightmapUpdateList.Count != 0 && Render.r_dynamiclighting.GetBool() && !ModelLoader.r_unloadlightmaps.GetBool()) {
+				DLight[] lights = CL.DLights;
+				if (CL.ActiveDlights && materials.GetRenderContext().GetCallQueue() != null) {
+					lights = Render.ThreadDLights[Render.ThreadDLightsFrame];
+					for (int i = 0; i < lights.Length; i++) {
+						DLight src = CL.DLights[i], dst = lights[i];
+						dst.Flags = src.Flags;
+						dst.Origin = src.Origin;
+						dst.Radius = src.Radius;
+						dst.Color = src.Color;
+						dst.Die = src.Die;
+						dst.Decay = src.Decay;
+						dst.MinLight = src.MinLight;
+						dst.Key = src.Key;
+						dst.Style = src.Style;
+						dst.Direction = src.Direction;
+						dst.InnerAngle = src.InnerAngle;
+						dst.OuterAngle = src.OuterAngle;
+					}
+					Render.ThreadDLightsFrame = (Render.ThreadDLightsFrame + 1) & 1;
+				}
+
+				Render.g_LightmapUpdateList.Sort(Render.LightmapPageComparison ??= Render.LightmapPageCompareFunc);
+				for (int i = Render.g_LightmapUpdateList.Count - 1; i >= 0; --i) {
+					Render.LightmapUpdateInfo lightmapUpdateInfo = Render.g_LightmapUpdateList[i];
+					if (ModelLoader.SurfaceLighting(ref lightmapUpdateInfo.SurfHandle, host_state.WorldBrush!).LastComputedFrame != Render.r_framecount)
+						Render.RenderDynamicLightmaps(lights, ref lightmapUpdateInfo.SurfHandle, in Render.g_LightmapTransformList.AsSpan()[lightmapUpdateInfo.TransformIndex].XForm);
+				}
+			}
+			materials.EndUpdateLightmaps();
+			Render.g_LightmapUpdateList.Clear();
+			Render.g_LightmapTransformList.Clear();
+		}
+	}
+
+	public void Push3DView(in ViewSetup view, ClearFlags clearFlags, ITexture? rtColor, ref Frustum frustum) => Push3DView(in view, clearFlags, rtColor, ref frustum, null);
+	public void Push3DView(in ViewSetup view, ClearFlags clearFlags, ITexture? rtColor, ref Frustum frustum, ITexture? rtDepth) {
+		ref ViewStack writeStack = ref ViewStack.Push();
+		writeStack.View = view;
+		writeStack.Is2DView = false;
+		writeStack.NoDraw = (clearFlags & ClearFlags.NoDraw) != 0;
+
+		ref ViewSetup topView = ref writeStack.View;
+
+		if (topView.AspectRatio == 0.0f)
+			topView.AspectRatio = (topView.Height != 0) ? ((float)topView.Width / (float)topView.Height) : 1.0f;
+
+		ref ViewStack viewStack = ref ViewStack.Top();
+		topView.AspectRatio = Render.ComputeViewMatrices(ref viewStack.MatrixView, ref viewStack.MatrixProjection, ref viewStack.MatrixWorldToScreen, in topView);
+
+		ZNear = topView.ZNear;
+		ZFar = topView.ZFar;
+
+		ExtractMatrices();
+
+		if (!writeStack.NoDraw) {
+			using MatRenderContextPtr renderContext = new(materials);
+
+			if (rtColor == null)
+				rtColor = renderContext.GetRenderTarget();
+
+			renderContext.PushRenderTargetAndViewport(rtColor, rtDepth, topView.X, topView.Y, topView.Width, topView.Height);
+
+			ClearView(topView, clearFlags, rtColor, rtDepth);
+
+			renderContext.DepthRange(0, 1);
+			renderContext.MatrixMode(MaterialMatrixMode.Projection);
+			renderContext.PushMatrix();
+			renderContext.LoadMatrix(MatrixProjection);
+			renderContext.MatrixMode(MaterialMatrixMode.View);
+			renderContext.PushMatrix();
+			renderContext.LoadMatrix(MatrixView);
+			renderContext.MatrixMode(MaterialMatrixMode.Model);
+			renderContext.PushMatrix();
+
+			OnViewActive(ref frustum);
+		}
 	}
 
 	public void ViewDrawFade(Span<byte> color, IMaterial? fadeMaterial) {
@@ -1558,7 +1564,7 @@ public partial class Render(
 
 	public void BuildWorldLists(IWorldRenderList? list, ref WorldListInfo info, int forceViewLeaf, ReadOnlySpan<VisOverrideData> visData, bool shadowDepth, Span<float> reflectionWaterHeight) {
 		Assert(list);
-		Assert(LightmapUpdateDepth > 0 || g_LightmapUpdateList.Count == 0);
+		Assert(LightmapUpdateDepth > 0 || Render.g_LightmapUpdateList.Count == 0);
 
 		if (!shadowDepth)
 			BeginUpdateLightmaps();
@@ -1568,7 +1574,7 @@ public partial class Render(
 		if (!shadowDepth)
 			EndUpdateLightmaps();
 
-		Assert(LightmapUpdateDepth > 0 || g_LightmapUpdateList.Count == 0);
+		Assert(LightmapUpdateDepth > 0 || Render.g_LightmapUpdateList.Count == 0);
 	}
 
 	public void DrawWorldLists(IWorldRenderList? list, uint flags, float waterZAdjust) {
@@ -1576,15 +1582,15 @@ public partial class Render(
 		R_DrawWorldLists(list!, (DrawWorldListFlags)flags, waterZAdjust);
 	}
 
-	public void ViewSetupVisEx(bool novis, Span<Vector3> origin, out uint returnFlags) {
-		throw new NotImplementedException();
-	}
-
-	public void OverrideViewFrustum(Frustum custom) {
+	public void OverrideViewFrustum(ref Frustum custom) {
 		throw new NotImplementedException();
 	}
 
 	public void UpdateBrushModelLightmap(Model? model, IClientRenderable? renderable) {
-		throw new NotImplementedException();
+		if (!r_drawbrushmodels.GetBool() || 0 == LightmapUpdateDepth)
+			return;
+		// todo
 	}
+
+	public void DrawSkybox(float zFar, int drawFlags = 0x3F) => Render.DrawSkybox(zFar, drawFlags);
 }

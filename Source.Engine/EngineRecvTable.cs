@@ -293,10 +293,9 @@ public class ServerDatatableStack : DatatableStack
 	}
 }
 
-[EngineComponent]
-public class EngineRecvTable(DtCommonEng DtCommonEng)
+public static class EngineRecvTable
 {
-	bool NewTable(RecvTable table) {
+	static bool NewTable(RecvTable table) {
 		if (table.IsInMainList())
 			return false;
 
@@ -306,7 +305,7 @@ public class EngineRecvTable(DtCommonEng DtCommonEng)
 		return true;
 	}
 
-	public void Term(bool clearAll = true) {
+	public static void Term(bool clearAll = true) {
 		foreach (RecvTable table in DtCommonEng.RecvTables) {
 			if (!table.IsInMainList())
 				continue;
@@ -322,7 +321,7 @@ public class EngineRecvTable(DtCommonEng DtCommonEng)
 		DtCommonEng.ClientSendTables.Clear();
 	}
 
-	public bool Init(Span<RecvTable> tables) {
+	public static bool Init(Span<RecvTable> tables) {
 		foreach (var table in tables) {
 			NewTable(table);
 			PropVisitor<RecvTable, RecvProp> visitor = new(table);
@@ -355,7 +354,7 @@ public class EngineRecvTable(DtCommonEng DtCommonEng)
 	];
 #endif
 
-	public void DecodeZeros(RecvTable table, object instance, int objectID) {
+	public static void DecodeZeros(RecvTable table, object instance, int objectID) {
 		RecvDecoder? decoder = table.Decoder;
 		ErrorIfNot(decoder != null, $"RecvTable_DecodeZeros: table '{table.GetName()}' missing a decoder.");
 
@@ -382,7 +381,7 @@ public class EngineRecvTable(DtCommonEng DtCommonEng)
 		}
 	}
 
-	public bool Decode(RecvTable table, object instance, bf_read inRead, int objectID, bool updateDTI = true) {
+	public static bool Decode(RecvTable table, object instance, bf_read inRead, int objectID, bool updateDTI = true) {
 		RecvDecoder? decoder = table.Decoder;
 		ErrorIfNot(decoder != null, $"RecvTable_Decode: table '{table.GetName()}' missing a decoder.");
 
@@ -425,7 +424,7 @@ public class EngineRecvTable(DtCommonEng DtCommonEng)
 
 		return !inRead.Overflowed;
 	}
-	public int MergeDeltas(RecvTable? table, bf_read? oldState, bf_read newState, bf_write outState, int objectID = -1, Span<int> changedProps = default, bool updateDTI = false) {
+	public static int MergeDeltas(RecvTable? table, bf_read? oldState, bf_read newState, bf_write outState, int objectID = -1, Span<int> changedProps = default, bool updateDTI = false) {
 		using DeltaBitsReader oldStateReader = new(oldState);
 		using DeltaBitsReader newStateReader = new(newState);
 
@@ -478,7 +477,7 @@ public class EngineRecvTable(DtCommonEng DtCommonEng)
 		return changed;
 	}
 
-	public bool SetupClientSendTableHierarchy() {
+	public static bool SetupClientSendTableHierarchy() {
 		foreach (ClientSendTable table in DtCommonEng.ClientSendTables) {
 			for (int i = 0; i < table.GetNumProps(); i++) {
 				ClientSendProp clientProp = table.GetClientProp(i);
@@ -502,7 +501,7 @@ public class EngineRecvTable(DtCommonEng DtCommonEng)
 		return true;
 	}
 
-	private ClientSendTable? FindClientSendTable(ReadOnlySpan<char> tableName) {
+	private static ClientSendTable? FindClientSendTable(ReadOnlySpan<char> tableName) {
 		foreach (var table in DtCommonEng.ClientSendTables) {
 			if (table.GetName().Equals(tableName, StringComparison.OrdinalIgnoreCase))
 				return table;
@@ -511,7 +510,7 @@ public class EngineRecvTable(DtCommonEng DtCommonEng)
 		return null;
 	}
 
-	internal bool CreateDecoders(bool allowMismatches, out bool anyMismatches) {
+	internal static bool CreateDecoders(bool allowMismatches, out bool anyMismatches) {
 		anyMismatches = false;
 		if (!SetupClientSendTableHierarchy())
 			return false;
@@ -535,7 +534,7 @@ public class EngineRecvTable(DtCommonEng DtCommonEng)
 		return true;
 	}
 
-	private bool MatchRecvPropsToSendProps_R(Dictionary<SendProp, RecvProp> lookup, ReadOnlySpan<char> sendTableName, SendTable sendTable, RecvTable? recvTable, bool allowMismatches, out bool anyMismatches) {
+	private static bool MatchRecvPropsToSendProps_R(Dictionary<SendProp, RecvProp> lookup, ReadOnlySpan<char> sendTableName, SendTable sendTable, RecvTable? recvTable, bool allowMismatches, out bool anyMismatches) {
 		anyMismatches = false;
 
 		for (int i = 0; i < (sendTable.Props?.Length ?? 0); i++) {
@@ -588,7 +587,7 @@ public class EngineRecvTable(DtCommonEng DtCommonEng)
 		MismatchedArrayElements,
 	}
 
-	private RecvPropMismatchReason CompareRecvPropToSendProp(RecvProp? recvProp, SendProp? sendProp) {
+	private static RecvPropMismatchReason CompareRecvPropToSendProp(RecvProp? recvProp, SendProp? sendProp) {
 		while (true) {
 			if (recvProp == null)
 				return RecvPropMismatchReason.MissingRecvProp;
@@ -612,7 +611,7 @@ public class EngineRecvTable(DtCommonEng DtCommonEng)
 		}
 	}
 
-	private RecvProp? FindRecvProp(RecvTable table, ReadOnlySpan<char> name) {
+	private static RecvProp? FindRecvProp(RecvTable table, ReadOnlySpan<char> name) {
 		for (int i = 0; i < table.GetNumProps(); i++) {
 			RecvProp prop = table.GetProp(i);
 			if (prop.GetName().Equals(name, StringComparison.OrdinalIgnoreCase))
@@ -621,7 +620,7 @@ public class EngineRecvTable(DtCommonEng DtCommonEng)
 		return null;
 	}
 
-	private void CopySendPropsToRecvProps(Dictionary<SendProp, RecvProp> lookup, List<SendProp> sendProps, List<RecvProp> recvProps) {
+	private static void CopySendPropsToRecvProps(Dictionary<SendProp, RecvProp> lookup, List<SendProp> sendProps, List<RecvProp> recvProps) {
 		recvProps!.SetSize(sendProps.Count); // justified suppression since below statement handles it
 		for (int i = 0; i < sendProps.Count; i++) {
 			SendProp sendProp = sendProps[i];
@@ -632,7 +631,7 @@ public class EngineRecvTable(DtCommonEng DtCommonEng)
 		}
 	}
 
-	public SendTable? ReadInfos(bf_read buf, int demoProtocol){
+	public static SendTable? ReadInfos(bf_read buf, int demoProtocol){
 		SendTable pTable = new SendTable();
 
 		pTable.NetTableName = buf.ReadAndAllocateString();
@@ -674,7 +673,7 @@ public class EngineRecvTable(DtCommonEng DtCommonEng)
 		return pTable;
 	}
 
-	public bool RecvClassInfos(bf_read buf, bool needsDecoder, int demoProtocol = 0){
+	public static bool RecvClassInfos(bf_read buf, bool needsDecoder, int demoProtocol = 0){
 		SendTable? sendTable = ReadInfos(buf, demoProtocol);
 
 		if (sendTable == null)

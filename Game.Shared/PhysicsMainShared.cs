@@ -624,8 +624,293 @@ namespace Game.Server
 			}
 		}
 
+		public void PhysicsToss() {
+			Trace trace = default;
+			Vector3 move = default;
+
+			PhysicsCheckWater();
+
+			// regular thinking
+			if (!PhysicsRunThink())
+				return;
+
+			// Moving upward, off the ground, or  resting on a client/monster, remove FL_ONGROUND
+			if (GetAbsVelocity()[2] > 0 || GetGroundEntity() == null || !GetGroundEntity().IsStandable())
+				SetGroundEntity(null);
+
+			// Check to see if entity is on the ground at rest
+			if ((GetFlags() & Source.EntityFlags.OnGround) != 0) {
+				if (MathLib.VectorCompare(GetAbsVelocity(), vec3_origin)) {
+					// Clear rotation if not moving (even if on a conveyor)
+					SetLocalAngularVelocity(vec3_angle);
+					if (MathLib.VectorCompare(GetBaseVelocity(), vec3_origin))
+						return;
+				}
+			}
+
+			PhysicsCheckVelocity();
+
+			// add gravity
+			if (GetMoveType() == Source.MoveType.FlyGravity && (GetFlags() & Source.EntityFlags.Fly) == 0)
+				PhysicsAddGravityMove(ref move);
+			else {
+				// Base velocity is not properly accounted for since this entity will move again after the bounce without
+				// taking it into account
+				Vector3 vecAbsVelocity = GetAbsVelocity();
+				vecAbsVelocity += GetBaseVelocity();
+				MathLib.VectorScale(vecAbsVelocity, (float)gpGlobals.FrameTime, out move);
+				PhysicsCheckVelocity();
+			}
+
+			// move angles
+			SimulateAngles(gpGlobals.FrameTime);
+
+			// move origin
+			PhysicsPushEntity(move, ref trace);
+
+#if !CLIENT_DLL
+			VPhysicsGetObject()?.UpdateShadow(GetAbsOrigin(), vec3_angle, true, (float)gpGlobals.FrameTime);
+#endif
+
+			PhysicsCheckVelocity();
+
+			if (trace.AllSolid) {
+				// entity is trapped in another solid
+				// UNDONE: does this entity needs to be removed?
+				SetAbsVelocity(vec3_origin);
+				SetLocalAngularVelocity(vec3_angle);
+				return;
+			}
+
+#if !CLIENT_DLL
+			if (IsEdictFree())
+				return;
+#endif
+
+			if (trace.Fraction != 1.0f)
+				PerformFlyCollisionResolution(ref trace, ref move);
+
+			// check for in water
+			PhysicsCheckWaterTransition();
+		}
+
+		public void PhysicsCheckWaterTransition() {
+			Contents oldcont = GetWaterType();
+			UpdateWaterState();
+			Contents cont = GetWaterType();
+
+			// We can exit right out if we're a child... don't bother with this...
+			if (GetMoveParent() != null)
+				return;
+
+			if ((cont & Contents.Water) != 0) {
+				if (oldcont == Contents.Empty) {
+#if !CLIENT_DLL
+					Splash();
+#endif // !CLIENT_DLL
+
+					// just crossed into water
+					EmitSound("BaseEntity.EnterWater");
+
+					if (!IsEFlagSet(EFL.NoWaterVelocityChange)) {
+						Vector3 vecAbsVelocity = GetAbsVelocity();
+						vecAbsVelocity[2] *= 0.5f;
+						SetAbsVelocity(vecAbsVelocity);
+					}
+				}
+			}
+			else if (oldcont != Contents.Empty)
+				// just crossed out of water
+				EmitSound("BaseEntity.ExitWater");
+		}
+
+		public void PhysicsAddGravityMove(ref Vector3 move) {
+			Vector3 vecAbsVelocity = GetAbsVelocity();
+
+			move.X = (vecAbsVelocity.X + GetBaseVelocity().X) * (float)gpGlobals.FrameTime;
+			move.Y = (vecAbsVelocity.Y + GetBaseVelocity().Y) * (float)gpGlobals.FrameTime;
+
+			if ((GetFlags() & Source.EntityFlags.OnGround) != 0) {
+				move.Z = GetBaseVelocity().Z * (float)gpGlobals.FrameTime;
+				return;
+			}
+
+			// linear acceleration due to gravity
+			float newZVelocity = vecAbsVelocity.Z - GetActualGravity(this) * (float)gpGlobals.FrameTime;
+
+			move.Z = ((vecAbsVelocity.Z + newZVelocity) / 2.0f + GetBaseVelocity().Z) * (float)gpGlobals.FrameTime;
+
+			Vector3 vecBaseVelocity = GetBaseVelocity();
+			vecBaseVelocity.Z = 0.0f;
+			SetBaseVelocity(vecBaseVelocity);
+
+			vecAbsVelocity.Z = newZVelocity;
+			SetAbsVelocity(vecAbsVelocity);
+
+			// Bound velocity
+			PhysicsCheckVelocity();
+		}
+
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		static float GetActualGravity(BaseEntity ent) {
+			float ent_gravity = ent.GetGravity();
+			if (ent_gravity == 0.0f)
+				ent_gravity = 1.0f;
+
+			return ent_gravity * GetCurrentGravity();
+		}
 
 		static readonly BASEPTR BaseThink = static self => self.Think();
+
+		public void ResolveFlyCollisionCustom(ref Trace trace, ref Vector3 velocity) {
+			// Stop if on ground.
+			if (trace.Plane.Normal.Z > 0.7) { // Floor, get the total velocity (player + conveyors, etc.)
+				MathLib.VectorAdd(GetAbsVelocity(), GetBaseVelocity(), out velocity);
+
+				// Verify that we have an entity.
+				BaseEntity? entity = trace.Ent;
+				Assert(entity != null);
+
+				// Are we on the ground?
+				if (velocity.Z < (GetActualGravity(this) * (float)gpGlobals.FrameTime)) {
+					Vector3 vecAbsVelocity = GetAbsVelocity();
+					vecAbsVelocity.Z = 0.0f;
+					SetAbsVelocity(vecAbsVelocity);
+				}
+
+				if (entity.IsStandable())
+					SetGroundEntity(entity);
+			}
+		}
+		public void ResolveFlyCollisionBounce(ref Trace trace, ref Vector3 velocity, float minTotalElasticity = 0.0f) {
+			physprops.GetPhysicsProperties(trace.Surface.SurfaceProps, out _, out _, out _, out float surfaceElasticity);
+
+			float totalElasticity = GetElasticity() * surfaceElasticity;
+			if (minTotalElasticity > 0.9f)
+				minTotalElasticity = 0.9f;
+			totalElasticity = Math.Clamp(totalElasticity, minTotalElasticity, 0.9f);
+
+			// NOTE: A backoff of 2.0f is a reflection
+			PhysicsClipVelocity(GetAbsVelocity(), trace.Plane.Normal, out Vector3 absVelocity, 2.0f);
+			absVelocity *= totalElasticity;
+
+			// Get the total velocity (player + conveyors, etc.)
+			MathLib.VectorAdd(absVelocity, GetBaseVelocity(), out velocity);
+			float speedSqr = MathLib.DotProduct(velocity, velocity);
+
+			// Stop if on ground.
+			if (trace.Plane.Normal.Z > 0.7f)            // Floor
+			{
+				// Verify that we have an entity.
+				BaseEntity? entity = trace.Ent;
+				Assert(entity != null);
+
+				// Are we on the ground?
+				if (velocity.Z < (GetActualGravity(this) * (float)gpGlobals.FrameTime)) {
+					absVelocity.Z = 0.0f;
+
+					// Recompute speedsqr based on the new absvel
+					MathLib.VectorAdd(absVelocity, GetBaseVelocity(), out velocity);
+					speedSqr = MathLib.DotProduct(velocity, velocity);
+				}
+
+				SetAbsVelocity(absVelocity);
+
+				if (speedSqr < (30 * 30)) {
+					if (entity.IsStandable())
+						SetGroundEntity(entity);
+
+					// Reset velocities.
+					SetAbsVelocity(vec3_origin);
+					SetLocalAngularVelocity(vec3_angle);
+				}
+				else {
+					Vector3 vecDelta = GetBaseVelocity() - absVelocity;
+					Vector3 vecBaseDir = GetBaseVelocity();
+					MathLib.VectorNormalize(ref vecBaseDir);
+					float scale = vecDelta.Dot(vecBaseDir);
+
+					MathLib.VectorScale(absVelocity, (1.0f - trace.Fraction) * (float)gpGlobals.FrameTime, out velocity);
+					MathLib.VectorMA(velocity, (1.0f - trace.Fraction) * (float)gpGlobals.FrameTime, GetBaseVelocity() * scale, out velocity);
+					PhysicsPushEntity(velocity, ref trace);
+				}
+			}
+			else {
+				// If we get *too* slow, we'll stick without ever coming to rest because
+				// we'll get pushed down by gravity faster than we can escape from the wall.
+				if (speedSqr < (30 * 30)) {
+					// Reset velocities.
+					SetAbsVelocity(vec3_origin);
+					SetLocalAngularVelocity(vec3_angle);
+				}
+				else {
+					SetAbsVelocity(absVelocity);
+				}
+			}
+		}
+		public void ResolveFlyCollisionSlide(ref Trace trace, ref Vector3 velocity) {
+			physprops.GetPhysicsProperties(trace.Surface.SurfaceProps, out _, out _, out float surfaceFriction, out _);
+
+			// A backoff of 1.0 is a slide.
+			float backOff = 1.0f;
+			PhysicsClipVelocity(GetAbsVelocity(), trace.Plane.Normal, out Vector3 absVelocity, backOff);
+
+			if (trace.Plane.Normal.Z <= 0.7) { // Floor
+				SetAbsVelocity(absVelocity);
+				return;
+			}
+
+			// Stop if on ground.
+			// Get the total velocity (player + conveyors, etc.)
+			MathLib.VectorAdd(absVelocity, GetBaseVelocity(), out velocity);
+			float flSpeedSqr = MathLib.DotProduct(velocity, velocity);
+
+			// Verify that we have an entity.
+			BaseEntity? entity = trace.Ent;
+			Assert(entity != null);
+
+			// Are we on the ground?
+			if (velocity.Z < (GetActualGravity(this) * (float)gpGlobals.FrameTime)) {
+				absVelocity.Z = 0.0f;
+
+				// Recompute speedsqr based on the new absvel
+				MathLib.VectorAdd(absVelocity, GetBaseVelocity(), out velocity);
+				flSpeedSqr = MathLib.DotProduct(velocity, velocity);
+			}
+			SetAbsVelocity(absVelocity);
+
+			if (flSpeedSqr < (30 * 30)) {
+				if (entity.IsStandable()) 
+					SetGroundEntity(entity);
+				
+				// Reset velocities.
+				SetAbsVelocity(vec3_origin);
+				SetLocalAngularVelocity(vec3_angle);
+			}
+			else {
+				absVelocity += GetBaseVelocity();
+				absVelocity *= (1.0f - trace.Fraction) * (float)gpGlobals.FrameTime * surfaceFriction;
+				PhysicsPushEntity(absVelocity, ref trace);
+			}
+		}
+
+		public void PerformFlyCollisionResolution(ref Trace trace, ref Vector3 move) {
+			switch (GetMoveCollide()) {
+				case Source.MoveCollide.FlyCustom:
+					ResolveFlyCollisionCustom(ref trace, ref move);
+					break;
+				case Source.MoveCollide.FlyBounce:
+					ResolveFlyCollisionBounce(ref trace, ref move);
+					break;
+				case Source.MoveCollide.FlySlide:
+				case Source.MoveCollide.Default:
+					ResolveFlyCollisionSlide(ref trace, ref move);
+					break;
+				default:
+					Assert(false);
+					break;
+			}
+		}
 
 		public bool PhysicsRunThink(ThinkMethods thinkMethod = ThinkMethods.FireAllFunctions) {
 			if (IsEFlagSet(EFL.NoThinkFunction))
@@ -690,7 +975,41 @@ namespace Game.Server
 		}
 
 		public void UpdateWaterState() {
-			// todo
+			// FIXME: This computation is nonsensical for rigid child attachments
+			// Should we just grab the type + level of the parent?
+			// Probably for rigid children anyways...
+
+			// Compute the point to check for water state
+			Vector3 point = CollisionProp().NormalizedToWorldSpace(new(0.5f, 0.5f, 0.0f));
+
+			SetWaterLevel(Game.Shared.WaterLevel.NotInWater);
+			SetWaterType(Contents.Empty);
+			Contents cont = Util.PointContents(point);
+
+			if ((cont & (Contents)Mask.Water) == 0)
+				return;
+
+			SetWaterType(cont);
+			SetWaterLevel(Game.Shared.WaterLevel.Feet);
+
+			// point sized entities are always fully submerged
+			if (IsPointSized())
+				SetWaterLevel(Game.Shared.WaterLevel.Eyes);
+			else {
+				// Check the exact center of the box
+				point[2] = WorldSpaceCenter().Z;
+
+				Contents midcont = Util.PointContents(point);
+				if ((midcont & (Contents)Mask.Water) != 0) {
+					// Now check where the eyes are...
+					SetWaterLevel(Game.Shared.WaterLevel.Waist);
+					point[2] = EyePosition().Z;
+
+					Contents eyecont = Util.PointContents(point);
+					if ((midcont & (Contents)Mask.Water) != 0)
+						SetWaterLevel(Game.Shared.WaterLevel.Eyes);
+				}
+			}
 		}
 
 		public int PhysicsClipVelocity(in Vector3 inVec, in Vector3 normal, out Vector3 outVec, float overbounce) {
@@ -813,7 +1132,7 @@ namespace Game.Shared
 		}
 
 		public override void Shutdown() {
-			
+
 		}
 
 		readonly IEntityDataInstantiator[] Accessors = [

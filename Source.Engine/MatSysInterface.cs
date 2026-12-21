@@ -261,7 +261,7 @@ public class MSurfaceSortList
 		return ref host_state.WorldBrush!.Surfaces2![List.AsSpan()[group.ListHead].Surfaces[0]];
 	}
 }
-public class MatSysInterface(IMaterialSystem materials, IServiceProvider services)
+public static class MatSysInterface
 {
 	public static readonly TextureReference g_PowerOfTwoFBTexture = new();
 	public static readonly TextureReference g_WaterReflectionTexture = new();
@@ -279,17 +279,17 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 	public static readonly TextureReference g_FullFrameDepth = new();
 	public static readonly TextureReference g_ResolvedFullFrameDepth = new();
 
-	public int FrameCount = 1;
+	public static int FrameCount = 1;
 	public static readonly int[] LightStyleValue = new int[256];
 	public static readonly int[] LightStyleNumFrames = new int[256];
 	public static readonly int[] LightStyleFrame = new int[256];
 
-	public void Init() {
+	public static void Init() {
 		InitWellKnownRenderTargets();
 		InitDebugMaterials();
 	}
 
-	private void InitDebugMaterials() {
+	private static void InitDebugMaterials() {
 		MaterialEmpty = GL_LoadMaterial("debug/debugempty", MaterialDefines.TEXTURE_GROUP_OTHER)!;
 #if !SWDS
 		MaterialWireframe = GL_LoadMaterial("debug/debugwireframe", MaterialDefines.TEXTURE_GROUP_OTHER);
@@ -302,7 +302,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 #endif
 	}
 
-	private ITexture? CreatePowerOfTwoFBTexture() {
+	private static ITexture? CreatePowerOfTwoFBTexture() {
 		return materials.CreateNamedRenderTargetTextureEx2(
 			"_rt_PowerOfTwoFB",
 			1024, 1024, RenderTargetSizeMode.Default,
@@ -313,7 +313,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 			CreateRenderTargetFlags.HDR);
 	}
 
-	private ITexture? CreateWaterReflectionTexture() {
+	private static ITexture? CreateWaterReflectionTexture() {
 		return materials.CreateNamedRenderTargetTextureEx2(
 			"_rt_WaterReflection",
 			512, 512, RenderTargetSizeMode.FullFrameBuffer,
@@ -323,7 +323,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 			CreateRenderTargetFlags.HDR);
 	}
 
-	private ITexture? CreateWaterRefractionTexture() {
+	private static ITexture? CreateWaterRefractionTexture() {
 		return materials.CreateNamedRenderTargetTextureEx2(
 			"_rt_WaterRefraction",
 			512, 512, RenderTargetSizeMode.FullFrameBuffer,
@@ -334,7 +334,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 			CreateRenderTargetFlags.HDR);
 	}
 
-	private ITexture? CreateCameraTexture() {
+	private static ITexture? CreateCameraTexture() {
 		return materials.CreateNamedRenderTargetTextureEx2(
 			"_rt_Camera",
 			256, 256, RenderTargetSizeMode.Default,
@@ -344,7 +344,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 			CreateRenderTargetFlags.HDR);
 	}
 
-	private ITexture? CreateBuildCubemaps16BitTexture() {
+	private static ITexture? CreateBuildCubemaps16BitTexture() {
 		return materials.CreateNamedRenderTargetTextureEx2(
 			"_rt_BuildCubemaps16bit",
 			0, 0,
@@ -353,7 +353,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 			MaterialRenderTargetDepth.Shared);
 	}
 
-	private ITexture? CreateQuarterSizedFBTexture(int n, CreateRenderTargetFlags renderTargetFlags) {
+	private static ITexture? CreateQuarterSizedFBTexture(int n, CreateRenderTargetFlags renderTargetFlags) {
 		string nbuf = $"_rt_SmallFB{n}";
 
 		ImageFormat fmt = materials.GetBackBufferFormat();
@@ -367,7 +367,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 			renderTargetFlags);
 	}
 
-	private ITexture? CreateTeenyFBTexture(int n) {
+	private static ITexture? CreateTeenyFBTexture(int n) {
 		string nbuf = $"_rt_TeenyFB{n}";
 
 		ImageFormat fmt = materials.GetBackBufferFormat();
@@ -379,7 +379,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 			fmt, MaterialRenderTargetDepth.Shared);
 	}
 
-	private ITexture? CreateFullFrameFBTexture(int textureIndex, CreateRenderTargetFlags extraFlags = 0) {
+	private static ITexture? CreateFullFrameFBTexture(int textureIndex, CreateRenderTargetFlags extraFlags = 0) {
 		Span<char> textureName = stackalloc char[256];
 
 		if (textureIndex > 0)
@@ -396,13 +396,13 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 			rtFlags);
 	}
 
-	private ITexture? CreateFullFrameDepthTexture() {
+	private static ITexture? CreateFullFrameDepthTexture() {
 		materials.AddTextureAlias("_rt_FullFrameDepth", "_rt_PowerOfTwoFB");
 
 		return null;
 	}
 
-	private ITexture? CreateResolvedFullFrameDepthTexture() {
+	private static ITexture? CreateResolvedFullFrameDepthTexture() {
 		return materials.CreateNamedRenderTargetTextureEx2("_rt_ResolvedFullFrameDepth", 1, 1,
 			RenderTargetSizeMode.FullFrameBuffer, ImageFormat.RGBA8888, MaterialRenderTargetDepth.Separate,
 			TextureFlags.ClampS | TextureFlags.ClampT | TextureFlags.PointSample,
@@ -412,7 +412,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 	/// <summary>
 	/// Create render targets which mods rely upon to render correctly
 	/// </summary>
-	private void InitWellKnownRenderTargets() {
+	private static void InitWellKnownRenderTargets() {
 #if !SWDS
 		if (mat_debugalttab.GetBool())
 			Warning("mat_debugalttab: InitWellKnownRenderTargets\n");
@@ -496,16 +496,16 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 		public VertexFormat VertexFormat;
 	}
 
-	internal readonly List<MeshList> Meshes = [];
+	internal static readonly List<MeshList> Meshes = [];
 
 	// These are pointers into Meshes
-	internal readonly List<int> SkyboxMeshesIndices = [];
-	internal readonly List<int> Skybox2DMeshesIndices = [];
-	internal readonly List<int> Skybox3DMeshesIndices = [];
+	internal static readonly List<int> SkyboxMeshesIndices = [];
+	internal static readonly List<int> Skybox2DMeshesIndices = [];
+	internal static readonly List<int> Skybox3DMeshesIndices = [];
 
-	internal readonly List<IMesh?> WorldStaticMeshes = [];
+	internal static readonly List<IMesh?> WorldStaticMeshes = [];
 
-	ConVar mat_max_worldmesh_vertices = new("65536"); //new((32767 / 3).ToString(), 0);
+	static ConVar mat_max_worldmesh_vertices = new("65536"); //new((32767 / 3).ToString(), 0);
 
 	public static void VertexCountForSurfaceList(MSurfaceSortList list, in SurfaceSortGroup group, out int vertexCount, out int indexCount) {
 		vertexCount = indexCount = 0;
@@ -522,7 +522,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 		}
 	}
 	public const uint TEXINFO_USING_BASETEXTURE2 = 0x0001;
-	public void WorldStaticMeshCreate() {
+	public static void WorldStaticMeshCreate() {
 		FrameCount = 1;
 		WorldStaticMeshDestroy();
 		Meshes.Clear();
@@ -603,7 +603,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 		Msg($"Total {Meshes.Count} meshes, {WorldStaticMeshes.Count} before\n");
 	}
 
-	private VertexFormat ComputeWorldStaticMeshVertexFormat(IMaterial material) {
+	private static VertexFormat ComputeWorldStaticMeshVertexFormat(IMaterial material) {
 		VertexFormat fmt = GetUncompressedFormat(material);
 		// S-FIXME: set VERTEX_FORMAT_COMPRESSED if there are no artifacts and if it saves enough memory (use 'mem_dumpvballocs')
 		// vertexFormat |= VERTEX_FORMAT_COMPRESSED;
@@ -611,9 +611,9 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 		return fmt;
 	}
 
-	private VertexFormat GetUncompressedFormat(IMaterial material) => material.GetVertexFormat();// & ~VertexFormat.Compressed; FIXME (?)
+	private static VertexFormat GetUncompressedFormat(IMaterial material) => material.GetVertexFormat();// & ~VertexFormat.Compressed; FIXME (?)
 
-	internal void BuildMSurfacePrimVerts(BSPPrimType type, WorldBrushData brushData, ref BSPMPrimitive prim, ref MeshBuilder builder, ref BSPMSurface2 surfID) {
+	internal static void BuildMSurfacePrimVerts(BSPPrimType type, WorldBrushData brushData, ref BSPMPrimitive prim, ref MeshBuilder builder, ref BSPMSurface2 surfID) {
 		bool negate = false;
 		Vector3 vect = default;
 		if ((ModelLoader.MSurf_Flags(ref surfID) & SurfDraw.TangentSpace) != 0)
@@ -634,7 +634,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 		}
 	}
 
-	internal void BuildMSurfacePrimIndices(BSPPrimType type, WorldBrushData brushData, ref BSPMPrimitive prim, ref MeshBuilder builder) {
+	internal static void BuildMSurfacePrimIndices(BSPPrimType type, WorldBrushData brushData, ref BSPMPrimitive prim, ref MeshBuilder builder) {
 		for (int i = 0; i < prim.IndexCount; i++) {
 			ushort primIndex = brushData.PrimIndices![prim.FirstIndex + i];
 			builder.Index((ushort)(primIndex - prim.FirstVert));
@@ -651,7 +651,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 		public Vector2 Scale;
 	}
 
-	internal void BuildMSurfaceVerts(WorldBrushData brushData, ref BSPMSurface2 surfID, Vector3[]? verts, Vector2[]? texCoords, Vector2[,]? lightCoords) {
+	internal static void BuildMSurfaceVerts(WorldBrushData brushData, ref BSPMSurface2 surfID, Vector3[]? verts, Vector2[]? texCoords, Vector2[,]? lightCoords) {
 		SurfaceCtx ctx = default;
 		SurfSetupSurfaceContext(ref ctx, ref surfID);
 
@@ -681,7 +681,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 		}
 	}
 
-	internal void BuildMSurfaceVertexArrays(WorldBrushData brushData, ref BSPMSurface2 surfID, float overbright, ref MeshBuilder builder) {
+	internal static void BuildMSurfaceVertexArrays(WorldBrushData brushData, ref BSPMSurface2 surfID, float overbright, ref MeshBuilder builder) {
 		SurfaceCtx ctx = default;
 		SurfSetupSurfaceContext(ref ctx, ref surfID);
 
@@ -764,7 +764,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 			MathLib.VectorScale(tangentS, -1.0f, out tangentS);
 	}
 
-	private bool CheckMSurfaceBaseTexture2(WorldBrushData brushData, ref BSPMSurface2 surfID) {
+	private static bool CheckMSurfaceBaseTexture2(WorldBrushData brushData, ref BSPMSurface2 surfID) {
 		if (!ModelLoader.SurfaceHasDispInfo(ref surfID) && 0 != (ModelLoader.MSurf_TexInfo(ref surfID).TexInfoFlags & TEXINFO_USING_BASETEXTURE2)) {
 			ReadOnlySpan<char> materialName = ModelLoader.MSurf_TexInfo(ref surfID).Material!.GetName();
 			if (!materialName.IsEmpty) {
@@ -790,10 +790,10 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 		}
 	}
 
-	internal MaterialSystem_SortInfo[]? MaterialSortInfoArray;
-	public int SortInfoToLightmapPage(int sortID) => MaterialSortInfoArray![sortID].LightmapPageID;
+	internal static MaterialSystem_SortInfo[]? MaterialSortInfoArray;
+	public static int SortInfoToLightmapPage(int sortID) => MaterialSortInfoArray![sortID].LightmapPageID;
 
-	internal void SurfSetupSurfaceContext(ref SurfaceCtx ctx, ref BSPMSurface2 surfID) {
+	internal static void SurfSetupSurfaceContext(ref SurfaceCtx ctx, ref BSPMSurface2 surfID) {
 		materials.GetLightmapPageSize(SortInfoToLightmapPage(ModelLoader.MSurf_MaterialSortID(ref surfID)), out ctx.LightmapPageSize[0], out ctx.LightmapPageSize[1]);
 		ctx.LightmapSize[0] = ModelLoader.MSurf_LightmapExtents(ref surfID)[0] + 1;
 		ctx.LightmapSize[1] = ModelLoader.MSurf_LightmapExtents(ref surfID)[1] + 1;
@@ -810,7 +810,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 			ctx.BumpSTexCoordOffset = 0.0f;
 	}
 
-	internal void SurfComputeLightmapCoordinate(ref SurfaceCtx ctx, ref BSPMSurface2 surfID, ref Vector3 vec, ref Vector2 uv) {
+	internal static void SurfComputeLightmapCoordinate(ref SurfaceCtx ctx, ref BSPMSurface2 surfID, ref Vector3 vec, ref Vector2 uv) {
 		if ((ModelLoader.MSurf_Flags(ref surfID) & SurfDraw.NoLight) != 0)
 			uv.X = uv.Y = 0.5f;
 
@@ -837,7 +837,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 		uv.Y = Math.Clamp(uv.Y, 0.0f, 1.0f);
 	}
 
-	public void SurfComputeTextureCoordinate(ref SurfaceCtx ctx, ref BSPMSurface2 surfID, ref Vector3 vec, ref Vector2 uv) {
+	public static void SurfComputeTextureCoordinate(ref SurfaceCtx ctx, ref BSPMSurface2 surfID, ref Vector3 vec, ref Vector2 uv) {
 		ref ModelTexInfo texInfo = ref ModelLoader.MSurf_TexInfo(ref surfID);
 
 		// base texture coordinate
@@ -886,12 +886,12 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 	public const int NUM_BUMP_VECTS = 3;
 	public static bool SurfNeedsBumpedLightmaps(ref BSPMSurface2 surfID) => ModelLoader.MSurf_TexInfo(ref surfID).Material!.GetPropertyFlag(MaterialPropertyTypes.NeedsBumpedLightmaps);
 	public static bool SurfNeedsLightmap(ref BSPMSurface2 surfID) => ModelLoader.MSurf_TexInfo(ref surfID).Material!.GetPropertyFlag(MaterialPropertyTypes.NeedsLightmap);
-	private void RegisterUnlightmappedSurface(ref BSPMSurface2 surfID) {
+	private static void RegisterUnlightmappedSurface(ref BSPMSurface2 surfID) {
 		ModelLoader.MSurf_MaterialSortID(ref surfID) = (short)materials.AllocateWhiteLightmap(ModelLoader.MSurf_TexInfo(ref surfID).Material);
 		ModelLoader.MSurf_OffsetIntoLightmapPage(ref surfID)[0] = 0;
 		ModelLoader.MSurf_OffsetIntoLightmapPage(ref surfID)[1] = 0;
 	}
-	private void RegisterLightmappedSurface(ref BSPMSurface2 surfID) {
+	private static void RegisterLightmappedSurface(ref BSPMSurface2 surfID) {
 		Span<int> lightmapSize = stackalloc int[2];
 		int allocationWidth, allocationHeight;
 		bool needsBumpmap;
@@ -921,7 +921,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 		ModelLoader.MSurf_OffsetIntoLightmapPage(ref surfID)[0] = (short)offsetIntoLightmapPage[0];
 		ModelLoader.MSurf_OffsetIntoLightmapPage(ref surfID)[1] = (short)offsetIntoLightmapPage[1];
 	}
-	internal void RegisterLightmapSurfaces() {
+	internal static void RegisterLightmapSurfaces() {
 		if (host_state.WorldBrush == null || host_state.WorldModel == null)
 			return;
 
@@ -953,7 +953,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 
 		materials.EndLightmapAllocation();
 	}
-	private int FindOrAddMesh(IMaterial material, int vertexCount) {
+	private static int FindOrAddMesh(IMaterial material, int vertexCount) {
 		VertexFormat format = GetUncompressedFormat(material);
 
 		using MatRenderContextPtr renderContext = new(materials);
@@ -986,41 +986,41 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 		return Meshes.Count - 1;
 	}
 
-	public void WorldStaticMeshDestroy() {
+	public static void WorldStaticMeshDestroy() {
 
 	}
 
-	public ConVar mat_loadtextures = new("1", 0);
-	public IMaterial MaterialEmpty;
+	public static ConVar mat_loadtextures = new("1", 0);
+	public static IMaterial MaterialEmpty;
 #if !SWDS
-	public IMaterial? MaterialWireframe;
-	public IMaterial? MaterialDecalWireframe;
-	public IMaterial? MaterialWorldWireframe;
-	public IMaterial? MaterialWorldWireframeZBuffer;
-	public IMaterial? MaterialShadowBuild;
-	public IMaterial? MaterialAmbientCube;
+	public static IMaterial? MaterialWireframe;
+	public static IMaterial? MaterialDecalWireframe;
+	public static IMaterial? MaterialWorldWireframe;
+	public static IMaterial? MaterialWorldWireframeZBuffer;
+	public static IMaterial? MaterialShadowBuild;
+	public static IMaterial? MaterialAmbientCube;
 #endif
 
-	public void GL_UnloadMaterial(IMaterial? material) => material?.DecrementReferenceCount();
+	public static void GL_UnloadMaterial(IMaterial? material) => material?.DecrementReferenceCount();
 
-	public IMaterial GL_LoadMaterial(ReadOnlySpan<char> name, ReadOnlySpan<char> textureGroupName) {
+	public static IMaterial GL_LoadMaterial(ReadOnlySpan<char> name, ReadOnlySpan<char> textureGroupName) {
 		IMaterial? material = GL_LoadMaterialNoRef(name, textureGroupName);
 		material?.IncrementReferenceCount();
 		return material;
 	}
 
-	private IMaterial GL_LoadMaterialNoRef(ReadOnlySpan<char> name, ReadOnlySpan<char> textureGroupName) {
+	private static IMaterial GL_LoadMaterialNoRef(ReadOnlySpan<char> name, ReadOnlySpan<char> textureGroupName) {
 		if (mat_loadtextures.GetInt() != 0)
 			return materials.FindMaterial(name, textureGroupName);
 		else
 			return MaterialEmpty;
 	}
 
-	internal void DestroySortInfo() {
+	internal static void DestroySortInfo() {
 
 	}
 
-	internal void CreateSortInfo() {
+	internal static void CreateSortInfo() {
 		Assert(MaterialSortInfoArray == null);
 		int sortIDs = materials.GetNumSortIDs();
 		MaterialSortInfoArray = new MaterialSystem_SortInfo[sortIDs];
@@ -1029,7 +1029,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 		WorldStaticMeshCreate();
 	}
 
-	private void GenerateTexCoordsForPrimVerts() {
+	private static void GenerateTexCoordsForPrimVerts() {
 		WorldBrushData bsp = host_state.WorldBrush!;
 
 		Span<int> lightmapSize = stackalloc int[2];
@@ -1096,7 +1096,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 		}
 	}
 
-	internal float GetScreenAspect() {
+	internal static float GetScreenAspect() {
 		// r_aspectratio todo
 		IMatRenderContext renderContext = materials.GetRenderContext();
 
@@ -1137,7 +1137,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 	}
 
 	public static MaterialSystem_Config MaterialSystemConfig;
-	public void InitMaterialSystemConfig(bool inEditMode) {
+	public static void InitMaterialSystemConfig(bool inEditMode) {
 		MaterialSystemConfig = materials.GetCurrentConfigForVideoCard();
 
 		if (inEditMode)
@@ -1278,7 +1278,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 		return curVal;
 	}
 
-	public void OverrideMaterialSystemConfigFromCommandLine(MaterialSystem_Config config) {
+	public static void OverrideMaterialSystemConfigFromCommandLine(MaterialSystem_Config config) {
 		if (commandLine.FindParm("-sw") != 0 || commandLine.FindParm("-startwindowed") != 0 || commandLine.FindParm("-windowed") != 0 || commandLine.FindParm("-window") != 0)
 			config.SetFlag(MaterialSystem_Config_Flags.Windowed, true);
 		else if (commandLine.FindParm("-full") != 0 || commandLine.FindParm("-fullscreen") != 0)
@@ -1327,7 +1327,7 @@ public class MatSysInterface(IMaterialSystem materials, IServiceProvider service
 		}
 	}
 
-	public void OverrideMaterialSystemConfig(MaterialSystem_Config config) {
+	public static void OverrideMaterialSystemConfig(MaterialSystem_Config config) {
 		bool lightmapsNeedReloading = materials.OverrideConfig(config, false);
 		if (lightmapsNeedReloading) {
 

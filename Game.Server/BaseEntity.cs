@@ -885,27 +885,8 @@ public partial class BaseEntity : IServerEntity
 		SetNextThink(TICK_NEVER_THINK);
 	}
 
-	public bool IsBSPModel() {
-		if (GetSolid() == SolidType.BSP)
-			return true;
-
-		Model? model = modelinfo.GetModel(GetModelIndex());
-		if (GetSolid() == SolidType.VPhysics && modelinfo.GetModelType(model) == ModelType.Brush)
-			return true;
-
-		return false;
-	}
-
-	public bool IsStandable() {
-		if ((GetSolidFlags() & SolidFlags.NotStandable) != 0)
-			return false;
-
-		if (GetSolid() == SolidType.BSP || GetSolid() == SolidType.VPhysics || GetSolid() == SolidType.BBox)
-			return true;
-
-		return IsBSPModel();
-	}
-
+	[MethodImpl(MethodImplOptions.AggressiveInlining)] public float GetElasticity() => Elasticity;
+	public virtual void Splash() { }
 	public virtual bool CanStandOn(BaseEntity? surface) => (surface != null && !surface.IsStandable()) ? false : true;
 
 	float GroundChangeTime;

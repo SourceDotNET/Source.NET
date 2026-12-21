@@ -455,7 +455,7 @@ public partial class
 		// player "shoot" animation
 		player.SetAnimation(PlayerAnim.Attack1);
 
-		FireBulletsInfo info = default;
+		FireBulletsInfo info = new();
 		info.Src = player.Weapon_ShootPosition();
 
 		info.DirShooting = player.GetAutoaimVector(AUTOAIM_SCALE_DEFAULT);

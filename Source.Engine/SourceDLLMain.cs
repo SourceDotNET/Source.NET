@@ -34,7 +34,6 @@ public static class SourceDllMain
 	[Dependency] public static GameServer sv { get; private set; } = null!;
 	[Dependency(Required = false)] public static IBaseClientDLL? g_ClientDLL { get; private set; } = null!;
 	[Dependency] public static IServerGameDLL serverGameDLL { get; private set; } = null!;
-	[Dependency] public static EngineRecvTable engineRecvTable { get; private set; } = null!;
 	[Dependency] public static IServerGameClients serverGameClients { get; private set; } = null!;
 	[Dependency] public static IServerGameEnts serverGameEnts { get; private set; } = null!;
 	[Dependency(Required = false)] public static ILocalize g_Localize { get; private set; } = null!;
@@ -53,11 +52,9 @@ public static class SourceDllMain
 	[Dependency] public static IModelLoader modelloader { get; private set; } = null!;
 	[Dependency] public static IMaterialSystem materials { get; private set; } = null!;
 	[Dependency] public static IFileSystem g_pFileSystem { get; private set; } = null!;
-	[Dependency] public static RenderUtils renderUtils { get; private set; } = null!;
-	[Dependency] public static MatSysInterface MatSys { get; private set; } = null!;
 	[Dependency] public static IVEfx effects { get; private set; } = null!;
 	[Dependency] public static CommonHostState host_state { get; private set; } = null!;
-	[Dependency] public static Render R { get; private set; } = null!;
+	[Dependency] public static EngineParms host_parms { get; private set; } = null!;
 	[Dependency] public static EngineToolImpl g_EngineTool { get; private set; } = null!;
 	[Dependency] public static ISoundServices g_SoundServices { get; private set; } = null!;
 	[Dependency(Required = false)] public static IPrediction g_ClientSidePrediction { get; private set; } = null!;
@@ -67,9 +64,8 @@ public static class SourceDllMain
 	[Dependency(Required = false)] public static IDebugTextureInfo materialSystemDebugTextureInfo { get; private set; } = null!;
 	[Dependency(Required = false)] public static IDedicatedExports dedicated { get; private set; } = null!;
 	[Dependency] public static IRegistry registry { get; private set; } = null!;
-	[Dependency] public static Cbuf cbuf { get; private set; } = null!;
 	[Dependency] public static ICvar cvar { get; private set; } = null!;
-	[Dependency] public static Cmd cmd { get; private set; } = null!;
+	[Dependency] public static CvarUtilities cv { get; private set; } = null!;
 	[Dependency] public static Log g_Log { get; private set; } = null!;
 #if GMOD_DLL
 	public static int build_number() => (int)Sys.BuildNumber();

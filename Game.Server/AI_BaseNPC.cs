@@ -76,6 +76,11 @@ public static class AI_BaseNPCGlobals
 {
 	public const string PLAYER_SQUADNAME = "player_squad";
 
+	public const float MAX_GLASS_PENETRATION_DEPTH = 16.0f;
+
+	public static readonly ConVar ai_shot_stats = new("ai_shot_stats", "0");
+	public static readonly ConVar ai_shot_stats_term = new("ai_shot_stats_term", "1000");
+
 	public static readonly ConVar ai_show_think_tolerance = new("ai_show_think_tolerance", "0");
 	public static readonly ConVar ai_debug_think_ticks = new("ai_debug_think_ticks", "0");
 	public static readonly ConVar ai_debug_doors = new("ai_debug_doors", "0");
@@ -9822,5 +9827,76 @@ public partial class AI_BaseNPC : BaseCombatCharacter, IAI_MovementSink
 		}
 		else
 			NextDecisionTime = 0;
+	}
+}
+
+public partial class BaseEntity
+{
+	public void UpdateShotStatistics(ref Trace tr) {
+		if (ai_shot_stats.GetBool()) {
+			AI_BaseNPC? npc = MyNPCPointer();
+			if (npc != null) {
+				npc.TotalShots++;
+				if (tr.Ent == npc.GetEnemy())
+					npc.TotalHits++;
+			}
+		}
+	}
+
+	public void HandleShotImpactingGlass<IF>(in FireBulletsInfo info, ref Trace tr, in Vector3 vecDir, ref IF traceFilter) where IF : struct, ITraceFilter {
+		Vector3 testPos = tr.EndPos + (vecDir * MAX_GLASS_PENETRATION_DEPTH);
+
+		EffectData data = new();
+
+		data.Normal = tr.Plane.Normal;
+		data.Origin = tr.EndPos;
+
+		DispatchEffect("GlassImpact", data);
+
+		Util.TraceLine(testPos, tr.EndPos, Mask.Shot, ref traceFilter, out Trace penetrationTrace);
+
+		if (penetrationTrace.StartSolid || tr.Fraction == 0.0f || penetrationTrace.Fraction == 1.0f)
+			return;
+
+		DoImpactEffect(ref penetrationTrace, GetAmmoDef().DamageType(info.AmmoType));
+
+		data.Normal = penetrationTrace.Plane.Normal;
+		data.Origin = penetrationTrace.EndPos;
+
+		DispatchEffect("GlassImpact", data);
+
+		FireBulletsInfo behindGlassInfo = new();
+		behindGlassInfo.Shots = 1;
+		behindGlassInfo.Src = penetrationTrace.EndPos;
+		behindGlassInfo.DirShooting = vecDir;
+		behindGlassInfo.Spread = vec3_origin;
+		behindGlassInfo.Distance = info.Distance * (1.0f - tr.Fraction);
+		behindGlassInfo.AmmoType = info.AmmoType;
+		behindGlassInfo.TracerFreq = info.TracerFreq;
+		behindGlassInfo.Damage = info.Damage;
+		behindGlassInfo.Attacker = info.Attacker ?? this;
+		behindGlassInfo.Flags = info.Flags;
+
+		FireBullets(behindGlassInfo);
+	}
+
+	const float SHOT_UNDERWATER_BUBBLE_DIST = 400;
+
+	public void CreateBubbleTrailTracer(in Vector3 shotSrc, in Vector3 shotEnd, in Vector3 shotDir) {
+		int bubbles;
+		Vector3 bubbleEnd;
+		float lengthSqr = Vector3.DistanceSquared(shotSrc, shotEnd);
+		if (lengthSqr > SHOT_UNDERWATER_BUBBLE_DIST * SHOT_UNDERWATER_BUBBLE_DIST) {
+			MathLib.VectorMA(shotSrc, SHOT_UNDERWATER_BUBBLE_DIST, shotDir, out bubbleEnd);
+			bubbles = (int)(WaterBullet.WATER_BULLET_BUBBLES_PER_INCH * SHOT_UNDERWATER_BUBBLE_DIST);
+		}
+		else {
+			float length = MathF.Sqrt(lengthSqr) - 0.1f;
+			bubbles = (int)(WaterBullet.WATER_BULLET_BUBBLES_PER_INCH * length);
+			MathLib.VectorMA(shotSrc, length, shotDir, out bubbleEnd);
+		}
+
+		ComputeTracerStartPosition(shotSrc, out Vector3 tracerSrc);
+		Util.BubbleTrail(tracerSrc, bubbleEnd, bubbles);
 	}
 }

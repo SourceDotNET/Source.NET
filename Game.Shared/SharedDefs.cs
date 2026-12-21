@@ -426,6 +426,7 @@ public static class SharedDefs
 	public const int MAX_CLIMB_SPEED = 200;
 
 	public const int TICK_NEVER_THINK = -1;
+	public const int TRACER_DONT_USE_ATTACHMENT = -1;
 
 
 	public const float AUTOAIM_SCALE_DEFAULT = 1.0f;
@@ -515,9 +516,30 @@ public enum PlayerAnim
 	LeaveAiming,
 }
 
+[Flags]
 public enum FireBulletsFlags
 {
+	FirstShotAccurate = 0x1,
+	DontHitUnderwater = 0x2,
+	AllowWaterSurfaceImpacts = 0x4,
+	TemporaryDangerSound = 0x8,
+}
 
+[Flags]
+public enum TracerType
+{
+	Default = 0x00000001,
+	Gunship = 0x00000002,
+	Strider = 0x00000004,
+	Gauss = 0x00000008,
+	WaterBullet = 0x00000010,
+}
+
+[Flags]
+public enum TracerFlags
+{
+	Whiz = 0x0001,
+	UseAttachment = 0x0002,
 }
 
 public struct FireBulletsInfo

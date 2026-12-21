@@ -97,13 +97,12 @@ public static class GameServerClientGlobals
 	}
 }
 
-[EngineComponent]
-public class GameServerClientMethods
+public static class GameServerClientMethods
 {
 	public const TimeUnit_t TALK_INTERVAL = 0.66; // min time between say commands from a client
 
 	[ConCommand(helpText: "Display player message")]
-	void say(in TokenizedCommand args, CommandSource source, int clientslot) {
+	static void say(in TokenizedCommand args, CommandSource source, int clientslot) {
 		BasePlayer? player = ToBasePlayer(Util.GetCommandClient());
 		if (player != null) {
 			if ((player.LastTimePlayerTalked() + TALK_INTERVAL) < gpGlobals.CurTime) {

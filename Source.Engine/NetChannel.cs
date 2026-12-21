@@ -19,10 +19,7 @@ namespace Source.Common.Networking;
 
 public class NetChannel : INetChannelInfo, INetChannel
 {
-	public readonly Net Net;
-	public NetChannel(Net Net) {
-		this.Net = Net;
-
+	public NetChannel() {
 		SplitPacketSequence = 1;
 		MaxRoutablePayloadSize = MAX_ROUTABLE_PAYLOAD;
 		ProcessingMessages = false;

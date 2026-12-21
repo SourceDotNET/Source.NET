@@ -14,8 +14,6 @@ namespace Source.Engine;
 [EngineComponent]
 public class EngineSoundServices : ISoundServices
 {
-	Host? host;
-	Host Host => host ??= Singleton<Host>();
 	CommonHostState? hostState;
 	CommonHostState host_state => hostState ??= Singleton<CommonHostState>();
 	IGame? gameImpl;

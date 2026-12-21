@@ -24,7 +24,6 @@ struct PackWork
 
 static class PackedEntities
 {
-	static readonly Host Host = Singleton<Host>();
 	static readonly FrameSnapshotManager frameSnapshotManager = Singleton<FrameSnapshotManager>();
 
 	static readonly ConVar sv_debugmanualmode = new("sv_debugmanualmode", "0", FCvar.None, "Make sure entities correctly report whether or not their network data has changed.");

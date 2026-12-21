@@ -3,10 +3,10 @@ using Source.Common.MaterialSystem;
 
 namespace Source.Engine;
 
-public class Shader(IMaterialSystem materials)
+public static class Shader
 {
 	public static readonly MaterialProxyFactory s_MaterialProxyFactory = new();
-	public void SwapBuffers() {
+	public static void SwapBuffers() {
 		materials.SwapBuffers();
 	}
 }

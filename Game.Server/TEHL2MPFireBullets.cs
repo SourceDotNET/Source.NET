@@ -44,5 +44,31 @@ public partial class TEHL2MPFireBullets(ReadOnlySpan<char> name) : BaseTempEntit
 	[NetworkVar("m_flSpreadY")]
 	public float SpreadY;
 
-	// todo: TE_HL2MPFireBullets sender (hl2mp/te_hl2mp_shotgun_shot.cpp)
+}
+
+public static partial class TempEnts
+{
+	public const int NUM_BULLET_SEED_BITS = 8;
+
+	static readonly TEHL2MPFireBullets g_TEHL2MPFireBullets = new("Shotgun Shot");
+
+	public static void TE_HL2MPFireBullets(int playerIndex, in Vector3 origin, in Vector3 dir, int ammoID, int seed, int shots, float spread, float spreadY, bool doTracers, bool doImpacts) {
+		PASFilter filter = new(origin);
+		filter.UsePredictionRules();
+
+		g_TEHL2MPFireBullets.Player = playerIndex;
+		g_TEHL2MPFireBullets.Origin = origin;
+		g_TEHL2MPFireBullets.Dir = dir;
+		g_TEHL2MPFireBullets.Seed = seed;
+		g_TEHL2MPFireBullets.Shots = shots;
+		g_TEHL2MPFireBullets.Spread = spread;
+		g_TEHL2MPFireBullets.SpreadY = spreadY;
+		g_TEHL2MPFireBullets.AmmoID = ammoID;
+		g_TEHL2MPFireBullets.DoTracers = doTracers ? 1 : 0;
+		g_TEHL2MPFireBullets.DoImpacts = doImpacts ? 1 : 0;
+
+		Assert(seed < (1 << NUM_BULLET_SEED_BITS));
+
+		g_TEHL2MPFireBullets.Create(ref filter, 0);
+	}
 }
