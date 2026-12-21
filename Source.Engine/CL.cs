@@ -50,7 +50,7 @@ public partial class CL(IServiceProvider services, Net Net,
 	}
 
 	public static readonly ConVar cl_language = new("cl_language", "english", FCvar.UserInfo, "Language (from HKCU\\Software\\Valve\\Steam\\Language)");
-	static readonly ConVar cl_LocalNetworkBackdoor =new("cl_localnetworkbackdoor", "1", 0, "Enable network optimizations for single player games.");
+	static readonly ConVar cl_LocalNetworkBackdoor = new("cl_localnetworkbackdoor", "1", 0, "Enable network optimizations for single player games.");
 	static readonly ConVar cl_ignorepackets = new("cl_ignorepackets", "0", FCvar.Cheat, "Force client to ignore packets (for debugging).");
 
 	public void CheckClientState() {
@@ -231,12 +231,16 @@ public partial class CL(IServiceProvider services, Net Net,
 		IShaderSystem shaderSystem = Singleton<IShaderSystem>();
 		shaderSystem.QueueAllShaderCombos();
 		int lastShaderPercent = -1;
+		char[] shaderProgress = new char[128], shaderDone = new char[16], shaderTotal = new char[16];
 		shaderSystem.WaitForPendingCompiles((done, total) => {
 			int percent = done * 100 / total;
 			if (percent == lastShaderPercent)
 				return;
 			lastShaderPercent = percent;
-			EngineVGui?.UpdateCustomProgressBar((float)done / total, "Compiling shaders..."); // TODO: LOCALIZE THIS STRING #214
+			done.TryFormat(shaderDone, out int doneLength);
+			total.TryFormat(shaderTotal, out int totalLength);
+			g_Localize.ConstructString(shaderProgress, g_Localize.Find("#SourceNET_CompilingShaders"), shaderDone.AsSpan(0, doneLength), shaderTotal.AsSpan(0, totalLength));
+			EngineVGui?.UpdateCustomProgressBar((float)done / total, ((ReadOnlySpan<char>)shaderProgress).SliceNullTerminatedString());
 		});
 #endif
 

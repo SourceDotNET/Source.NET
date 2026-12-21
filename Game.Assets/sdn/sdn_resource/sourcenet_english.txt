@@ -1,0 +1,8 @@
+"lang"
+{
+	"Language" "English"
+	"Tokens"
+	{
+		"SourceNET_CompilingShaders"	"Compiling shaders... (%s1/%s2)"
+	}
+}
