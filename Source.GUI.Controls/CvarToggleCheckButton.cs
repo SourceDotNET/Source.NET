@@ -22,13 +22,10 @@ public class CvarToggleCheckButton : CheckButton
 	}
 
 	public override void Paint() {
-		if (CvarName == null || CvarName.Length == 0) {
+		if (!Cvar.IsValid()) {
 			base.Paint();
 			return;
 		}
-
-		if (!Cvar.IsValid())
-			return;
 
 		bool value = Cvar.GetBool();
 
@@ -89,12 +86,8 @@ public class CvarToggleCheckButton : CheckButton
 		else
 			StartValue = false;
 
-		ConVarRef var = new(CvarName);
-		if (var.IsValid()) {
-			if (var.GetBool())
-				SetSelected(true);
-			else
-				SetSelected(false);
-		}
+		Cvar = new(CvarName);
+		if (Cvar.IsValid())
+			SetSelected(Cvar.GetBool());
 	}
 }

@@ -90,10 +90,11 @@ public class ImagePanel : Panel
 
 			if (ScaleImage) {
 				Image.GetSize(out int imgWide, out int imgTall);
-				if (ScaleAmount > 0.0f) {
-					imgWide = (int)(imgWide * ScaleAmount);
-					imgTall = (int)(imgTall * ScaleAmount);
-					Image.SetSize(imgWide, imgTall);
+				if (ScaleAmount > 0.0f)
+					Image.SetSize((int)(imgWide * ScaleAmount), (int)(imgTall * ScaleAmount));
+				else {
+					GetSize(out int wide, out int tall);
+					Image.SetSize(wide, tall);
 				}
 
 				Image.Paint();
@@ -111,13 +112,13 @@ public class ImagePanel : Panel
 						Image.Paint();
 						x += imgWide;
 
-						if (!TileVertically)
+						if (!TileHorizontally)
 							break;
 					}
 
 					y += imgTall;
 
-					if (!TileHorizontally)
+					if (!TileVertically)
 						break;
 				}
 

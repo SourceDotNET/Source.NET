@@ -277,7 +277,7 @@ public class LoadingDialog : Frame
 			return false;
 		}
 
-		if (!ShowingVACInfo)
+		if (!ShowingVACInfo && gameuifuncs.IsConnectedToVACSecureServer())
 			SetupControlSettings(false);
 
 		int oldDrawnSegments = Progress.GetDrawnSegmentCount();

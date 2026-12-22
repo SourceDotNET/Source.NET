@@ -101,7 +101,7 @@ class SectionedListPanelHeader : Label
 				image.GetContentSize(out int wide, out int tall);
 				contentWide = wide;
 
-				if ((columnFlags & SectionedListPanel.ColumnRight) != 0) {
+				if ((columnFlags & SectionedListPanel.ColumnRight) == 0) {
 					for (int j = i + 1; j < colCount; j++) {
 						int iwide = 0;
 						if (GetImageAtIndex(j) != null)
@@ -212,7 +212,7 @@ public class ItemButton : Label
 					}
 				}
 
-				for (int i = colCount; i < GetImageCount(); i++)
+				for (int i = GetImageCount(); i < colCount; i++)
 					AddImage(null, 0);
 			}
 
@@ -250,7 +250,7 @@ public class ItemButton : Label
 						IPanel? focus = Input.GetFocus();
 						if (!OverrideColors) {
 							if (IsSelected() && !ListPanel.IsInEditMode()) {
-								if (HasFocus() || (focus != null && HasParent(focus)))
+								if (HasFocus() || (focus != null && focus.HasParent(GetParent()!)))
 									textImage.SetColor(ArmedFgColor2);
 								else
 									textImage.SetColor(OutOfFocusSelectedTextColor);
@@ -261,7 +261,7 @@ public class ItemButton : Label
 								textImage.SetColor(FgColor2);
 						}
 						else {
-							if (IsSelected() && (HasFocus() || (focus != null && HasParent(focus))))
+							if (IsSelected() && (HasFocus() || (focus != null && focus.HasParent(GetParent()!))))
 								textImage.SetColor(ArmedFgColor2);
 							else {
 								Color? clrOverride = ListPanel.GetColorOverrideForCell(SectionID, ID, i);
@@ -331,7 +331,7 @@ public class ItemButton : Label
 
 		if (IsSelected() && !ListPanel.IsInEditMode()) {
 			IPanel? focus = Input.GetFocus();
-			if (HasFocus() || (focus != null && HasParent(focus)))
+			if (HasFocus() || (focus != null && focus.HasParent(GetParent()!)))
 				Surface.DrawSetColor(ArmedBgColor);
 			else
 				Surface.DrawSetColor(SelectionBG2Color);
@@ -729,7 +729,7 @@ public class SectionedListPanel : Panel
 	public override void ApplySchemeSettings(IScheme scheme) {
 		base.ApplySchemeSettings(scheme);
 
-		SetFgColor(GetSchemeColor("SectionedListPanel.BgColor", scheme));
+		SetBgColor(GetSchemeColor("SectionedListPanel.BgColor", GetBgColor(), scheme));
 		SetBorder(scheme.GetBorder("ButtonDepressedBorder"));
 
 		foreach (ItemButton item in Items)
@@ -850,6 +850,7 @@ public class SectionedListPanel : Panel
 		Items[itemID].SetData(data);
 		Items[itemID].InvalidateLayout();
 		SortNeeded = true;
+		InvalidateLayout();
 
 		return true;
 	}
@@ -943,6 +944,7 @@ public class SectionedListPanel : Panel
 		Section section = Sections[sectionID];
 		section.MinimumHeight = minimumHeight;
 		Sections[sectionID] = section;
+		InvalidateLayout();
 	}
 
 	public void RemoveItem(int itemID) {
@@ -1346,7 +1348,7 @@ public class SectionedListPanel : Panel
 
 	public override void OnSetFocus() {
 		if (SelectedItem != null)
-			SelectedItem.OnSetFocus();
+			SelectedItem.RequestFocus();
 		else
 			base.OnSetFocus();
 	}
@@ -1384,6 +1386,7 @@ public class SectionedListPanel : Panel
 		}
 		else {
 			Items.Add(new ItemButton(this, itemID));
+			Items[itemID].MakeReadyForUse();
 			Items[itemID].SetShowColumns(ShowColumns);
 		}
 

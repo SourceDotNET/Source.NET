@@ -140,7 +140,7 @@ class TextTooltip : BaseTooltip
 
 		TooltipWindowCount++;
 
-		TooltipWindow.MakePopup();
+		TooltipWindow.MakePopup(false, true);
 		TooltipWindow.SetKeyboardInputEnabled(false);
 		TooltipWindow.SetMouseInputEnabled(false);
 

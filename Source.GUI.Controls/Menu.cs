@@ -96,7 +96,7 @@ public class Menu : Panel
 		if (Scroller!.IsVisible()) {
 			GetSize(out int wide, out int tall);
 			Surface.DrawSetColor(BorderDark);
-			Surface.DrawFilledRect(wide - Scroller!.GetWide(), -1, wide - Scroller!.GetWide(), tall);
+			Surface.DrawFilledRect(wide - Scroller!.GetWide(), -1, wide - Scroller!.GetWide() + 1, tall);
 		}
 	}
 
@@ -741,7 +741,7 @@ public class Menu : Panel
 			rx = 0; ry = 0;
 			relative.ParentLocalToScreen(ref rx, ref ry);
 			rx -= 1;
-			ry = rh + additionalYOffset;
+			ry += rh + additionalYOffset;
 			rw = rh = 0;
 		}
 		else {
@@ -781,9 +781,9 @@ public class Menu : Panel
 				bottomOfReference = ry + rh + 1;
 				y = bottomOfReference;
 				if (bottomOfReference + menuTall >= workTall) {
-					if (menuTall > ry) {
+					if (menuTall >= ry) {
 						y = workTall - menuTall;
-						x = rx = rw;
+						x = rx + rw;
 						if (x + menuWide > workWide)
 							x = rx - menuWide;
 					}
@@ -862,12 +862,12 @@ public class Menu : Panel
 	}
 
 	public override void OnKillFocus(Panel? newPanel) {
-		if (newPanel == null || !newPanel.HasParent(this)) {
-			if (!IsKeyboardInputEnabled() && newPanel == null)
+		if (Input.GetFocus() == null || !Input.GetFocus()!.HasParent(this)) {
+			if (!IsKeyboardInputEnabled() && Input.GetFocus() == null)
 				return;
 
 			MenuItem item = GetParentMenuItem()!;
-			if (item != null && newPanel == item.GetParent()) {
+			if (item != null && Input.GetFocus() == item.GetParent()) {
 				if (InputMode == MenuMode.MOUSE) {
 					MoveToFront();
 					return;
@@ -980,7 +980,7 @@ public class Menu : Panel
 	}
 
 	public KeyValues? GetItemUserData(int itemID) {
-		if (MenuItems[itemID] != null) {
+		if (MenuItems.IsValidIndex(itemID)) {
 			MenuItem menuItem = MenuItems[itemID];
 			if (menuItem != null && menuItem.IsEnabled())
 				return menuItem.GetUserData();
@@ -990,7 +990,7 @@ public class Menu : Panel
 	}
 
 	public void GetItemText(int itemID, Span<char> text) {
-		if (MenuItems[itemID] != null) {
+		if (MenuItems.IsValidIndex(itemID)) {
 			MenuItem menuItem = MenuItems[itemID];
 			if (menuItem != null) {
 				menuItem.GetText(text);
@@ -1013,7 +1013,7 @@ public class Menu : Panel
 	}
 
 	public void SilentActivateItem(int itemID) {
-		if (MenuItems[itemID] != null) {
+		if (MenuItems.IsValidIndex(itemID)) {
 			MenuItem menuItem = MenuItems[itemID];
 
 			if (menuItem != null && menuItem.IsEnabled())
@@ -1022,7 +1022,7 @@ public class Menu : Panel
 	}
 
 	public void ActivateItemByRow(int row) {
-		if (SortedItems[row] != -1)
+		if (SortedItems.IsValidIndex(row))
 			ActivateItem(SortedItems[row]);
 	}
 
@@ -1134,13 +1134,13 @@ public class Menu : Panel
 
 	public void SetItemEnabled(ReadOnlySpan<char> itemName, bool state) {
 		foreach (var menuItem in MenuItems) {
-			if (string.Equals(new(itemName), new(menuItem.GetName()), StringComparison.Ordinal))
+			if (stricmp(itemName, menuItem.GetName()) == 0)
 				menuItem.SetEnabled(state);
 		}
 	}
 
 	public void SetItemEnabled(int itemID, bool state) {
-		if (MenuItems[itemID] == null)
+		if (!MenuItems.IsValidIndex(itemID))
 			return;
 
 		MenuItems[itemID].SetEnabled(state);
@@ -1148,7 +1148,7 @@ public class Menu : Panel
 
 	public void SetItemVisible(ReadOnlySpan<char> itemName, bool state) {
 		foreach (var menuItem in MenuItems) {
-			if (string.Equals(new(itemName), new(menuItem.GetName()), StringComparison.Ordinal)) {
+			if (stricmp(itemName, menuItem.GetName()) == 0) {
 				menuItem.SetVisible(state);
 				InvalidateLayout();
 			}
@@ -1156,7 +1156,7 @@ public class Menu : Panel
 	}
 
 	public void SetItemVisible(int itemID, bool state) {
-		if (MenuItems[itemID] == null)
+		if (!MenuItems.IsValidIndex(itemID))
 			return;
 
 		MenuItems[itemID].SetVisible(state);
@@ -1348,7 +1348,7 @@ public class Menu : Panel
 	}
 
 	public void SetCurrentKeyBinding(int itemID, ReadOnlySpan<char> hotkey) {
-		if (MenuItems[itemID] != null)
+		if (MenuItems.IsValidIndex(itemID))
 			MenuItems[itemID].SetCurrentKeyBinding(hotkey);
 	}
 
@@ -1359,7 +1359,7 @@ public class Menu : Panel
 		if (menu == null || parent == null)
 			return;
 
-		menu.SetVisible(true);
+		menu.SetVisible(false);
 		menu.SetParent(parent);
 		menu.AddActionSignalTarget(parent);
 

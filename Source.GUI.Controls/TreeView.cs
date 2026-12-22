@@ -102,7 +102,7 @@ class TreeNodeText : TextEntry
 		else
 			WaitingForRelease = false;
 
-		CallParentFunction(new("MouseReleased", "code", code.ToString()));
+		CallParentFunction(new("MouseReleased", "code", (int)code));
 	}
 
 	public override void OnCursorMoved(int x, int y) => CallParentFunction(new("OnCursorMoved", "x", x, "y", y));
@@ -1441,7 +1441,7 @@ public class TreeView : Panel
 		SubPanel.SetBgColor(color);
 	}
 
-	[UiMessage("SliderMoved")]
+	[UiMessage("ScrollBarSliderMoved")]
 	private void OnSliderMoved(int position) {
 		InvalidateLayout();
 		Repaint();

@@ -604,9 +604,9 @@ public class Panel : IPanel
 				}
 			}
 
-			float flWide = float.TryParse(str, out float __r) ? __r : 0;
+			float flWide = strtof(str, out _);
 			if (0 == (buildFlags & BuildModeFlags.SaveWideProportionalTall))
-				wide = int.TryParse(str, out int __r2) ? __r2 : 0;
+				wide = atoi(str);
 
 
 			if (0 != (buildFlags & BuildModeFlags.SaveWideProportionalTall)) {
@@ -664,9 +664,9 @@ public class Panel : IPanel
 				}
 			}
 
-			float flTall = float.TryParse(str, out float __r) ? __r : 0;
+			float flTall = strtof(str, out _);
 			if (0 == (buildFlags & BuildModeFlags.SaveTallProportionalWide))
-				tall = int.TryParse(str, out int __r2) ? __r2 : 0;
+				tall = atoi(str);
 
 			if (0 != (buildFlags & BuildModeFlags.SaveTallProportionalWide)) {
 				tall = SchemeManager.GetProportionalScaledValueEx(panel.GetScheme()!, tall);
@@ -709,17 +709,17 @@ public class Panel : IPanel
 				input = input[1..];
 			}
 
-			if (input[0] == 's' || input[0] == 'S') {
+			if (!input.IsEmpty && (input[0] == 's' || input[0] == 'S')) {
 				flags |= flagProportionalSelf;
 				input = input[1..];
 			}
-			else if (input[0] == 'p' || input[0] == 'P') {
+			else if (!input.IsEmpty && (input[0] == 'p' || input[0] == 'P')) {
 				flags |= flagProportionalParent;
 				input = input[1..];
 			}
 
-			int newPos = int.TryParse(input, out int __r1) ? __r1 : 0;
-			float flPos = float.TryParse(input, out float __r2) ? __r2 : 0;
+			int newPos = atoi(input);
+			float flPos = strtof(input, out _);
 
 			float flProportion = 1;
 			if (panel.IsProportional()) {
@@ -754,7 +754,7 @@ public class Panel : IPanel
 					break;
 			}
 
-			if (input[0] == '-' || input[0] == '+')
+			if (!input.IsEmpty && (input[0] == '-' || input[0] == '+'))
 				input = input[1..];
 
 			while (input.Length > 0 && (char.IsDigit(input[0]) || input[0] == '.'))
@@ -929,7 +929,7 @@ public class Panel : IPanel
 
 		ReadOnlySpan<char> pKeyboardInputEnabled = resourceData.GetString("keyboardinputenabled", null);
 		if (!pKeyboardInputEnabled.IsEmpty && pKeyboardInputEnabled.Length > 0) {
-			SetKeyboardInputEnabled(int.TryParse(pKeyboardInputEnabled, out int _r) && _r != 0);
+			SetKeyboardInputEnabled(atoi(pKeyboardInputEnabled) != 0);
 		}
 
 		OnChildSettingsApplied(resourceData, this);
@@ -1115,7 +1115,7 @@ public class Panel : IPanel
 		}
 #endif
 
-		Flags |= PanelFlags.NeedsLayout;
+		Flags |= PanelFlags.NeedsSchemeUpdate;
 
 		InvalidateLayout();
 	}
@@ -2308,6 +2308,24 @@ public class Panel : IPanel
 			PanelName = new(panelName);
 	}
 
+	public void SetVParent(IPanel? newParent) {
+		var oldParent = Parent;
+
+		if (Parent != null) {
+			Parent?.Children.Remove(this);
+			Parent = null;
+			OnParentChanged(oldParent, null);
+		}
+
+		if (newParent != null) {
+			Parent = (Panel)newParent!;
+			Parent.Children.Add(this);
+			SetZPos(ZPos);
+			Parent.OnChildAdded(this);
+			OnParentChanged(oldParent, Parent);
+		}
+	}
+
 	public virtual void SetParent(IPanel? newParent) {
 #if GMOD_DLL
 		if (newParent != null && IsMarkedForDeletion())
@@ -2322,20 +2340,7 @@ public class Panel : IPanel
 			return;
 
 		var oldParent = Parent;
-
-		if (Parent != null) {
-			Parent?.Children.Remove(this);
-			Parent = null;
-			OnParentChanged(Parent, null);
-		}
-
-		if (newParent != null) {
-			Parent = (Panel)newParent!;
-			Parent.Children.Add(this);
-			SetZPos(ZPos);
-			Parent.OnChildAdded(this);
-			OnParentChanged(oldParent, Parent);
-		}
+		SetVParent(newParent);
 
 		var parent = GetParent();
 		if (parent != null && !IsPopup()) {
@@ -2763,11 +2768,8 @@ public class Panel : IPanel
 		}
 	}
 
-	bool AutoDelete;
-	public virtual void SetAutoDelete(bool state) {
-		AutoDelete = state;
-	}
-	public bool IsAutoDeleteSet() => AutoDelete;
+	public virtual void SetAutoDelete(bool state) => Flags = state ? Flags | PanelFlags.AutoDeleteEnabled : Flags & ~PanelFlags.AutoDeleteEnabled;
+	public bool IsAutoDeleteSet() => (Flags & PanelFlags.AutoDeleteEnabled) != 0;
 
 	bool HandleValid = true;
 	public bool IsHandleValid() => HandleValid;
@@ -3475,7 +3477,7 @@ class FloatProperty : IPanelAnimationPropertyConverter
 	}
 
 	public void InitFromDefault(Panel panel, ref PanelAnimationMapEntry entry) {
-		entry.Set(panel, float.TryParse(entry.DefaultValue, out float r) ? r : 0);
+		entry.Set(panel, strtof(entry.DefaultValue, out _));
 	}
 }
 class IntProperty : IPanelAnimationPropertyConverter
@@ -3483,7 +3485,7 @@ class IntProperty : IPanelAnimationPropertyConverter
 	public void GetData(Panel panel, KeyValues kv, ref PanelAnimationMapEntry entry) {
 		object? data = entry.Get(panel);
 		if (data == null) return;
-		kv.SetFloat(entry.ScriptName, (int)data);
+		kv.SetInt(entry.ScriptName, (int)data);
 	}
 
 	public void SetData(Panel panel, KeyValues kv, ref PanelAnimationMapEntry entry) {
@@ -3491,7 +3493,7 @@ class IntProperty : IPanelAnimationPropertyConverter
 	}
 
 	public void InitFromDefault(Panel panel, ref PanelAnimationMapEntry entry) {
-		entry.Set(panel, int.TryParse(entry.DefaultValue, out int r) ? r : 0);
+		entry.Set(panel, atoi(entry.DefaultValue));
 	}
 }
 class ColorProperty : IPanelAnimationPropertyConverter
@@ -3534,7 +3536,7 @@ class FontProperty : IPanelAnimationPropertyConverter
 	}
 
 	public void SetData(Panel panel, KeyValues kv, ref PanelAnimationMapEntry entry) {
-		entry.Set(panel, panel.GetScheme()?.GetFont(kv.GetString(entry.ScriptName))!);
+		entry.Set(panel, panel.GetScheme()?.GetFont(kv.GetString(entry.ScriptName), panel.IsProportional())!);
 	}
 
 	public void InitFromDefault(Panel panel, ref PanelAnimationMapEntry entry) {
@@ -3559,7 +3561,7 @@ class ProportionalFloatProperty : IPanelAnimationPropertyConverter
 	}
 
 	public void InitFromDefault(Panel panel, ref PanelAnimationMapEntry entry) {
-		float.TryParse(entry.DefaultValue, out float f);
+		float f = strtof(entry.DefaultValue, out _);
 		f = panel.GetScheme()?.GetProportionalScaledValueEx((int)f) ?? f;
 		entry.Set(panel, f);
 	}
@@ -3579,7 +3581,7 @@ class ProportialIntProperty : IPanelAnimationPropertyConverter
 	}
 
 	public void InitFromDefault(Panel panel, ref PanelAnimationMapEntry entry) {
-		_ = int.TryParse(entry.DefaultValue, out int i);
+		int i = atoi(entry.DefaultValue);
 		i = panel.GetScheme()?.GetProportionalScaledValueEx(i) ?? i;
 		entry.Set(panel, i);
 	}

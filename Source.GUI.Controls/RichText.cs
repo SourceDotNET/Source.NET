@@ -848,7 +848,7 @@ public class RichText : Panel
 		}
 		EditMenu.SetVisible(true);
 		EditMenu.RequestFocus();
-		EditMenu.InvalidateLayout();
+		EditMenu.InvalidateLayout(true);
 		EditMenu.GetSize(out int menuWide, out int menuTall);
 
 		Surface.GetScreenSize(out int wide, out int tall);

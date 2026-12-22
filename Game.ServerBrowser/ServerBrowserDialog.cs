@@ -94,9 +94,7 @@ class ServerBrowserDialog : Frame
 		SetVisible(false);
 	}
 
-	public gameserveritem_t GetServer(uint serverID) {
-		throw new NotImplementedException();
-	}
+	public gameserveritem_t GetServer(uint serverID) => GameList.GetServer(serverID);
 
 	public void Open() {
 		base.Activate();

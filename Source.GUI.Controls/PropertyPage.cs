@@ -37,7 +37,7 @@ public class PropertyPage : EditablePanel
 	}
 
 	public override void SetVisible(bool state) {
-		if (IsVisible() && state)
+		if (IsVisible() && !state)
 			if (GetFocusNavGroup().GetCurrentDefaultButton() != null)
 				GetFocusNavGroup().SetCurrentDefaultButton(null);
 

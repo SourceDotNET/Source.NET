@@ -78,9 +78,9 @@ public class ComboBox : TextEntry
 	}
 	// FIXME #37
 	public override void Dispose() {
-		base.Dispose();
 		DropDown?.DeletePanel();
 		Button?.DeletePanel();
+		base.Dispose();
 	}
 	public void SetNumberOfEditLines(int numLines) => DropDown.SetNumberOfVisibleItems(numLines);
 
@@ -199,7 +199,7 @@ public class ComboBox : TextEntry
 
 		ReadOnlySpan<char> border = resourceData.GetString("border_override", "");
 		if (border.Length > 0)
-			border.CopyTo(BorderOverride);
+			strcpy(BorderOverride, border);
 
 		KeyValues KVButton = resourceData.FindKey("Button")!;
 		if (KVButton != null && Button != null)
@@ -331,7 +331,7 @@ public class ComboBox : TextEntry
 		}
 
 		if (itemToSelect >= 0)
-			DropDown.SetCurrentlyHighlightedItem(itemToSelect);
+			DropDown.SetCurrentlyHighlightedItem(DropDown.GetMenuID(itemToSelect));
 
 		DoMenuLayout();
 		MoveToFront();
@@ -355,7 +355,7 @@ public class ComboBox : TextEntry
 	}
 
 	public override void OnCursorExited() {
-		if (DropDown.IsVisible()) {
+		if (!DropDown.IsVisible()) {
 			Button.SetArmed(false);
 			base.OnCursorExited();
 		}

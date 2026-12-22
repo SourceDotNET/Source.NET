@@ -26,7 +26,7 @@ class RadioImage : TextImage
 		DrawSetTextFont(GetFont());
 
 		if (RadioButton.IsEnabled())
-			DrawSetTextColor(CheckColor);
+			DrawSetTextColor(BgColor);
 		else
 			DrawSetTextColor(RadioButton.GetBgColor());
 		DrawPrintChar(0, 1, 'n');
@@ -214,7 +214,7 @@ public class RadioButton : ToggleButton
 		Panel? pr = GetParent();
 		if (pr != null) {
 			for (int i = 0; i < pr.GetChildCount(); i++) {
-				RadioButton? child = (RadioButton)pr.GetChild(i);
+				RadioButton? child = pr.GetChild(i) as RadioButton;
 				if (child != null && child.GetRadioTabPosition() == OldTabPosition) {
 					if (child.GetSubTabPosition() == SubTabPosition + direction) {
 						bestRadio = child;

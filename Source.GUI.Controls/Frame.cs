@@ -602,7 +602,7 @@ public class Frame : EditablePanel
 		MaximizeButton = new FrameButton(this, "frame_maximize", "1");
 		SetMaximizeButtonVisible(false);
 
-		Span<char> str = [(char)0x30, '\0'];
+		Span<char> str = [(char)0x6F, '\0'];
 		MinimizeToSysTrayButton = new FrameButton(this, "frame_mintosystray", str);
 		MinimizeToSysTrayButton.SetCommand("MinimizeToSysTray");
 		SetMinimizeToSysTrayButtonVisible(false);
@@ -730,7 +730,7 @@ public class Frame : EditablePanel
 	const int CAPTION_TITLE_BORDER_SMALL = 0;
 
 	const int DRAGGER_SIZE = 5;
-	const int CORNER_SIZE = 5;
+	const int CORNER_SIZE = 8;
 	const int BOTTOM_RIGHT_SIZE = 18;
 	const int CAPTION_HEIGHT = 23;
 	public int GetDraggerSize() => SmallCaption ? 3 : DRAGGER_SIZE;
@@ -780,7 +780,7 @@ public class Frame : EditablePanel
 		if (IsProportional()) {
 			Surface.GetScreenSize(out _, out int screenH);
 			Surface.GetProportionalBase(out _, out int proH);
-			scale = screenH / proH;
+			scale = (float)screenH / proH;
 		}
 
 		int offset_start = (int)(20 * scale);
@@ -1216,6 +1216,7 @@ public class Frame : EditablePanel
 	[UiMessage("CloseFrameButtonPressed")]
 	private void OnCloseFrameButtonPressed() => DoCommand("Close");
 	[UiMessage("Minimize")]
+	[UiCommand("Minimize")]
 	private void OnMinimize() => Surface.SetMinimized(this, true);
 
 	static readonly KeyValues KV_FlashWindow = new("FlashWindow");

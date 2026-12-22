@@ -881,14 +881,14 @@ public class EngineVGui(
 			panel.SetVisible(false);
 
 			IPanel? saveParent = staticClientDLLPanel.GetParent();
-			staticClientDLLPanel.SetParent(null);
+			staticClientDLLPanel.SetVParent(null);
 			matSystemSurface.PaintTraverseEx(staticClientDLLPanel, true);
-			staticClientDLLPanel.SetParent(saveParent);
+			staticClientDLLPanel.SetVParent(saveParent);
 
 			IPanel? saveToolParent = staticClientDLLToolsPanel.GetParent();
-			staticClientDLLToolsPanel.SetParent(null);
+			staticClientDLLToolsPanel.SetVParent(null);
 			matSystemSurface.PaintTraverseEx(staticClientDLLToolsPanel, true);
-			staticClientDLLToolsPanel.SetParent(saveParent);
+			staticClientDLLToolsPanel.SetVParent(saveToolParent);
 
 			panel.SetVisible(saveVisible);
 

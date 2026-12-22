@@ -211,7 +211,7 @@ public class EditablePanel : Panel
 		if (!sender.IsPopup())
 			defaultPanel = NavGroup.SetCurrentFocus(sender, defaultPanel);
 
-		base.OnRequestFocus(sender, defaultPanel);
+		base.OnRequestFocus(this, defaultPanel);
 	}
 
 	public override bool RequestFocusNext(IPanel? existingPanel = null) {
@@ -258,7 +258,7 @@ public class EditablePanel : Panel
 	public void SetControlInt(ReadOnlySpan<char> controlName, int value) {
 		Panel? control = FindChildByName(controlName, false);
 		if (control != null)
-			PostMessage(control, new KeyValues("SetInt", "value", value));
+			PostMessage(control, new KeyValues("SetState", "state", value));
 	}
 
 	public int GetControlInt(ReadOnlySpan<char> controlName, int defaultState) {
@@ -277,13 +277,12 @@ public class EditablePanel : Panel
 		if (control != null) {
 			KeyValues data = new("GetText");
 			if (control.RequestInfo(data)) {
-				ReadOnlySpan<char> text = data.GetString("text");
-				text.CopyTo(buf);
+				strcpy(buf, data.GetString("text", defaultStr));
 				return;
 			}
 		}
 
-		defaultStr.CopyTo(buf);
+		strcpy(buf, defaultStr);
 	}
 
 	public void SetDialogVariable(ReadOnlySpan<char> varName, ReadOnlySpan<char> value) {

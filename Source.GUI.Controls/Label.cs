@@ -61,8 +61,15 @@ public class Label : Panel
 	}
 
 	public override void PerformLayout() {
-		GetSize(out int wide, out _);
+		GetSize(out int wide, out int tall);
 		wide -= TextInsetX;
+
+#if GMOD_DLL
+		if (Wrap) {
+			TextImage!.SetSize(wide, tall);
+			TextImage!.RecalculateNewLinePositions();
+		}
+#endif
 
 		int twide, ttall;
 		if (Images.Count == 1 && TextImageIndex == 0) {
@@ -157,8 +164,12 @@ public class Label : Panel
 	public virtual Color GetDisabledFgColor2() => DisabledFgColor2;
 	public virtual void SetDisabledFgColor1(in Color c) => DisabledFgColor1 = c;
 	public virtual void SetDisabledFgColor2(in Color c) => DisabledFgColor2 = c;
-	ColorState ColorState;
-	public virtual void SetTextColorState(ColorState state) => ColorState = state;
+	public virtual void SetTextColorState(ColorState state) {
+		if (TextColorState != state) {
+			TextColorState = state;
+			InvalidateLayout();
+		}
+	}
 	struct ImageInfo
 	{
 		public IImage? Image;
@@ -297,8 +308,8 @@ public class Label : Panel
 		base.ApplySettings(resourceData);
 
 		ReadOnlySpan<char> labelText = resourceData.GetString("labelText", null);
-		if (!labelText.IsEmpty && labelText.Length > 0) {
-			if (labelText[0] == '%' && labelText[labelText.Length - 1] == '%') {
+		if (resourceData.FindKey("labelText") != null) {
+			if (labelText.Length > 0 && labelText[0] == '%' && labelText[labelText.Length - 1] == '%') {
 				// TODO: What is this exactly
 			}
 			else

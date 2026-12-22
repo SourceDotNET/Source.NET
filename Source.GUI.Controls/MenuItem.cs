@@ -290,7 +290,7 @@ public class MenuItem : Button
 			Span<char> curtext = stackalloc char[256];
 			CurrentKeyBinding.GetText(curtext);
 
-			if (keyName.Equals(curtext, StringComparison.Ordinal))
+			if (strcmp(curtext, keyName) == 0)
 				return;
 
 			CurrentKeyBinding.SetText(keyName);

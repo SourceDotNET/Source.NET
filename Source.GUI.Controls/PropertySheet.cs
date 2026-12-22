@@ -139,7 +139,7 @@ class PageTab : Button
 		base.ApplySchemeSettings(scheme);
 
 		TextColor = GetSchemeColor("PropertySheet.SelectedTextColor", GetFgColor(), scheme);
-		DimTextColor = GetSchemeColor("PropertySheet.TextColor", new(128, 128, 128, 255), scheme);
+		DimTextColor = GetSchemeColor("PropertySheet.TextColor", GetFgColor(), scheme);
 		ActiveBorder = scheme.GetBorder("TabActiveBorder")!;
 		NormalBorder = scheme.GetBorder("TabBorder")!;
 
@@ -282,8 +282,8 @@ public class PropertySheet : EditablePanel
 	bool ContextButton;
 	bool KBNavigationEnabled;
 	[PanelAnimationVarAliasType("yoffset", "0", "proportional_int")] protected int PageYOffset;
-	[PanelAnimationVarAliasType("tabxindent", "0", "int")] protected int TabXIndent;
-	[PanelAnimationVarAliasType("tabxdelta", "0", "int")] protected int TabXDelta;
+	[PanelAnimationVarAliasType("tabxindent", "0", "proportional_int")] protected int TabXIndent;
+	[PanelAnimationVarAliasType("tabxdelta", "0", "proportional_int")] protected int TabXDelta;
 	[PanelAnimationVarAliasType("tabxfittotext", "1", "bool")] protected bool TabFitText;
 	[PanelAnimationVarAliasType("tabheight", "28", "int")] protected int SpecifiedTabHeight;
 	[PanelAnimationVarAliasType("tabheight_small", "14", "int")] protected int SpecifiedTabHeightSmall;
@@ -346,7 +346,7 @@ public class PropertySheet : EditablePanel
 
 	public void SetSmallTabs(bool state) {
 		SmallTabs = state;
-		TabFont = GetScheme()!.GetFont(SmallTabs ? "DefaultVerySmall" : "DefaultSmall")!;
+		TabFont = GetScheme()!.GetFont(SmallTabs ? "DefaultVerySmall" : "Default")!;
 		for (int i = 0; i < PageTabs.Count; i++)
 			PageTabs[i].SetFont(TabFont);
 	}
@@ -390,7 +390,7 @@ public class PropertySheet : EditablePanel
 
 		Page info;
 		info.page = page;
-		info.ContextMenu = hasContextMenu;
+		info.ContextMenu = ContextButton && hasContextMenu;
 
 		Pages.Add(info);
 
@@ -530,8 +530,8 @@ public class PropertySheet : EditablePanel
 			Border = scheme.GetBorder("RaisedBorder")!;
 
 		SetBorder(Border);
-		PageTransitionEffectTime = float.Parse(scheme.GetResourceString("PropertySheet.TransitionEffectTime"));
-		TabFont = scheme.GetFont(SmallTabs ? "DefaultVerySmall" : "DefaultSmall")!;
+		PageTransitionEffectTime = strtof(scheme.GetResourceString("PropertySheet.TransitionEffectTime"), out _);
+		TabFont = scheme.GetFont(SmallTabs ? "DefaultVerySmall" : "Default")!;
 
 		if (TabKV != null)
 			for (int i = 0; i < PageTabs.Count; i++)
@@ -556,14 +556,14 @@ public class PropertySheet : EditablePanel
 				TabKV = null;
 
 			TabKV = new KeyValues("tabkv");
-			TabKV.CopySubkeys(pTabKV);
+			pTabKV.CopySubkeys(TabKV);
 		}
 
 		KeyValues TabWidthKV = resourceData.FindKey("tabwidth")!;
 		if (TabWidthKV != null) {
 			TabWidth = SchemeManager.GetProportionalScaledValueEx(GetScheme()!, TabWidthKV.GetInt());
 			for (int i = 0; i < PageTabs.Count; i++)
-				PageTabs[i].SetWide(TabWidth);
+				PageTabs[i].SetTabWidth(TabWidth);
 		}
 
 		KeyValues TransitionKV = resourceData.FindKey("transition_time")!;
@@ -676,7 +676,7 @@ public class PropertySheet : EditablePanel
 			if (ShowTabs) {
 				tmp.Clear();
 				PageTabs[i].GetText(tmp);
-				if (new string(tmp).Equals(title, StringComparison.OrdinalIgnoreCase))
+				if (strnicmp(title, tmp, (int)strlen(tmp)) == 0)
 					PageTabs[i].SetEnabled(state);
 			}
 			else {
@@ -700,7 +700,7 @@ public class PropertySheet : EditablePanel
 		if (location == -1)
 			return;
 
-		PreviouslyActivePage = ActivePage;
+		PreviouslyActivePage = null;
 		ActiveTab = null;
 
 		if (ShowTabs)
@@ -748,8 +748,8 @@ public class PropertySheet : EditablePanel
 			return;
 		}
 
-		for (int i = 0; i < PageTabs.Count; i++)
-			PageTabs[i].SetVisible(false);
+		for (int i = 0; i < Pages.Count; i++)
+			Pages[i].page.SetVisible(false);
 
 		PreviouslyActivePage = ActivePage;
 		if (ActivePage != null) {
@@ -801,8 +801,8 @@ public class PropertySheet : EditablePanel
 		VGui.PostMessage(ActivePage, new KeyValues("PageShow"), this);
 
 		KeyValues msg2 = new("PageTabActivated");
-		msg2.SetPtr("panel", ActivePage);
-		VGui.PostMessage(ActivePage, msg2, ActivePage);
+		msg2.SetPtr("panel", ActiveTab);
+		VGui.PostMessage(ActivePage, msg2, ActiveTab);
 
 		PostActionSignal(new KeyValues("PageChanged"));
 
@@ -830,9 +830,10 @@ public class PropertySheet : EditablePanel
 		bool alt = Input.IsKeyDown(ButtonCode.KeyLAlt) || Input.IsKeyDown(ButtonCode.KeyRAlt);
 
 		if (ctrl && shift && alt && code == ButtonCode.KeyB) {
-			EditablePanel? panel = (EditablePanel)GetActivePage()!;
-			if (panel != null)
+			if (GetActivePage() is EditablePanel panel) {
 				panel.ActivateBuildMode();
+				return;
+			}
 		}
 
 		if (IsKBNavigationEnabled()) {
@@ -859,7 +860,7 @@ public class PropertySheet : EditablePanel
 			for (int i = 0; i < PageTabs.Count; i++) {
 				tabText.Clear();
 				PageTabs[i].GetText(tabText);
-				if (MemoryExtensions.Equals(tabText, text, StringComparison.OrdinalIgnoreCase))
+				if (stricmp(text, tabText) == 0)
 					ChangeActiveTab(i);
 			}
 		}

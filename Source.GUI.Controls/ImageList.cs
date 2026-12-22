@@ -25,7 +25,7 @@ class BlankImage : Image
 
 public class ImageList(bool deleteImagesWhenDone)
 {
-	List<IImage?> Images = [];
+	List<IImage?> Images = [new BlankImage()];
 	bool DeleteImagesWhenDone = deleteImagesWhenDone;
 
 	// FIXME #37

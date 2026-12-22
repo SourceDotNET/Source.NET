@@ -28,11 +28,11 @@ public class PanelListPanel : EditablePanel
 	public PanelListPanel(Panel? parent, ReadOnlySpan<char> name) : base(parent, name) {
 		SetBounds(0, 0, 100, 100);
 
-		Vbar = new(this, "PanellistPanelVScroll", true);
+		Vbar = new(this, "PanelListPanelVScroll", true);
 		Vbar.SetVisible(false);
 		Vbar.AddActionSignalTarget(this);
 
-		PanelEmbedded = new EditablePanel(this, "PanellistPanelEmbedded");
+		PanelEmbedded = new EditablePanel(this, "PanelListEmbedded");
 		PanelEmbedded.SetBounds(0, 0, 20, 20);
 		PanelEmbedded.SetPaintBackgroundEnabled(false);
 		PanelEmbedded.SetPaintBorderEnabled(false);
@@ -243,7 +243,7 @@ public class PanelListPanel : EditablePanel
 	public override void ApplySchemeSettings(IScheme scheme) {
 		base.ApplySchemeSettings(scheme);
 		SetBorder(scheme.GetBorder("ButtonDepressedBorder"));
-		SetBgColor(GetSchemeColor("lISTpANEL.BgColor", GetBgColor(), scheme));
+		SetBgColor(GetSchemeColor("ListPanel.BgColor", GetBgColor(), scheme));
 	}
 
 	[UiMessage("ScrollBarSliderMoved")]

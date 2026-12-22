@@ -562,6 +562,7 @@ public class TextEntry : Panel
 		if (!MouseSelection)
 			return;
 
+		Input.GetCursorPos(out x, out y);
 		ScreenToLocal(ref x, ref y);
 		CursorPos = PixelToCursorSpace(x, y);
 
@@ -1417,19 +1418,17 @@ public class TextEntry : Panel
 				hasWord = false;
 
 			charWidth = getCharWidth(font, ch);
-			if (char.IsControl(ch))
+			if (!char.IsControl(ch))
 				justStartedNewLine = false;
 
-			if ((x + charWidth) > wide || ch == '\r' || ch == '\n') {
+			if ((x + charWidth) >= wide || ch == '\r' || ch == '\n') {
 				AddAnotherLine(ref x, ref y);
 
 				justStartedNewLine = true;
 				hasWord = false;
 
-				if (ch == '\r' || ch == '\n')
+				if (ch == '\r' || ch == '\n' || wordStartedOnNewLine || char.IsWhiteSpace(ch))
 					LineBreaks.Add(i);
-				else if (wordStartedOnNewLine)
-					LineBreaks.Add(wordStartIndex);
 				else {
 					LineBreaks.Add(wordStartIndex);
 					i = wordStartIndex;
@@ -2071,7 +2070,7 @@ public class TextEntry : Panel
 		Editable = state;
 	}
 
-	public bool IsEditable() => Editable;
+	public bool IsEditable() => Editable && IsEnabled();
 	public void SetMaximumCharCount(int chars) => MaxCharCount = chars;
 	public int GetMaximumCharCount() => MaxCharCount;
 	public void SetDrawLanguageIDAtLeft(bool state) => DrawLanguageIDAtLeft = state;
@@ -2177,6 +2176,8 @@ public class TextEntry : Panel
 				break;
 			outBuffer[i] = ch;
 		}
+		if (i < outBuffer.Length)
+			outBuffer[i] = '\0';
 		return i;
 	}
 

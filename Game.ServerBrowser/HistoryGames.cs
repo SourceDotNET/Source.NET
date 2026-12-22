@@ -11,7 +11,7 @@ class HistoryGames : BaseGamesPage
 	public HistoryGames(Panel parent) : base(parent, "HistoryGames", PageType.HistoryServer) {
 		RefreshOnListReload = false;
 		GameList.AddColumnHeader(10, "LastPlayed", "#ServerBrowser_LastPlayed", 100);
-		GameList.SetSortFunc(0, ServerListCompare.LastPlayed);
+		GameList.SetSortFunc(10, ServerListCompare.LastPlayed);
 		GameList.SetSortColumn(10);
 	}
 

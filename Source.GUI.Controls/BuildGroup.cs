@@ -107,10 +107,8 @@ public class BuildGroup
 			Assert(!DictCachedResFiles.ContainsKey(controlResourceName.Hash()));
 			DictCachedResFiles[controlResourceName.Hash()] = dat;
 		}
-		else if (deleteKeys) {
+		else if (deleteKeys)
 			Assert(DictCachedResFiles.ContainsKey(controlResourceName.Hash()) || conditions != null || preloadedKeyValues != null);
-			DictCachedResFiles[controlResourceName.Hash()] = null;
-		}
 	}
 
 	public void ApplySettings(KeyValues resourceData) {

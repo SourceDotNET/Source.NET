@@ -43,7 +43,7 @@ class AnimatingImagePanel : Panel
 		Frames.Clear();
 
 		Span<char> imageName = stackalloc char[512];
-		for (int i = 0; i < frameCount; i++) {
+		for (int i = 1; i <= frameCount; i++) {
 			imageName.Clear();
 			sprintf(imageName, "%s%d").S(baseName).D(i);
 			AddImage(SchemeManager.GetImage(imageName, Filtered));
@@ -93,10 +93,9 @@ class AnimatingImagePanel : Panel
 		ReadOnlySpan<char> imageName = resourceData.GetString("image");
 		if (!imageName.IsEmpty) {
 			ScaleImage = resourceData.GetInt("scaleImage", 0) != 0;
-			Span<char> imgName = stackalloc char[(int)strlen(imageName) + 1];
-			strcpy(imgName, imageName);
+			ImageName = new(imageName);
 
-			LoadAnimation(imgName, resourceData.GetInt("frames"));
+			LoadAnimation(ImageName, resourceData.GetInt("frames"));
 		}
 
 		FrameTimeMillis = resourceData.GetInt("anim_framerate", 100);

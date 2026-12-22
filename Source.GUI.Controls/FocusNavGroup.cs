@@ -84,8 +84,8 @@ public class FocusNavGroup
 				else {
 					SetCurrentDefaultButton(null);
 
-					if (MainPanel != null)
-						VGui.PostMessage(MainPanel, new KeyValues("FindDefaultButton"), null);
+					if (MainPanel.GetParent() != null)
+						VGui.PostMessage(MainPanel.GetParent(), new KeyValues("FindDefaultButton"), null);
 				}
 			}
 			else
@@ -164,8 +164,8 @@ public class FocusNavGroup
 				else {
 					SetCurrentDefaultButton(null);
 
-					if (MainPanel != null)
-						VGui.PostMessage(MainPanel, KV_FindDefaultButton, null);
+					if (MainPanel.GetParent() != null)
+						VGui.PostMessage(MainPanel.GetParent(), KV_FindDefaultButton, null);
 				}
 			}
 			else
@@ -178,8 +178,8 @@ public class FocusNavGroup
 
 	public void SetFocusTopLevel(bool state) => TopLevelFocus = state;
 
-	public void SetDefaultButton(Panel panel) {
-		if ((DefaultButton.TryGetTarget(out Panel? d) && d == panel) || panel == null)
+	public void SetDefaultButton(Panel? panel) {
+		if (panel == GetDefaultButton())
 			return;
 		DefaultButton.SetTarget(panel);
 		SetCurrentDefaultButton(panel);
@@ -196,8 +196,8 @@ public class FocusNavGroup
 
 		CurrentDefaultButton.SetTarget(panel);
 
-		if (sendCurrentDefaultButtonMessage && currentDefaultButton != null)
-			VGui.PostMessage(currentDefaultButton, new KeyValues("SetAsCurrentDefaultButton", "state", 1), null);
+		if (sendCurrentDefaultButtonMessage && panel != null)
+			VGui.PostMessage(panel, new KeyValues("SetAsCurrentDefaultButton", "state", 1), null);
 	}
 
 	public Panel? GetCurrentDefaultButton() => CurrentDefaultButton.TryGetTarget(out Panel? t) ? t : null;

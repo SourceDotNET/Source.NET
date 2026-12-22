@@ -52,7 +52,10 @@ public class MessageBox : Frame
 	}
 
 	public void SetOKButtonVisible(bool state) => OkButton.SetVisible(state);
-	public void SetCancelButtonVisible(bool state) => CancelButton.SetVisible(state);
+	public void SetCancelButtonVisible(bool state) {
+		CancelButton.SetVisible(state);
+		InvalidateLayout();
+	}
 	public void SetOKButtonText(ReadOnlySpan<char> buttonText) {
 		OkButton.SetText(buttonText);
 		InvalidateLayout();

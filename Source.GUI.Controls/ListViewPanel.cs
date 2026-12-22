@@ -664,6 +664,7 @@ public class ListViewPanel : Panel
 			base.OnKeyTyped(unichar);
 	}
 
+	[UiMessage("ScrollBarSliderMoved")]
 	public void OnSliderMoved() {
 		InvalidateLayout();
 		Repaint();

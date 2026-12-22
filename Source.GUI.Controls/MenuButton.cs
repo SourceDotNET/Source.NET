@@ -80,7 +80,7 @@ public class MenuButton : Button
 
 			DropMenuImage.GetContentSize(out int contentW, out _);
 			int drawX = GetWide() - contentW - 2;
-			if (mx > drawX && OnCheckMenuItemCount() == 0) {
+			if (mx <= drawX || OnCheckMenuItemCount() == 0) {
 				base.DoClick();
 				return;
 			}

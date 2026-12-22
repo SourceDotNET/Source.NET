@@ -114,7 +114,7 @@ public class TextImage : Image
 	public void GetText(Span<char> buffer) {
 		// unicodetoansi
 
-		Text.SliceNullTerminatedString().CopyTo(buffer);
+		strcpy(buffer, Text);
 
 		if (AllCaps) {
 			for (int i = 0; i < buffer.Length; i++)
