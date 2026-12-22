@@ -1036,8 +1036,8 @@ public class VGuiInput : IVGuiInput
 	public unsafe bool WasKeyReleased(ButtonCode code) => GetInputContext(Context).KeyReleased[code - ButtonCode.KeyFirst];
 	public unsafe bool WasKeyTyped(ButtonCode code) => GetInputContext(Context).KeyTyped[code - ButtonCode.KeyFirst];
 	public unsafe bool WasMouseDoublePressed(ButtonCode code) => GetInputContext(Context).MouseDoublePressed[code - ButtonCode.MouseFirst];
-	public unsafe bool WasMousePressed(ButtonCode code) => GetInputContext(Context).MousePressed[code - ButtonCode.KeyFirst];
-	public unsafe bool WasMouseReleased(ButtonCode code) => GetInputContext(Context).MouseReleased[code - ButtonCode.KeyFirst];
+	public unsafe bool WasMousePressed(ButtonCode code) => GetInputContext(Context).MousePressed[code - ButtonCode.MouseFirst];
+	public unsafe bool WasMouseReleased(ButtonCode code) => GetInputContext(Context).MouseReleased[code - ButtonCode.MouseFirst];
 
 	public bool PostKeyMessage(KeyValues message) {
 		ref InputContext context = ref GetInputContext(Context);

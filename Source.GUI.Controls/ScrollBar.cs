@@ -70,7 +70,7 @@ public class ScrollBar : Panel
 	readonly Button?[] Button = new Button[2];
 	ScrollBarSlider? Slider;
 	int ButtonPressedScrollValue;
-	int ScrollDelay;
+	long ScrollDelay;
 	bool Respond;
 	bool NoButtons;
 	bool AutoHideButtons;
@@ -295,6 +295,37 @@ public class ScrollBar : Panel
 	public void OnSliderMoved([MessageParam("position")] int value) {
 		SendSliderMoveMessage(value);
 		UpdateSliderImages();
+	}
+
+	public override void OnMouseFocusTicked() {
+		int direction = 0;
+
+		if (GetDepressedButton(0).IsDepressed())
+			direction = -1;
+		else if (GetDepressedButton(1).IsDepressed())
+			direction = 1;
+
+		if (direction != 0) {
+			RespondToScrollArrow(direction);
+			if (ScrollDelay < system.GetTimeMillis()) {
+				ScrollDelay = system.GetTimeMillis() + SCROLL_BAR_SPEED;
+				Respond = true;
+			}
+			else
+				Respond = false;
+		}
+		else {
+			ScrollDelay = system.GetTimeMillis() + SCROLL_BAR_DELAY;
+			Respond = true;
+		}
+	}
+
+	public virtual void RespondToScrollArrow(int direction) {
+		if (Respond) {
+			int newValue = Slider!.GetValue() + (direction * ButtonPressedScrollValue);
+			Slider.SetValue(newValue);
+			SendSliderMoveMessage(newValue);
+		}
 	}
 
 	public int GetValue() => Slider!.GetValue();

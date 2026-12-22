@@ -190,6 +190,23 @@ public class EditablePanel : Panel
 		return base.GetCurrentKeyFocus();
 	}
 
+	public override void OnSetFocus() {
+		Panel? focus = NavGroup.GetCurrentFocus();
+		if (focus != null && focus != this)
+			focus.RequestFocus();
+#if !GMOD_DLL
+		else {
+			focus = NavGroup.GetDefaultPanel();
+			if (focus != null) {
+				focus.RequestFocus();
+				focus.OnSetFocus();
+			}
+		}
+#endif
+
+		base.OnSetFocus();
+	}
+
 	public override void OnRequestFocus(Panel sender, Panel? defaultPanel) {
 		if (!sender.IsPopup())
 			defaultPanel = NavGroup.SetCurrentFocus(sender, defaultPanel);

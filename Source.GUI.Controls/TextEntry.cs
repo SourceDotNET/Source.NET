@@ -250,6 +250,17 @@ public class TextEntry : Panel
 		}
 	}
 
+	public override void PerformLayout() {
+		base.PerformLayout();
+
+		RecalculateLineBreaks();
+
+		if (VertScrollBar != null)
+			LayoutVerticalScrollBarSlider();
+
+		Repaint();
+	}
+
 	public override void OnSizeChanged(int newWide, int newTall) {
 		FlushLineBreaks(true);
 
@@ -1329,7 +1340,7 @@ public class TextEntry : Panel
 					val--;
 			else if (GetCursorLine() >= maxVal) {
 				while (GetCursorLine() >= maxVal)
-					val++;
+					maxVal++;
 				maxVal -= displayLines;
 				val = maxVal;
 			}

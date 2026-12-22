@@ -1185,6 +1185,32 @@ public class Frame : EditablePanel
 		base.OnMousePressed(code);
 	}
 
+	public override void OnKeyCodeTyped(ButtonCode code) {
+		bool shift = Input.IsKeyDown(ButtonCode.KeyLShift) || Input.IsKeyDown(ButtonCode.KeyRShift);
+		bool ctrl = Input.IsKeyDown(ButtonCode.KeyLControl) || Input.IsKeyDown(ButtonCode.KeyRControl);
+		bool alt = Input.IsKeyDown(ButtonCode.KeyLAlt) || Input.IsKeyDown(ButtonCode.KeyRAlt);
+
+		if (ctrl && shift && alt && code == ButtonCode.KeyB)
+			ActivateBuildMode();
+		else if (ctrl && shift && alt && code == ButtonCode.KeyR) {
+			SchemeManager.ReloadSchemes();
+			Surface.GetEmbeddedPanel()?.InvalidateLayout(false, true);
+		}
+		else if (alt && code == ButtonCode.KeyF4)
+			PostMessage(this, new KeyValues("CloseFrameButtonPressed"));
+		else if (code == ButtonCode.KeyEnter) {
+			Panel? panel = GetFocusNavGroup().GetCurrentDefaultButton();
+			if (panel != null && panel.IsVisible() && panel.IsEnabled())
+				PostMessage(panel, new KeyValues("Hotkey"));
+		}
+		else if (code == ButtonCode.KeyEscape && Surface.SupportsFeature(SurfaceFeature.EscapeKey) && Input.GetAppModalSurface() == this)
+			CloseModal();
+		else if (ChainKeysToParent)
+			base.OnKeyCodeTyped(code);
+		else
+			Input.OnKeyCodeUnhandled(code);
+	}
+
 	[UiMessage("SetTitle")]
 	private void InternalSetTitle([MessageParam("text")] ReadOnlySpan<char> title) => SetTitle(title, true);
 	[UiMessage("CloseFrameButtonPressed")]

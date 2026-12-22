@@ -565,20 +565,20 @@ public class Menu : Panel
 				break;
 			case ButtonCode.KeyUp:
 				MoveAlongMenuItemList(MENU_UP, 0);
-				if (MenuItems[CurrentlySelectedItemID] != null)
+				if (MenuItems.IsValidIndex(CurrentlySelectedItemID))
 					MenuItems[CurrentlySelectedItemID].ArmItem();
 				else
 					base.OnKeyCodeTyped(code);
 				break;
 			case ButtonCode.KeyDown:
 				MoveAlongMenuItemList(MENU_DOWN, 0);
-				if (MenuItems[CurrentlySelectedItemID] != null)
+				if (MenuItems.IsValidIndex(CurrentlySelectedItemID))
 					MenuItems[CurrentlySelectedItemID].ArmItem();
 				else
 					base.OnKeyCodeTyped(code);
 				break;
 			case ButtonCode.KeyRight:
-				if (MenuItems[CurrentlySelectedItemID] != null)
+				if (MenuItems.IsValidIndex(CurrentlySelectedItemID) && MenuItems[CurrentlySelectedItemID].HasMenu())
 					ActivateItem(CurrentlySelectedItemID);
 				else
 					base.OnKeyCodeTyped(code);
@@ -590,7 +590,7 @@ public class Menu : Panel
 					base.OnKeyCodeTyped(code);
 				break;
 			case ButtonCode.KeyEnter:
-				if (MenuItems[CurrentlySelectedItemID] != null)
+				if (MenuItems.IsValidIndex(CurrentlySelectedItemID))
 					ActivateItem(CurrentlySelectedItemID);
 				else
 					base.OnKeyCodeTyped(code);
@@ -605,7 +605,8 @@ public class Menu : Panel
 				else
 					MoveAlongMenuItemList(MENU_UP, 0);
 
-				MenuItems[CurrentlySelectedItemID]?.ArmItem();
+				if (MenuItems.IsValidIndex(CurrentlySelectedItemID))
+					MenuItems[CurrentlySelectedItemID].ArmItem();
 				break;
 			case ButtonCode.KeyPageDown:
 				if (NumVisibleLines > 1) {
@@ -617,15 +618,18 @@ public class Menu : Panel
 				else
 					MoveAlongMenuItemList(MENU_DOWN, 0);
 
-				MenuItems[CurrentlySelectedItemID]?.ArmItem();
+				if (MenuItems.IsValidIndex(CurrentlySelectedItemID))
+					MenuItems[CurrentlySelectedItemID].ArmItem();
 				break;
 			case ButtonCode.KeyHome:
 				MoveAlongMenuItemList(MENU_UP * CurrentlySelectedItemID, 0);
-				MenuItems[CurrentlySelectedItemID]?.ArmItem();
+				if (MenuItems.IsValidIndex(CurrentlySelectedItemID))
+					MenuItems[CurrentlySelectedItemID].ArmItem();
 				break;
 			case ButtonCode.KeyEnd:
 				MoveAlongMenuItemList(MENU_DOWN * (MenuItems.Count - CurrentlySelectedItemID - 1), 0);
-				MenuItems[CurrentlySelectedItemID]?.ArmItem();
+				if (MenuItems.IsValidIndex(CurrentlySelectedItemID))
+					MenuItems[CurrentlySelectedItemID].ArmItem();
 				break;
 		}
 	}
@@ -700,13 +704,18 @@ public class Menu : Panel
 			menuItemName.Clear();
 			MenuItems[i].GetText(menuItemName);
 
-			if (((ReadOnlySpan<char>)menuItemName).Equals(TypeAheadBuffer.AsSpan(0, NumTypeAheadChars), StringComparison.OrdinalIgnoreCase)) {
+			if (strnicmp(TypeAheadBuffer, menuItemName, NumTypeAheadChars) == 0) {
 				itemToSelect = i;
 				break;
 			}
 
 			i = (i + 1) % MenuItems.Count;
 		} while (i != itemToSelect);
+
+		if (itemToSelect >= 0) {
+			SetCurrentlyHighlightedItem(itemToSelect);
+			InvalidateLayout();
+		}
 	}
 
 	private void ComputeWorkspaceSize(out int workWide, out int workTall) {
@@ -993,7 +1002,7 @@ public class Menu : Panel
 	}
 
 	public void ActivateItem(int itemID) {
-		if (MenuItems[itemID] != null) {
+		if (MenuItems.IsValidIndex(itemID)) {
 			MenuItem menuItem = MenuItems[itemID];
 
 			if (menuItem != null && menuItem.IsEnabled()) {
@@ -1059,7 +1068,7 @@ public class Menu : Panel
 				break;
 			case MenuTypeAheadMode.TYPE_AHEAD_MODE:
 				OnTypeAhead(unichar);
-				break;
+				return;
 			case MenuTypeAheadMode.COMPAT_MODE:
 			default:
 				break;
@@ -1107,7 +1116,7 @@ public class Menu : Panel
 	}
 
 	public void ClearCurrentlyHighlightedItem() {
-		if (MenuItems[CurrentlySelectedItemID] != null)
+		if (MenuItems.IsValidIndex(CurrentlySelectedItemID))
 			MenuItems[CurrentlySelectedItemID].DisarmItem();
 		CurrentlySelectedItemID = -1;
 	}
@@ -1116,7 +1125,7 @@ public class Menu : Panel
 		if (itemID == CurrentlySelectedItemID)
 			return;
 
-		if (CurrentlySelectedItemID > 0 && CurrentlySelectedItemID < MenuItems.Count)
+		if (MenuItems.IsValidIndex(CurrentlySelectedItemID))
 			MenuItems[CurrentlySelectedItemID].DisarmItem();
 
 		PostActionSignal(new KeyValues("MenuItemHighlight", "itemID", itemID));
@@ -1261,16 +1270,16 @@ public class Menu : Panel
 
 			if ((row > Scroller.GetValue() + NumVisibleLines - 1) || (row < Scroller.GetValue()))
 				Scroller.SetValue(row);
+		}
 
-			if (SortedItems.FindIndex(x => x == row) != -1)
-				SetCurrentlySelectedItem(SortedItems[row]);
+		if (SortedItems.IsValidIndex(row))
+			SetCurrentlySelectedItem(SortedItems[row]);
 
-			if (loopCount < MenuItems.Count) {
-				Span<char> text = stackalloc char[256];
-				MenuItems[CurrentlySelectedItemID].GetText(text);
-				if (text[0] == 0 || !MenuItems[CurrentlySelectedItemID].IsVisible())
-					MoveAlongMenuItemList(direction, loopCount + 1);
-			}
+		if (loopCount < MenuItems.Count) {
+			Span<char> text = stackalloc char[256];
+			MenuItems[CurrentlySelectedItemID].GetText(text);
+			if (text[0] == 0 || !MenuItems[CurrentlySelectedItemID].IsVisible())
+				MoveAlongMenuItemList(direction, loopCount + 1);
 		}
 	}
 

@@ -392,16 +392,62 @@ public class ComboBox : TextEntry
 		SelectAllText(false);
 	}
 
-	public override void OnKeyCodePressed(ButtonCode code) {
-
-	}
-
 	public override void OnKeyCodeTyped(ButtonCode code) {
+		bool alt = Input.IsKeyDown(ButtonCode.KeyLAlt) || Input.IsKeyDown(ButtonCode.KeyRAlt);
 
+		if (alt) {
+			switch (code) {
+				case ButtonCode.KeyUp:
+				case ButtonCode.KeyDown:
+					DoClick();
+					break;
+				default:
+					base.OnKeyCodeTyped(code);
+					break;
+			}
+		}
+		else {
+			switch (code) {
+				case ButtonCode.KeyHome:
+				case ButtonCode.KeyEnd:
+				case ButtonCode.KeyPageUp:
+				case ButtonCode.KeyPageDown:
+				case ButtonCode.KeyUp:
+				case ButtonCode.KeyDown:
+					if (DropDown.GetItemCount() == 0)
+						break;
+
+					int itemSelected = DropDown.GetCurrentlyHighlightedItem();
+					DropDown.OnKeyCodeTyped(code);
+					int itemToSelect = DropDown.GetCurrentlyHighlightedItem();
+
+					if (itemToSelect != itemSelected)
+						SelectMenuItem(itemToSelect);
+					break;
+				case ButtonCode.KeyEnter:
+					DropDown.ActivateItem(DropDown.GetCurrentlyHighlightedItem());
+					break;
+				default:
+					base.OnKeyCodeTyped(code);
+					break;
+			}
+		}
 	}
 
 	public override void OnKeyTyped(char ch) {
+		if (IsEditable() || ch == '\t') {
+			base.OnKeyTyped(ch);
+			return;
+		}
 
+		int itemSelected = DropDown.GetCurrentlyHighlightedItem();
+		DropDown.OnKeyTyped(ch);
+		int itemToSelect = DropDown.GetCurrentlyHighlightedItem();
+
+		if (itemToSelect != itemSelected)
+			SelectMenuItem(itemToSelect);
+		else
+			base.OnKeyTyped(ch);
 	}
 
 	public void SelectMenuItem(int itemToSelect) {

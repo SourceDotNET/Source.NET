@@ -707,7 +707,23 @@ public class SectionedListPanel : Panel
 	}
 
 	private void ScrollToItem(int itemID) {
+		int tall = GetSectionTall();
+		int currentValue = ScrollBar.GetValue();
 
+		Items[itemID].GetPos(out _, out int itemY);
+		itemY += currentValue;
+
+		GetBounds(out _, out _, out _, out int ctall);
+		if (ContentHeight > ctall) {
+			if (itemY < currentValue)
+				ScrollBar.SetValue(itemY);
+			else if (itemY > currentValue + ctall - tall)
+				ScrollBar.SetValue(itemY - ctall + tall);
+		}
+		else
+			ScrollBar.SetValue(0);
+
+		Repaint();
 	}
 
 	public override void ApplySchemeSettings(IScheme scheme) {
@@ -1046,11 +1062,51 @@ public class SectionedListPanel : Panel
 	public void ClearSelection() => SetSelectedItem(null);
 
 	public void MoveSelectionDown() {
+		int itemID = GetSelectedItem();
+		if (itemID == -1)
+			return;
 
+		if (SortedItems.Count == 0)
+			return;
+
+		int i;
+		for (i = 0; i < SortedItems.Count; i++) {
+			if (SortedItems[i].GetID() == itemID)
+				break;
+		}
+
+		Assert(i != SortedItems.Count);
+
+		if (i >= SortedItems.Count - 1)
+			return;
+
+		int newItemID = SortedItems[i + 1].GetID();
+		SetSelectedItem(Items[newItemID]);
+		ScrollToItem(newItemID);
 	}
 
 	public void MoveSelectionUp() {
+		int itemID = GetSelectedItem();
+		if (itemID == -1)
+			return;
 
+		if (SortedItems.Count == 0)
+			return;
+
+		int i;
+		for (i = 0; i < SortedItems.Count; i++) {
+			if (SortedItems[i].GetID() == itemID)
+				break;
+		}
+
+		Assert(i != SortedItems.Count);
+
+		if (i == 0 || i >= SortedItems.Count)
+			return;
+
+		int newItemID = SortedItems[i - 1].GetID();
+		SetSelectedItem(Items[newItemID]);
+		ScrollToItem(newItemID);
 	}
 
 	public void NavigateTo() {
@@ -1058,7 +1114,98 @@ public class SectionedListPanel : Panel
 	}
 
 	public override void OnKeyCodePressed(ButtonCode code) {
+		if (EditModePanel != null) {
+			CallParentFunction(new KeyValues("KeyCodePressed", "code", (int)code));
+			return;
+		}
 
+		int buttonTall = GetSectionTall();
+
+		ButtonCode buttonCode = code.GetBaseButtonCode();
+
+		if (buttonCode == ButtonCode.KeyXButtonDown || buttonCode == ButtonCode.KeyXStick1Down || buttonCode == ButtonCode.KeyXStick2Down || code == ButtonCode.KeyDown) {
+			int itemID = GetSelectedItem();
+			MoveSelectionDown();
+			if (itemID != GetSelectedItem())
+				return;
+		}
+		else if (buttonCode == ButtonCode.KeyXButtonUp || buttonCode == ButtonCode.KeyXStick1Up || buttonCode == ButtonCode.KeyXStick2Up || code == ButtonCode.KeyUp) {
+			int itemID = GetSelectedItem();
+			MoveSelectionUp();
+			if (itemID != GetSelectedItem())
+				return;
+		}
+		else if (code == ButtonCode.KeyPageDown && SelectedItem != null) {
+			GetBounds(out _, out _, out _, out int ctall);
+
+			int rowsPerPage = ctall / buttonTall;
+
+			int itemID = GetSelectedItem();
+			int lastValidItem = itemID;
+			int secID = Items[itemID].GetSectionID();
+			int i = 0;
+			int row = SortedItems.IndexOf(Items[itemID]);
+
+			while (i < rowsPerPage) {
+				if (SortedItems.IsValidIndex(++row)) {
+					itemID = SortedItems[row].GetID();
+					lastValidItem = itemID;
+					i++;
+
+					if (Items[itemID].GetSectionID() != secID) {
+						secID = Items[itemID].GetSectionID();
+						i++;
+					}
+				}
+				else {
+					itemID = lastValidItem;
+					break;
+				}
+			}
+
+			SetSelectedItem(Items[itemID]);
+			ScrollToItem(itemID);
+			return;
+		}
+		else if (code == ButtonCode.KeyPageUp && SelectedItem != null) {
+			GetBounds(out _, out _, out _, out int ctall);
+
+			int rowsPerPage = ctall / buttonTall;
+
+			int itemID = GetSelectedItem();
+			int lastValidItem = itemID;
+			int secID = Items[itemID].GetSectionID();
+			int i = 0;
+			int row = SortedItems.IndexOf(Items[itemID]);
+
+			while (i < rowsPerPage) {
+				if (SortedItems.IsValidIndex(--row)) {
+					itemID = SortedItems[row].GetID();
+					lastValidItem = itemID;
+					i++;
+
+					if (Items[itemID].GetSectionID() != secID) {
+						secID = Items[itemID].GetSectionID();
+						i++;
+					}
+				}
+				else {
+					SetSelectedItem(Items[lastValidItem]);
+					ScrollBar.SetValue(0);
+					return;
+				}
+			}
+
+			SetSelectedItem(Items[itemID]);
+			ScrollToItem(itemID);
+			return;
+		}
+		else if (code == ButtonCode.KeyEnter || buttonCode == ButtonCode.KeyXButtonA) {
+			SelectedItem?.OnMousePressed(ButtonCode.MouseLeft);
+			return;
+		}
+
+		base.OnKeyCodePressed(code);
 	}
 
 	public void DeleteAllItems() {

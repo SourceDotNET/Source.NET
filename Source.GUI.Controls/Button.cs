@@ -381,6 +381,7 @@ public class Button : Label
 		else ButtonFlags &= ~ButtonFlags.UseCaptureMouse;
 	}
 	public bool IsArmed() => (ButtonFlags & ButtonFlags.Armed) != 0;
+	public bool IsDepressed() => (ButtonFlags & ButtonFlags.Depressed) != 0;
 
 	public void SetArmed(bool state) {
 #if GMOD_DLL

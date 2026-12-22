@@ -575,6 +575,7 @@ public class ListPanel : Panel
 		DataItems.Clear();
 		NextItemID = 0;
 		VisibleItems.Clear();
+		ClearSelectedItems();
 
 		InvalidateLayout();
 	}
@@ -622,7 +623,19 @@ public class ListPanel : Panel
 	}
 
 	void SetSelectedCell(int itemID, int col) {
+		if (!CanSelectIndividualCells) {
+			SetSingleSelectedItem(itemID);
+			return;
+		}
 
+		if (!DataItems.ContainsKey(itemID))
+			return;
+
+		if (!CurrentColumns.IsValidIndex(col))
+			return;
+
+		SetSingleSelectedItem(itemID);
+		SelectedColumn = col;
 	}
 
 	void GetCellText(int itemID, int col, Span<char> buffer) {
@@ -1074,11 +1087,38 @@ public class ListPanel : Panel
 	}
 
 	void HandleMultselection(int itemID, int row, int column) {
+		int lastSelectedRow = LastSelectedItem != -1 ? VisibleItems.IndexOf(LastSelectedItem) : row;
+		if (lastSelectedRow == -1)
+			lastSelectedRow = row;
 
+		int startRow, endRow;
+		if (row < lastSelectedRow) {
+			startRow = row;
+			endRow = lastSelectedRow;
+		}
+		else {
+			startRow = lastSelectedRow;
+			endRow = row;
+		}
+
+		if (!Input.IsKeyDown(ButtonCode.KeyLControl) && !Input.IsKeyDown(ButtonCode.KeyRControl))
+			ClearSelectedItems();
+
+		for (int i = startRow; i <= endRow; i++) {
+			int selectedItemID = VisibleItems[i];
+			if (!SelectedItems.Contains(selectedItemID))
+				AddSelectedItem(selectedItemID);
+		}
 	}
 
 	void HandleAddSelection(int itemID, int row, int column) {
-
+		if (SelectedItems.Contains(itemID)) {
+			SelectedItems.Remove(itemID);
+			PostActionSignal(new KeyValues("ItemDeselected"));
+			LastSelectedItem = itemID;
+		}
+		else
+			AddSelectedItem(itemID);
 	}
 
 	void UpdateSelection(ButtonCode code, int x, int y, int row, int column) {
@@ -1137,7 +1177,14 @@ public class ListPanel : Panel
 	}
 
 	public override void OnMouseWheeled(int delta) {
+		if (EditModePanel != null) {
+			CallParentFunction(new KeyValues("MouseWheeled", "delta", delta));
+			return;
+		}
 
+		int val = Vbar.GetValue();
+		val -= delta * 3;
+		Vbar.SetValue(val);
 	}
 
 	public override void OnMouseDoublePressed(ButtonCode code) {
@@ -1149,8 +1196,101 @@ public class ListPanel : Panel
 		}
 	}
 
-	void OnButtonCodePressed(ButtonCode code) {
+	public override void OnKeyCodePressed(ButtonCode code) {
+		if (EditModePanel != null) {
+			CallParentFunction(new KeyValues("KeyCodePressed", "code", (int)code));
+			return;
+		}
 
+		int totalRows = VisibleItems.Count;
+		int totalColumns = CurrentColumns.Count;
+		if (totalRows == 0) {
+			base.OnKeyCodePressed(code);
+			return;
+		}
+
+		int startItem = GetStartItem();
+		int rowsPerPage = (int)GetRowsPerPage();
+
+		int selectedRow = 0;
+		if (DataItems.ContainsKey(LastSelectedItem))
+			selectedRow = VisibleItems.IndexOf(LastSelectedItem);
+		int selectedColumn = SelectedColumn;
+
+		switch (code) {
+			case ButtonCode.KeyHome:
+				selectedRow = 0;
+				break;
+			case ButtonCode.KeyEnd:
+				selectedRow = totalRows - 1;
+				break;
+			case ButtonCode.KeyPageUp:
+				if (selectedRow <= startItem)
+					selectedRow -= rowsPerPage - 1;
+				else
+					selectedRow = startItem;
+				break;
+			case ButtonCode.KeyPageDown:
+				if (selectedRow >= startItem + rowsPerPage - 1)
+					selectedRow += rowsPerPage - 1;
+				else
+					selectedRow = startItem + (rowsPerPage - 1);
+				break;
+			case ButtonCode.KeyUp:
+			case ButtonCode.KeyXButtonUp:
+			case ButtonCode.KeyXStick1Up:
+			case ButtonCode.KeyXStick2Up:
+				selectedRow--;
+				break;
+			case ButtonCode.KeyDown:
+			case ButtonCode.KeyXButtonDown:
+			case ButtonCode.KeyXStick1Down:
+			case ButtonCode.KeyXStick2Down:
+				selectedRow++;
+				break;
+			case ButtonCode.KeyLeft:
+			case ButtonCode.KeyXButtonLeft:
+			case ButtonCode.KeyXStick1Left:
+			case ButtonCode.KeyXStick2Left:
+				if (CanSelectIndividualCells && GetSelectedItemsCount() == 1 && selectedColumn >= 0) {
+					selectedColumn--;
+					if (selectedColumn < 0)
+						selectedColumn = 0;
+					break;
+				}
+				goto default;
+			case ButtonCode.KeyRight:
+			case ButtonCode.KeyXButtonRight:
+			case ButtonCode.KeyXStick1Right:
+			case ButtonCode.KeyXStick2Right:
+				if (CanSelectIndividualCells && GetSelectedItemsCount() == 1 && selectedColumn >= 0) {
+					selectedColumn++;
+					if (selectedColumn >= totalColumns)
+						selectedColumn = totalColumns - 1;
+					break;
+				}
+				goto default;
+			default:
+				base.OnKeyCodePressed(code);
+				return;
+		}
+
+		selectedRow = Math.Clamp(selectedRow, 0, totalRows - 1);
+
+		int row = VisibleItems[selectedRow];
+
+		if (row != LastSelectedItem || selectedColumn != SelectedColumn || SelectedItems.Count > 1)
+			SetSelectedCell(row, selectedColumn);
+
+		if (rowsPerPage < totalRows) {
+			startItem = Vbar.GetValue();
+			if (selectedRow < startItem)
+				Vbar.SetValue(selectedRow);
+			else if (selectedRow >= startItem + rowsPerPage)
+				Vbar.SetValue(selectedRow - rowsPerPage + 1);
+		}
+
+		InvalidateLayout();
 	}
 
 	// bool GetCellBounds(int row, int col, int x, int y, int wide, int tall) {
