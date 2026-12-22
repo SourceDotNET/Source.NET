@@ -427,7 +427,16 @@ public class ItemButton : Label
 	}
 
 	public override void OnMouseDoublePressed(ButtonCode code) {
+		if (ListPanel != null && ListPanel.IsClickable()) {
+			if (code == ButtonCode.MouseLeft) {
+				ListPanel.PostActionSignal(new KeyValues("ItemDoubleLeftClick", "itemID", ID));
+				ListPanel.OnKeyCodeTyped(ButtonCode.KeyEnter);
+			}
+			else
+				OnMousePressed(code);
 
+			ListPanel.SetSelectedItem(this);
+		}
 	}
 
 	public void GetCellBounds(int column, ref int xpos, ref int columnWide) {

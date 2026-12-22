@@ -358,7 +358,31 @@ public class VGuiInput : IVGuiInput
 	}
 
 	public bool InternalMouseDoublePressed(ButtonCode code) {
-		throw new NotImplementedException();
+		bool filter = false;
+
+		ref InputContext context = ref GetInputContext(Context);
+		IPanel? targetPanel = context.MouseOver;
+		if (context.MouseCapture != null && IsChildOfModalPanel(context.MouseCapture)) {
+			if (code == ButtonCode.MouseWheelDown || code == ButtonCode.MouseWheelUp)
+				return true;
+
+			vgui.PostMessage(context.MouseCapture, new KeyValues("MouseDoublePressed", "code", (int)code), null);
+			targetPanel = context.MouseCapture;
+			filter = true;
+		}
+		else if (context.MouseFocus != null && IsChildOfModalPanel(context.MouseFocus)) {
+			if (code == ButtonCode.MouseWheelDown || code == ButtonCode.MouseWheelUp)
+				return true;
+
+			vgui.PostMessage(context.MouseFocus, new KeyValues("MouseDoublePressed", "code", (int)code), null);
+			targetPanel = context.MouseFocus;
+			filter = true;
+		}
+
+		if (IsChildOfModalPanel(targetPanel))
+			surface.SetTopLevelFocus(targetPanel);
+
+		return filter;
 	}
 
 	public bool InternalMousePressed(ButtonCode code) {
@@ -1011,7 +1035,7 @@ public class VGuiInput : IVGuiInput
 	public unsafe bool WasKeyPressed(ButtonCode code) => GetInputContext(Context).KeyPressed[code - ButtonCode.KeyFirst];
 	public unsafe bool WasKeyReleased(ButtonCode code) => GetInputContext(Context).KeyReleased[code - ButtonCode.KeyFirst];
 	public unsafe bool WasKeyTyped(ButtonCode code) => GetInputContext(Context).KeyTyped[code - ButtonCode.KeyFirst];
-	public unsafe bool WasMouseDoublePressed(ButtonCode code) => GetInputContext(Context).MouseDoublePressed[code - ButtonCode.KeyFirst];
+	public unsafe bool WasMouseDoublePressed(ButtonCode code) => GetInputContext(Context).MouseDoublePressed[code - ButtonCode.MouseFirst];
 	public unsafe bool WasMousePressed(ButtonCode code) => GetInputContext(Context).MousePressed[code - ButtonCode.KeyFirst];
 	public unsafe bool WasMouseReleased(ButtonCode code) => GetInputContext(Context).MouseReleased[code - ButtonCode.KeyFirst];
 

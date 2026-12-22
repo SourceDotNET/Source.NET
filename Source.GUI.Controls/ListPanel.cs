@@ -1141,7 +1141,12 @@ public class ListPanel : Panel
 	}
 
 	public override void OnMouseDoublePressed(ButtonCode code) {
+		if (code == ButtonCode.MouseLeft) {
+			OnMousePressed(code);
 
+			if (GetSelectedItemsCount() > 0 && !IgnoreDoubleClick)
+				OnKeyCodeTyped(ButtonCode.KeyEnter);
+		}
 	}
 
 	void OnButtonCodePressed(ButtonCode code) {

@@ -2696,7 +2696,11 @@ public class Panel : IPanel
 		}
 #endif
 	}
-	public virtual void OnMouseDoublePressed(ButtonCode code) { }
+	public virtual void OnMouseDoublePressed(ButtonCode code) {
+#if GMOD_DLL
+		OnMousePressed(code);
+#endif
+	}
 	[UiMessage("MouseReleased")]
 	public virtual void OnMouseReleased(ButtonCode code) {
 #if GMOD_DLL
@@ -3004,6 +3008,25 @@ public class Panel : IPanel
 		}
 
 		OnMousePressed(code);
+	}
+
+	[UiMessage("MouseDoublePressed")]
+	private void InternalMouseDoublePressed(ButtonCode code) {
+		if (!ShouldHandleInputMessage())
+			return;
+
+		if (IsCursorNone())
+			return;
+
+		if (!IsMouseInputEnabled())
+			return;
+
+		if (IsBuildGroupEnabled()) {
+			// if (BuildGroup.MouseDoublePressed(code, this))
+			// 	return;
+		}
+
+		OnMouseDoublePressed(code);
 	}
 
 	[UiMessage("KeyCodeReleased")]

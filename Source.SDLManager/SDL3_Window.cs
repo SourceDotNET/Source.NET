@@ -176,7 +176,7 @@ public unsafe class SDL3_Window : IWindow
 						if (pressed) MouseButtons |= evButton;
 						else MouseButtons &= ~evButton;
 
-						bool doublePress = false;
+						bool doublePress = pressed && ev.button.clicks % 2 == 0;
 
 						WindowEvent newEvent = new();
 						newEvent.EventType = pressed ? WindowEventType.MouseButtonDown : WindowEventType.MouseButtonUp;
