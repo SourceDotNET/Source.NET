@@ -24,6 +24,7 @@ public class VGui : IVGui
 	readonly Queue<MessageItem> MessageQueue = [];
 	readonly Queue<MessageItem> SecondaryQueue = [];
 	readonly PriorityQueue<MessageItem, double> DelayedMessageQueue = new(new MessageItemComparer());
+	readonly bool DebugMessages;
 
 	public readonly VGuiInput Input;
 	public readonly ISurface surface;
@@ -38,12 +39,25 @@ public class VGui : IVGui
 		this.surface = surface;
 		this.system = system;
 		this.engineAPI = engineAPI;
+		DebugMessages = commandLine.FindParm("-vguimessages") != 0;
 	}
 
 	public void PanelDeleted(IPanel focus) {
 		surface.ReleasePanel(focus);
 		Input.PanelDeleted(focus);
+		focus.InvalidateHandle();
 		RemoveTickSignal(focus);
+	}
+
+	static IPanel? HandleToPanel(IPanel? panel) => panel != null && panel.IsHandleValid() ? panel : null;
+
+	int DebugMessageCount;
+	void DPrintf2(ReadOnlySpan<char> msg) {
+		string buf = $"{DebugMessageCount++}:{msg}";
+		Platform.DebugString(buf);
+#if !WIN32
+		Msg("{0}", buf);
+#endif
 	}
 
 	public void AddTickSignal(IPanel panel, long intervalMilliseconds = 0) {
@@ -167,14 +181,30 @@ public class VGui : IVGui
 				bool usingSecondaryQueue = SecondaryQueue.Count > 0;
 				if (usingSecondaryQueue) {
 					doneWork = true;
-					SecondaryQueue.TryDequeue(out messageItem);
+					messageItem = SecondaryQueue.Peek();
 				}
 				else if (usingDelayedQueue) {
-					if (!DelayedMessageQueue.TryDequeue(out messageItem, out _))
+					if (!DelayedMessageQueue.TryPeek(out messageItem, out _) || messageItem.ArrivalTime > time) {
 						usingDelayedQueue = false;
+						continue;
+					}
 				}
-				else {
-					MessageQueue.TryDequeue(out messageItem);
+				else
+					messageItem = MessageQueue.Peek();
+
+				if (DebugMessages) {
+					string qname = usingSecondaryQueue ? "Secondary" : "Primary";
+					string parmsName = messageItem.Params.Name;
+
+					if (strcmp(parmsName, "Tick") != 0
+						&& strcmp(parmsName, "MouseFocusTicked") != 0
+						&& strcmp(parmsName, "KeyFocusTicked") != 0
+						&& strcmp(parmsName, "CursorMoved") != 0) {
+						if (stricmp(parmsName, "command") == 0)
+							DPrintf2($"{qname} Queue dispatching command( {parmsName}, {messageItem.Params.GetString("command")} -- {messageItem.MessageID} )\n");
+						else
+							DPrintf2($"{qname} Queue dispatching( {parmsName} -- {messageItem.MessageID} )\n");
+					}
 				}
 
 				KeyValues parms = messageItem.Params;
@@ -184,8 +214,15 @@ public class VGui : IVGui
 					int ypos = parms.GetInt("ypos", 0);
 					Input.UpdateCursorPosInternal(xpos, ypos);
 				}
+				else
+					HandleToPanel(messageItem.To)?.SendMessage(parms, HandleToPanel(messageItem.Sender));
 
-				messageItem.To?.SendMessage(parms, messageItem.Sender);
+				if (usingSecondaryQueue)
+					SecondaryQueue.Dequeue();
+				else if (usingDelayedQueue)
+					DelayedMessageQueue.Dequeue();
+				else
+					MessageQueue.Dequeue();
 			}
 			passCount += 1;
 			if (passCount == 1)
@@ -207,7 +244,6 @@ public class VGui : IVGui
 
 		MessageItem messageItem = new();
 		messageItem.To = target;
-
 		messageItem.Params = parms;
 		messageItem.Sender = sender;
 		messageItem.ArrivalTime = 0;

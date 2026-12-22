@@ -90,6 +90,8 @@ public interface IPanel : IExtDisposable
 	bool IsAutoDeleteSet();
 	// deletes the Panel * associated with the vpanel
 	void DeletePanel();
+	bool IsHandleValid();
+	void InvalidateHandle();
 
 	// input interest
 	void SetKeyboardInputEnabled(bool state);

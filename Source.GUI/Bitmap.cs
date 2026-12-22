@@ -155,7 +155,7 @@ class Bitmap : IImage
 
 	bool Evict() {
 		if (ID != 0) {
-			// Surface.DestroyTextureID(in ID); todo
+			Surface.DestroyTextureID(in ID);
 			ID = 0;
 			Uploaded = false;
 			return true;

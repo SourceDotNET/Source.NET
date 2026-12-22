@@ -2755,6 +2755,10 @@ public class Panel : IPanel
 	}
 	public bool IsAutoDeleteSet() => AutoDelete;
 
+	bool HandleValid = true;
+	public bool IsHandleValid() => HandleValid;
+	public void InvalidateHandle() => HandleValid = false;
+
 	public bool Disposed() => IsMarkedForDeletion();
 	public virtual void Dispose() {
 #if GMOD_DLL
