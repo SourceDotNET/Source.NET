@@ -7,6 +7,8 @@
 //	DYNAMIC: "STATIC_LIGHT"				"0..1"
 //  DYNAMIC: "NUM_LIGHTS"				"0..2"
 
+//  SKIP: $USE_STATIC_CONTROL_FLOW && ( $NUM_LIGHTS > 0 )
+
 layout(location = 0) in vec3 v_Position;
 layout(location = 1) in vec3 v_Normal;
 layout(location = 7) in ivec4 v_BoneIndex;

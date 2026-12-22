@@ -9,6 +9,8 @@
 // DYNAMIC: "PIXELFOGTYPE"				"0..1"
 // DYNAMIC: "WRITE_DEPTH_TO_DESTALPHA"	"0..1"
 
+// SKIP: $MULTITEXTURE && $BASETEXTURE
+
 layout(location = 0) in vec2 vs_BumpTexCoord;
 layout(location = 1) in vec3 vs_TangentEyeVect;
 layout(location = 2) in vec4 vs_ReflectXY_RefractYX;

@@ -2,6 +2,8 @@
 // STATIC: "BASETEXTURE"				"0..1"
 // STATIC: "MULTITEXTURE"				"0..1"
 
+// SKIP: $MULTITEXTURE && $BASETEXTURE
+
 layout(location = 0) in vec3 v_Position;
 layout(location = 1) in vec3 v_Normal;
 layout(location = 4) in vec3 v_TangentS;

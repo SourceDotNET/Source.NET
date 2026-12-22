@@ -907,6 +907,9 @@ public class ShaderSystem : IShaderSystemInternal
 			combos.Configure(file, staticIndex);
 			bool vertex = type == ShaderType.Vertex;
 			for (int i = 0; i < combos.DynamicComboCount; i++) {
+				if (combos.IsSkipped(i))
+					continue;
+
 				string defines = combos.GetVariantDefines(i);
 				if (vertex)
 					LoadVertexShader(file, defines);
@@ -917,15 +920,16 @@ public class ShaderSystem : IShaderSystemInternal
 
 		NewStaticCombos.Clear();
 	}
-	Dictionary<string, (List<ShaderCombo> Static, List<ShaderCombo> Dynamic)> comboCache = [];
+	Dictionary<string, (List<ShaderCombo> Static, List<ShaderCombo> Dynamic, List<SkipExpr> Skips)> comboCache = [];
 
-	internal (List<ShaderCombo> Static, List<ShaderCombo> Dynamic) GetShaderCombos(ReadOnlySpan<char> name) {
+	internal (List<ShaderCombo> Static, List<ShaderCombo> Dynamic, List<SkipExpr> Skips) GetShaderCombos(ReadOnlySpan<char> name) {
 		string key = new(name);
 		if (comboCache.TryGetValue(key, out var cached))
 			return cached;
 
 		List<ShaderCombo> statics = [];
 		List<ShaderCombo> dynamics = [];
+		List<string> skipLines = [];
 
 		using IFileHandle? handle = FileSystem.Open($"shaders/{key}", FileOpenOptions.Read, "game");
 		if (handle != null) {
@@ -939,6 +943,11 @@ public class ShaderSystem : IShaderSystemInternal
 				if (!line.StartsWith("//"))
 					continue;
 				ReadOnlySpan<char> body = line[2..].TrimStart();
+
+				if (body.StartsWith("SKIP:")) {
+					skipLines.Add(new(body["SKIP:".Length..]));
+					continue;
+				}
 
 				List<ShaderCombo>? list = null;
 				if (body.StartsWith("STATIC:"))
@@ -977,7 +986,16 @@ public class ShaderSystem : IShaderSystemInternal
 			}
 		}
 
-		var result = (statics, dynamics);
+		List<SkipExpr> skips = [];
+		foreach (string skipLine in skipLines) {
+			SkipExpr? skip = new SkipExprParser(skipLine, statics, dynamics).Parse();
+			if (skip != null)
+				skips.Add(skip);
+			else
+				Warning($"WARNING: Invalid SKIP expression in {key}:{skipLine}\n");
+		}
+
+		var result = (statics, dynamics, skips);
 		comboCache[key] = result;
 		return result;
 	}

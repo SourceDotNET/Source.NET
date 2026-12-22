@@ -438,6 +438,7 @@ internal sealed class ShaderComboState(IShaderSystemInternal shaders, ShaderType
 	ShaderCombo[] dynamicCombos = [];
 	int[] staticComboScales = [];
 	int[] dynamicComboScales = [];
+	List<SkipExpr> skipExpressions = [];
 	int numDynamicCombos = 1;
 	int staticComboIndex;
 	readonly Dictionary<int, nint> variants = [];
@@ -456,16 +457,37 @@ internal sealed class ShaderComboState(IShaderSystemInternal shaders, ShaderType
 		file = fileName;
 		staticComboIndex = staticIndex;
 
-		var (statics, dynamics) = ((ShaderSystem)shaders).GetShaderCombos(fileName);
+		var (statics, dynamics, skips) = ((ShaderSystem)shaders).GetShaderCombos(fileName);
 
 		staticCombos = [.. statics];
 		dynamicCombos = [.. dynamics];
+		skipExpressions = skips;
 
 		staticComboScales = ComputeComboScales(staticCombos, out _);
 		dynamicComboScales = ComputeComboScales(dynamicCombos, out numDynamicCombos);
 	}
 
 	public int DynamicComboCount => numDynamicCombos;
+
+	public bool IsSkipped(int dynamicIndex) {
+		if (skipExpressions.Count == 0)
+			return false;
+
+		Span<int> values = stackalloc int[staticCombos.Length + dynamicCombos.Length];
+		GetComboValues(values, staticCombos, staticComboScales, staticComboIndex);
+		GetComboValues(values[staticCombos.Length..], dynamicCombos, dynamicComboScales, dynamicIndex);
+
+		foreach (SkipExpr skip in skipExpressions) {
+			if (skip.Evaluate(values) != 0)
+				return true;
+		}
+		return false;
+	}
+
+	private static void GetComboValues(Span<int> values, ShaderCombo[] combos, int[] scales, int index) {
+		for (int i = 0; i < combos.Length; i++)
+			values[i] = combos[i].Min + (index / scales[i]) % combos[i].Range;
+	}
 
 	private static int[] ComputeComboScales(ShaderCombo[] combos, out int total) {
 		int[] scales = new int[combos.Length];
@@ -478,7 +500,7 @@ internal sealed class ShaderComboState(IShaderSystemInternal shaders, ShaderType
 	}
 
 	public int GetStaticComboScale(string fileName, ReadOnlySpan<char> name) {
-		var (statics, _) = ((ShaderSystem)shaders).GetShaderCombos(fileName);
+		var (statics, _, _) = ((ShaderSystem)shaders).GetShaderCombos(fileName);
 		int scale = 1;
 		for (int i = 0; i < statics.Count; i++) {
 			if (name.SequenceEqual(statics[i].Name))

@@ -11,6 +11,10 @@
 //  DYNAMIC: "FASTPATH"					"0..1"
 //  DYNAMIC: "LIGHTING_PREVIEW"			"0..1"
 
+//  SKIP: !$BUMPMAP && $DIFFUSEBUMPMAP
+//  SKIP: $BUMPMASK && $SEAMLESS
+//  SKIP: $FASTPATH && $LIGHTING_PREVIEW
+
 layout(location = 0) in vec3 v_Position;
 layout(location = 1) in vec3 v_Normal;
 layout(location = 2) in vec4 v_Color;

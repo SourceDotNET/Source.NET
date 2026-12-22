@@ -14,6 +14,10 @@
 //  DYNAMIC: "LIGHTING_PREVIEW"			"0..1"
 //  DYNAMIC: "NUM_LIGHTS"				"0..2"
 
+//  SKIP: $USE_STATIC_CONTROL_FLOW && ( $NUM_LIGHTS > 0 )
+//  SKIP: ($SEPARATE_DETAIL_UVS) && ($SEAMLESS_DETAIL)
+//  SKIP: ($DONT_GAMMA_CONVERT_VERTEX_COLOR && ( ! $VERTEXCOLOR ) )
+
 layout(location = 0) in vec3 v_Position;
 layout(location = 1) in vec3 v_Normal;
 layout(location = 2) in vec4 v_Color;
