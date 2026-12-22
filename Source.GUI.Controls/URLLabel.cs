@@ -1,4 +1,5 @@
 using Source.Common.Formats.Keyvalues;
+using Source.Common.GarrysMod.Lua;
 using Source.Common.GUI;
 using Source.Common.Input;
 
@@ -19,21 +20,31 @@ public class URLLabel : Label
 
 	public void SetURL(ReadOnlySpan<char> url) => URL = url.ToString();
 
-	public override void OnMousePressed(ButtonCode code) {
 #if GMOD_DLL
-		if (code != ButtonCode.MouseLeft || URL == null)
-			return;
-
-		ReadOnlySpan<char> url = URL;
+	internal static void RequestOpenURL(ReadOnlySpan<char> url) {
 		if (url.Length > 2048 || url.Contains('\n') || url.Contains('\r'))
 			return;
 
 		if (!url.StartsWith("http://") && !url.StartsWith("https://"))
 			return;
 
-		// TODO lua RequestOpenURL(url)
-#else
+		ILuaInterface? menu = get?.LuaShared()?.GetLuaInterface((byte)State.Menu);
+		if (menu == null)
+			return;
+
+		menu.PushSpecial(Special.Glob);
+		menu.GetField(-1, "RequestOpenURL");
+		menu.PushString(url);
+		menu.CallFunctionProtected(1, 0, true);
+		menu.Pop(1);
+	}
+#endif
+
+	public override void OnMousePressed(ButtonCode code) {
 		if (code == ButtonCode.MouseLeft && URL != null)
+#if GMOD_DLL
+			RequestOpenURL(URL);
+#else
 			system.ShellExecute("open", URL);
 #endif
 	}

@@ -241,24 +241,23 @@ public class Button : Label
 	}
 
 	public override void OnSetFocus() {
-#if GMOD_DLL
-		// todo: OnGetFocus hook
-#endif
 		InvalidateLayout(false);
 		base.OnSetFocus();
 	}
 
 	public override void OnKillFocus(Panel? newPanel) {
-#if GMOD_DLL
-		// todo: OnLoseFocus hook
-#endif
 		InvalidateLayout(false);
 		base.OnKillFocus(newPanel);
 	}
 
 	public override void OnMousePressed(ButtonCode code) {
 #if GMOD_DLL
-		// todo: OnMousePressed hook
+		if (PushLuaHook(LUA_POOLEDSTRING.OnMousePressed)) {
+			PushLua(Lua!, LuaType.Panel);
+			Lua!.PushNumber((int)code);
+			if (Lua.CallInternalGetBool(2))
+				return;
+		}
 #endif
 		if (!IsEnabled())
 			return;
@@ -292,11 +291,17 @@ public class Button : Label
 	}
 
 	public override void OnMouseReleased(ButtonCode code) {
-#if GMOD_DLL
-		// todo: OnMouseReleased hook
-#endif
 		if (IsUseCaptureMouseEnabled())
 			Input.SetMouseCapture(null);
+
+#if GMOD_DLL
+		if (PushLuaHook(LUA_POOLEDSTRING.OnMouseReleased)) {
+			PushLua(Lua!, LuaType.Panel);
+			Lua!.PushNumber((int)code);
+			if (Lua.CallInternalGetBool(2))
+				return;
+		}
+#endif
 
 		if (ActivationType == ActivationType.OnPressed)
 			return;
@@ -431,9 +436,6 @@ public class Button : Label
 	IBorder? DefaultBorder, DepressedBorder, KeyFocusBorder;
 
 	public override void ApplySchemeSettings(IScheme scheme) {
-#if GMOD_DLL
-		// todo: ApplySchemeSettings hook
-#endif
 		base.ApplySchemeSettings(scheme);
 		DefaultBorder = scheme.GetBorder("ButtonBorder");
 		DepressedBorder = scheme.GetBorder("ButtonDepressedBorder");

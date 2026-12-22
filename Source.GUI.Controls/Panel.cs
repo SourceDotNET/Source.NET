@@ -1405,6 +1405,7 @@ public class Panel : IPanel
 	}
 
 	static readonly ConVar vgui_luapaint = new("vgui_luapaint", "1", FCvar.None);
+	static readonly ConVar vgui_visualizelayout = new("vgui_visualizelayout", "0", FCvar.None, "Draw red rectangles over panels that have their InvalidateLayout hooks called. Useful for determening excessive updates.");
 
 	static readonly List<Panel> DrawOnTopPanels = [];
 	static bool PaintingDrawOnTop;
@@ -1706,7 +1707,16 @@ public class Panel : IPanel
 			Flags &= ~PanelFlags.NeedsLayout;
 
 #if GMOD_DLL
-		// todo VisualizeLayout hook
+		if (vgui_visualizelayout.GetBool() && Lua != null && Lua.Global() != null) {
+			ILuaObject func = Lua.CreateObject();
+			Lua.Global().GetMember("VisualizeLayout", func);
+			if (func.isFunction()) {
+				func.Push();
+				PushLua(Lua, LuaType.Panel);
+				Lua.CallInternalNoReturns(1);
+			}
+			func.UnReference();
+		}
 		PerformDockLayout();
 
 		LayoutCount++;

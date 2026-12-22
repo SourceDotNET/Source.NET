@@ -7,6 +7,7 @@ using Source.Common.Client;
 using Source.Common.Commands;
 using Source.Common.Engine;
 using Source.Common.Filesystem;
+using Source.Common.GarrysMod;
 using Source.Common.GUI;
 using Source.Common.Input;
 using Source.Common.Launcher;
@@ -38,6 +39,7 @@ public static class SourceDllMain
 	[Dependency(Required = ClientRequired)] public static IEngineClient engine { get; private set; } = null!;
 	[Dependency(Required = ClientRequired)] public static IGameUIFuncs gameuifuncs { get; private set; } = null!;
 	[Dependency(Required = ClientRequired)] public static IMatSystemSurface matSys { get; private set; } = null!;
+	[Dependency(Required = false)] public static IGet? get { get; private set; }
 
 	public static void Link(IServiceCollection services) {
 		services.AddSingleton<AnimationController>();

@@ -1,6 +1,7 @@
 using CommunityToolkit.HighPerformance;
 
 using Source.Common.Formats.Keyvalues;
+using Source.Common.GarrysMod.Lua;
 using Source.Common.GUI;
 using Source.Common.Input;
 using Source.Common.Utilities;
@@ -116,6 +117,7 @@ public class RichText : Panel
 	bool RecalcSavedRenderState;
 	protected ScrollBar VertScrollBar;
 	List<ClickPanel> ClickableTextPanels = [];
+	Panel? PanelToHandleClickingURLs;
 	struct RenderState
 	{
 		public int X, Y;
@@ -209,7 +211,12 @@ public class RichText : Panel
 
 	public override void OnMousePressed(ButtonCode code) {
 #if GMOD_DLL
-		// todo: OnMousePressed hook
+		if (PushLuaHook(LUA_POOLEDSTRING.OnMousePressed)) {
+			PushLua(Lua!, LuaType.Panel);
+			Lua!.PushNumber((int)code);
+			if (Lua.CallInternalGetBool(2))
+				return;
+		}
 #endif
 		if (code == ButtonCode.MouseLeft) {
 			SelectNone();
@@ -242,11 +249,17 @@ public class RichText : Panel
 	}
 
 	public override void OnMouseReleased(ButtonCode code) {
-#if GMOD_DLL
-		// todo: OnMouseReleased hook
-#endif
 		MouseSelection = false;
 		Input.SetMouseCapture(null);
+
+#if GMOD_DLL
+		if (PushLuaHook(LUA_POOLEDSTRING.OnMouseReleased)) {
+			PushLua(Lua!, LuaType.Panel);
+			Lua!.PushNumber((int)code);
+			if (Lua.CallInternalGetBool(2))
+				return;
+		}
+#endif
 
 		if (GetSelectedRange(out int start, out int end) && end - start == 0)
 			Select[0] = -1;
@@ -254,7 +267,12 @@ public class RichText : Panel
 
 	public override void OnMouseWheeled(int delta) {
 #if GMOD_DLL
-		// todo: OnMouseWheeled hook
+		if (PushLuaHook(LUA_POOLEDSTRING.OnMouseWheeled)) {
+			PushLua(Lua!, LuaType.Panel);
+			Lua!.PushNumber(delta);
+			if (Lua.CallInternalGetBool(2))
+				return;
+		}
 #endif
 		MoveScrollBar(delta);
 	}
@@ -632,9 +650,6 @@ public class RichText : Panel
 	private bool HasText() => TextStream.Count != 0;
 
 	public override void OnKillFocus(Panel? newPanel) {
-#if GMOD_DLL
-		// todo: OnLoseFocus hook
-#endif
 		bool mouseRightClicked = Input.WasMousePressed(ButtonCode.MouseRight);
 		bool mouseRightUp = Input.WasMouseReleased(ButtonCode.MouseRight);
 		bool mouseRightDown = Input.IsMouseDown(ButtonCode.MouseRight);
@@ -1048,6 +1063,66 @@ public class RichText : Panel
 		}
 	}
 
+	public void SetURLClickedHandler(Panel? panelToHandleClickMsg) => PanelToHandleClickingURLs = panelToHandleClickMsg;
+
+	[UiMessage("ClickPanel")]
+	public virtual void OnClickPanel([MessageParam("index")] int index) {
+		Span<char> buf = stackalloc char[512];
+		int outIndex = 0;
+
+		CurrentTextClickable = true;
+		RenderState renderState = default;
+		GenerateRenderStateForTextStreamIndex(index, ref renderState);
+		for (int i = index; i < buf.Length - 1 && i < TextStream.Count; i++) {
+			UpdateRenderState(i, ref renderState);
+			if (!renderState.TextClickable)
+				break;
+
+			buf[outIndex++] = TextStream[i];
+		}
+
+		ReadOnlySpan<char> text = buf[..outIndex];
+
+		int formatStream = FindFormatStreamIndexForTextStreamPos(index);
+		if (FormatStream[formatStream].ClickableTextAction.IsValid())
+			text = FormatStream[formatStream].ClickableTextAction.String();
+
+		PostActionSignal(new KeyValues("TextClicked", "text", text));
+		OnTextClicked(text);
+	}
+
+	public virtual void OnTextClicked(ReadOnlySpan<char> text) {
+		ReadOnlySpan<char> url = text;
+		if (!url.IsEmpty && (url[0] == '"' || url[0] == '\''))
+			url = url[1..];
+
+		if (!url.IsEmpty && url[^1] == '"')
+			url = url[..^1];
+
+#if GMOD_DLL
+		if (PushLuaHook(LUA_POOLEDSTRING.OnTextClicked)) {
+			PushLua(Lua!, LuaType.Panel);
+			Lua!.PushString(url);
+			Lua.CallInternalNoReturns(2);
+		}
+		if (PushLuaHook(LUA_POOLEDSTRING.ActionSignal)) {
+			PushLua(Lua!, LuaType.Panel);
+			Lua!.PushString("TextClicked");
+			Lua.PushString(url);
+			Lua.CallInternalNoReturns(3);
+		}
+#endif
+
+		if (PanelToHandleClickingURLs != null)
+			PostMessage(PanelToHandleClickingURLs, new KeyValues("URLClicked", "url", url));
+		else
+#if GMOD_DLL
+			URLLabel.RequestOpenURL(url);
+#else
+			system.ShellExecute("open", url);
+#endif
+	}
+
 	public virtual void CutSelected() {
 		CopySelected();
 		RequestFocus();
@@ -1082,9 +1157,6 @@ public class RichText : Panel
 	}
 
 	public override void ApplySchemeSettings(IScheme scheme) {
-#if GMOD_DLL
-		// todo: ApplySchemeSettings hook
-#endif
 		base.ApplySchemeSettings(scheme);
 
 		Font = scheme.GetFont("Default", IsProportional());

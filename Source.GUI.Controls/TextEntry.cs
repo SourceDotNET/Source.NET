@@ -628,7 +628,12 @@ public class TextEntry : Panel
 
 	public override void OnMouseReleased(ButtonCode code) {
 #if GMOD_DLL
-		// todo: OnMouseReleased hook
+		if (PushLuaHook(LUA_POOLEDSTRING.OnMouseReleased)) {
+			PushLua(Lua!, LuaType.Panel);
+			Lua!.PushNumber((int)code);
+			if (Lua.CallInternalGetBool(2))
+				return;
+		}
 #endif
 		MouseSelection = false;
 		Input.SetMouseCapture(null);
@@ -691,9 +696,6 @@ public class TextEntry : Panel
 	}
 
 	public override void OnKeyCodePressed(ButtonCode code) {
-#if GMOD_DLL
-		// todo: OnKeyCodePressed hook
-#endif
 		if (code == ButtonCode.KeyEnter) {
 			if (!CatchEnterKey) {
 				base.OnKeyCodePressed(code);
@@ -2135,9 +2137,6 @@ public class TextEntry : Panel
 		SelectAllOnFirstFocus(resourceData.GetInt("selectallonfirstfocus", 0) != 0);
 	}
 	public override void ApplySchemeSettings(IScheme scheme) {
-#if GMOD_DLL
-		// todo: ApplySchemeSettings hook
-#endif
 		base.ApplySchemeSettings(scheme);
 
 		SetFgColor(GetSchemeColor("TextEntry.TextColor", scheme));
