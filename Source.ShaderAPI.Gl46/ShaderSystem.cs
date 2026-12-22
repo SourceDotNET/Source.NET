@@ -811,7 +811,7 @@ public class ShaderSystem : IShaderSystemInternal
 		while (OutstandingCompileJobs > 0) {
 			ProcessCompileJobs(MaxSubmitsPerWait);
 			progress?.Invoke(total - OutstandingCompileJobs, total);
-			if (OutstandingCompileJobs > 0)
+			if (OutstandingCompileJobs > 0 && PendingCompileJobs.Count == 0 && HighPriorityCompileJobs.Count == 0)
 				Thread.Sleep(1);
 		}
 	}
