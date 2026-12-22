@@ -558,6 +558,24 @@ public class TextEntry : Panel
 		SendNewLines = state;
 	}
 
+	public override void OnMouseFocusTicked() {
+		if (MouseDragSelection)
+			OnCursorMoved(0, 0);
+	}
+
+	public override void OnCursorEntered() {
+		MouseDragSelection = false;
+		base.OnCursorEntered();
+	}
+
+	public override void OnCursorExited() {
+		if (MouseSelection)
+			MouseDragSelection = true;
+		base.OnCursorExited();
+	}
+
+	public override void OnMouseCaptureLost() => MouseSelection = false;
+
 	public override void OnCursorMoved(int x, int y) {
 		if (!MouseSelection)
 			return;
@@ -909,8 +927,46 @@ public class TextEntry : Panel
 					break;
 
 
-				// TODO: PageUp
-				// TODO: PageDown
+				case ButtonCode.KeyPageUp: {
+						int val = 0;
+						fallThrough = !Multiline && VertScrollBar == null;
+						if (VertScrollBar != null)
+							val = VertScrollBar.GetValue();
+
+						if (Multiline) {
+							int displayLines = GetTall() / (Surface.GetFontTall(Font) + DRAW_OFFSET_Y);
+							for (int i = 0; i < displayLines; i++)
+								GotoUp();
+						}
+
+						if (VertScrollBar != null) {
+							int window = VertScrollBar.GetRangeWindow();
+							int newval = VertScrollBar.GetValue();
+							int linesToMove = window - (val - newval);
+							VertScrollBar.SetValue(val - linesToMove - 1);
+						}
+					}
+					break;
+				case ButtonCode.KeyPageDown: {
+						int val = 0;
+						fallThrough = !Multiline && VertScrollBar == null;
+						if (VertScrollBar != null)
+							val = VertScrollBar.GetValue();
+
+						if (Multiline) {
+							int displayLines = GetTall() / (Surface.GetFontTall(Font) + DRAW_OFFSET_Y);
+							for (int i = 0; i < displayLines; i++)
+								GotoDown();
+						}
+
+						if (VertScrollBar != null) {
+							int window = VertScrollBar.GetRangeWindow();
+							int newval = VertScrollBar.GetValue();
+							int linesToMove = window - (newval - val);
+							VertScrollBar.SetValue(val + linesToMove + 1);
+						}
+					}
+					break;
 
 				case ButtonCode.KeyF1:
 				case ButtonCode.KeyF2:
@@ -2061,6 +2117,15 @@ public class TextEntry : Panel
 		PerformLayout();
 	}
 
+	public void SetToFullHeight() {
+		PerformLayout();
+		GetSize(out int wide, out int tall);
+
+		tall = GetNumLines() * (Surface.GetFontTall(Font) + DRAW_OFFSET_Y) + DRAW_OFFSET_Y + 2;
+		SetSize(wide, tall);
+		PerformLayout();
+	}
+
 	public void SetEditable(bool state) {
 		if (state)
 			SetDropEnabled(true, 1);
@@ -2118,9 +2183,33 @@ public class TextEntry : Panel
 		base.OnSetFocus();
 	}
 
+	[UiMessage("ScrollBarSliderMoved")]
+	public virtual void OnSliderMoved() => Repaint();
+
+	public override bool RequestInfo(KeyValues outputData) {
+		if (0 == stricmp(outputData.Name, "GetText")) {
+			Span<char> buf = stackalloc char[256];
+			GetText(buf);
+			outputData.SetString("text", buf);
+			return true;
+		}
+		else if (0 == stricmp(outputData.Name, "GetState")) {
+			Span<char> buf = stackalloc char[64];
+			GetText(buf);
+			outputData.SetInt("state", atoi(buf));
+			return true;
+		}
+
+		return base.RequestInfo(outputData);
+	}
+
+	[UiMessage("SetText")]
 	public virtual void OnSetText(ReadOnlySpan<char> text) {
 		SetText(text);
 	}
+
+	[UiMessage("SetState")]
+	public virtual void OnSetState(int state) => SetText(state.ToString());
 
 	public override void ApplySettings(KeyValues resourceData) {
 		base.ApplySettings(resourceData);

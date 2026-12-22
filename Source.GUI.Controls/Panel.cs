@@ -181,6 +181,7 @@ public class Panel : IPanel
 		AddPropertyConverter("float", floatConverter);
 		AddPropertyConverter("int", intConverter);
 		AddPropertyConverter("Color", colorConverter);
+		AddPropertyConverter("bool", boolConverter);
 		AddPropertyConverter("HFont", fontConverter);
 		AddPropertyConverter("IFont", fontConverter);
 
@@ -198,6 +199,7 @@ public class Panel : IPanel
 	static readonly FloatProperty floatConverter = new();
 	static readonly IntProperty intConverter = new();
 	static readonly ColorProperty colorConverter = new();
+	static readonly BoolProperty boolConverter = new();
 	static readonly FontProperty fontConverter = new();
 	static readonly ProportionalFloatProperty p_floatConverter = new();
 	static readonly ProportialIntProperty p_intConverter = new();
@@ -2270,8 +2272,16 @@ public class Panel : IPanel
 		InsetBottom = (short)bottom;
 	}
 
-	public void SetKeyboardInputEnabled(bool state) {
+	public virtual void SetKeyboardInputEnabled(bool state) {
 		KbInput = state;
+		for (int i = 0; i < GetChildCount(); i++)
+			GetChild(i).SetKeyboardInputEnabled(state);
+
+		if (!state) {
+			Panel? parent = GetParent();
+			if (parent != null && parent.GetCurrentKeyFocus() == this)
+				parent.RequestFocusNext();
+		}
 	}
 
 	public void SetMinimumSize(int wide, int tall) {
@@ -2293,8 +2303,9 @@ public class Panel : IPanel
 			SetSize(currentWidth, currentHeight);
 	}
 
-	public void SetMouseInputEnabled(bool state) {
+	public virtual void SetMouseInputEnabled(bool state) {
 		MouseInput = state;
+		Surface.CalculateMouseVisible();
 	}
 
 	public void SetName(ReadOnlySpan<char> panelName) {
@@ -2716,7 +2727,6 @@ public class Panel : IPanel
 		OnMousePressed(code);
 #endif
 	}
-	[UiMessage("MouseReleased")]
 	public virtual void OnMouseReleased(ButtonCode code) {
 #if GMOD_DLL
 		if (IsWorldClicker())
@@ -2729,7 +2739,6 @@ public class Panel : IPanel
 #endif
 	}
 	public virtual void OnMouseMismatchedRelease(ButtonCode code, IPanel? pressedPanel) { }
-	[UiMessage("MouseWheeled")]
 	public virtual void OnMouseWheeled(int delta) {
 #if GMOD_DLL
 		if (PushLuaHook(LUA_POOLEDSTRING.OnMouseWheeled)) {
@@ -2867,8 +2876,7 @@ public class Panel : IPanel
 	}
 
 
-	[UiMessage("KeyTyped")]
-	public virtual void OnKeyTyped(char unichar) { }
+	public virtual void OnKeyTyped(char unichar) => CallParentFunction(new KeyValues("KeyTyped", "unichar", unichar));
 	public virtual void OnKeyCodeReleased(ButtonCode code) {
 #if GMOD_DLL
 		if (PushLuaHook(LUA_POOLEDSTRING.OnKeyCodeReleased)) {
@@ -3039,6 +3047,47 @@ public class Panel : IPanel
 		}
 
 		OnMouseDoublePressed(code);
+	}
+
+	[UiMessage("MouseReleased")]
+	private void InternalMouseReleased(ButtonCode code) {
+		if (!ShouldHandleInputMessage())
+			return;
+
+		if (IsCursorNone())
+			return;
+
+		if (!IsMouseInputEnabled())
+			return;
+
+		if (IsBuildGroupEnabled()) {
+			// if (BuildGroup.MouseReleased(code, this))
+			// 	return;
+		}
+
+		OnMouseReleased(code);
+	}
+
+	[UiMessage("MouseWheeled")]
+	private void InternalMouseWheeled(int delta) {
+		if (IsBuildGroupEnabled() || !IsMouseInputEnabled())
+			return;
+
+		if (!ShouldHandleInputMessage())
+			return;
+
+		OnMouseWheeled(delta);
+	}
+
+	[UiMessage("KeyTyped")]
+	private void InternalKeyTyped(char unichar) {
+		if (!ShouldHandleInputMessage())
+			return;
+
+		if (IsKeyboardInputEnabled())
+			OnKeyTyped(unichar);
+		else
+			CallParentFunction(new KeyValues("KeyTyped", "unichar", unichar));
 	}
 
 	[UiMessage("KeyCodeReleased")]
@@ -3494,6 +3543,22 @@ class IntProperty : IPanelAnimationPropertyConverter
 
 	public void InitFromDefault(Panel panel, ref PanelAnimationMapEntry entry) {
 		entry.Set(panel, atoi(entry.DefaultValue));
+	}
+}
+class BoolProperty : IPanelAnimationPropertyConverter
+{
+	public void GetData(Panel panel, KeyValues kv, ref PanelAnimationMapEntry entry) {
+		object? data = entry.Get(panel);
+		if (data == null) return;
+		kv.SetInt(entry.ScriptName, (bool)data ? 1 : 0);
+	}
+
+	public void SetData(Panel panel, KeyValues kv, ref PanelAnimationMapEntry entry) {
+		entry.Set(panel, kv.GetInt(entry.ScriptName) != 0);
+	}
+
+	public void InitFromDefault(Panel panel, ref PanelAnimationMapEntry entry) {
+		entry.Set(panel, stricmp(entry.DefaultValue, "true") == 0 || atoi(entry.DefaultValue) != 0);
 	}
 }
 class ColorProperty : IPanelAnimationPropertyConverter

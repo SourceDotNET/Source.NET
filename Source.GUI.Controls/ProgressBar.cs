@@ -85,9 +85,9 @@ public class ProgressBar : Panel
 		int secondsRemaining = (int)(totalTime - timeElapsed);
 		if (lastProgressUpdateTime < currentTime) {
 			float progressRate = (float)(currentProgress / timeElapsed);
-			float extrapolatedProgress = (float)(progressRate * (currentTime - lastProgressUpdateTime));
-			float extrapolatedTotalTimee = (float)((currentTime - startTime) / extrapolatedProgress);
-			secondsRemaining = (int)(extrapolatedTotalTimee - timeElapsed);
+			float extrapolatedProgress = (float)(progressRate * (currentTime - startTime));
+			float extrapolatedTotalTime = (float)((currentTime - startTime) / extrapolatedProgress);
+			secondsRemaining = (int)(extrapolatedTotalTime - timeElapsed);
 		}
 
 		if (secondsRemaining == 0 && (totalTime - timeElapsed) > 0)
@@ -96,18 +96,44 @@ public class ProgressBar : Panel
 		int minutesRemaining = secondsRemaining / 60;
 		secondsRemaining %= 60;
 
-		Span<char> minutesBuf = stackalloc char[16];
 		Span<char> secondsBuf = stackalloc char[16];
-		minutesRemaining.TryFormat(minutesBuf, out int minutesLen);
 		secondsRemaining.TryFormat(secondsBuf, out int secondsLen);
 
-		// if (minutesRemaining > 0) {
-		// Span<char> unicodeMinutes = stackalloc char[16];
-		// Span<char> unicodeSeconds = stackalloc char[16];
+		if (minutesRemaining > 0) {
+			Span<char> minutesBuf = stackalloc char[16];
+			minutesRemaining.TryFormat(minutesBuf, out int minutesLen);
 
-		// }
+			ReadOnlySpan<char> unlocalizedString = "#vgui_TimeLeftMinutesSeconds";
+			if (minutesRemaining == 1 && secondsRemaining == 1)
+				unlocalizedString = "#vgui_TimeLeftMinuteSecond";
+			else if (minutesRemaining == 1)
+				unlocalizedString = "#vgui_TimeLeftMinuteSeconds";
+			else if (secondsRemaining == 1)
+				unlocalizedString = "#vgui_TimeLeftMinutesSecond";
 
-		return false; // todo finish
+			Span<char> unlocString = stackalloc char[64];
+			strcpy(unlocString, unlocalizedString);
+			if (addRemainingSuffix)
+				strcat(unlocString, "Remaining");
+
+			Localize.ConstructString(output, Localize.Find(unlocString), minutesBuf[..minutesLen], secondsBuf[..secondsLen]);
+		}
+		else if (secondsRemaining > 0) {
+			ReadOnlySpan<char> unlocalizedString = "#vgui_TimeLeftSeconds";
+			if (secondsRemaining == 1)
+				unlocalizedString = "#vgui_TimeLeftSecond";
+
+			Span<char> unlocString = stackalloc char[64];
+			strcpy(unlocString, unlocalizedString);
+			if (addRemainingSuffix)
+				strcat(unlocString, "Remaining");
+
+			Localize.ConstructString(output, Localize.Find(unlocString), secondsBuf[..secondsLen]);
+		}
+		else
+			return false;
+
+		return true;
 	}
 
 	public int GetBarInset() => BarInset;

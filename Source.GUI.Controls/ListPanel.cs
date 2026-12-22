@@ -17,10 +17,26 @@ class ColumnButton : Button
 	}
 
 	public override void OnMousePressed(ButtonCode code) {
-		base.OnMousePressed(code);
+		if (!IsEnabled())
+			return;
 
+		if (code == ButtonCode.MouseRight) {
+			OpenColumnChoiceMenu();
+			return;
+		}
 
+		if (!IsMouseClickEnabled(code))
+			return;
+
+		if (IsUseCaptureMouseEnabled()) {
+			SetSelected(true);
+			Repaint();
+
+			Input.SetMouseCapture(this);
+		}
 	}
+
+	public void OpenColumnChoiceMenu() => CallParentFunction(new KeyValues("OpenColumnChoiceMenu"));
 }
 
 class Dragger : Panel
@@ -40,6 +56,47 @@ class Dragger : Panel
 		Movable = true;
 		DragPos = 0;
 		SetBlockDragChaining(true);
+	}
+
+	public override void OnMousePressed(ButtonCode code) {
+		if (!Movable)
+			return;
+
+		Input.SetMouseCapture(this);
+		Input.GetCursorPos(out DragPos, out _);
+		Dragging = true;
+	}
+
+	public override void OnMouseDoublePressed(ButtonCode code) {
+		if (Movable)
+			PostMessage(GetParent(), new KeyValues("ResizeColumnToContents", "column", iDragger));
+	}
+
+	public override void OnMouseReleased(ButtonCode code) {
+		if (!Movable)
+			return;
+
+		Input.SetMouseCapture(null);
+		Dragging = false;
+	}
+
+	public override void OnCursorMoved(int x, int y) {
+		if (!Dragging)
+			return;
+
+		Input.GetCursorPos(out x, out _);
+		KeyValues msg = new("ColumnResized");
+		msg.SetInt("column", iDragger);
+		msg.SetInt("delta", x - DragPos);
+		DragPos = x;
+		if (GetParent() != null)
+			VGui.PostMessage(GetParent(), msg, this);
+	}
+
+	public void SetMovable(bool state) {
+		Movable = state;
+		if (IsVisible())
+			SetCursor(state ? CursorCode.SizeWE : CursorCode.Arrow);
 	}
 }
 

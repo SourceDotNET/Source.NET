@@ -882,18 +882,18 @@ public class PropertySheet : EditablePanel
 	[UiMessage("CurrentDefaultButtonSet")]
 	public void OnCurrentDefaultButtonSet(Panel sender) {
 		if (GetParent() != null) {
-			// KeyValues msg = new("CurrentDefaultButtonSet");
-			// msg.SetInt("button", VGui.PanelToHandle(defaultButton));
-			// PostMessage(GetParent()!, msg);
+			KeyValues msg = new("CurrentDefaultButtonSet");
+			msg.SetPtr("button", sender);
+			VGui.PostMessage(GetParent(), msg, sender);
 		}
 	}
 
 	[UiMessage("DefaultButtonSet")]
 	public void OnDefaultButtonSet(Panel sender) {
 		if (GetParent() != null) {
-			// KeyValues msg = new("DefaultButtonSet");
-			// msg.SetInt("button", VGui.PanelToHandle(defaultButton));
-			// PostMessage(GetParent()!, msg);
+			KeyValues msg = new("DefaultButtonSet");
+			msg.SetPtr("button", sender);
+			VGui.PostMessage(GetParent(), msg, sender);
 		}
 	}
 

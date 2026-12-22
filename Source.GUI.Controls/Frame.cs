@@ -165,6 +165,7 @@ public class GripPanel : Panel
 		else
 			GetParent()!.OnMousePressed(code);
 	}
+	public override void OnMouseDoublePressed(ButtonCode code) => GetParent()!.OnMouseDoublePressed(code);
 	public override void OnMouseCaptureLost() {
 		base.OnMouseCaptureLost();
 		Dragging = false;
@@ -548,6 +549,20 @@ public class Frame : EditablePanel
 		Activate();
 		PreviousModal = Input.GetAppModalSurface();
 		Input.SetAppModalSurface(this);
+	}
+
+	public override void OnKeyTyped(char unichar) { } // todo: hotkeys
+
+	public override void Dispose() {
+		if (Input.GetAppModalSurface() == this) {
+			Input.ReleaseAppModalSurface();
+			if (PreviousModal != null) {
+				Input.SetAppModalSurface(PreviousModal);
+				PreviousModal = null;
+			}
+		}
+
+		base.Dispose();
 	}
 
 	public Frame(Panel? parent, ReadOnlySpan<char> name, bool showTaskbarIcon = true, bool popup = true) : base(parent, name) {

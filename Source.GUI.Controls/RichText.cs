@@ -265,6 +265,65 @@ public class RichText : Panel
 			Select[0] = -1;
 	}
 
+	public override void OnMouseDoublePressed(ButtonCode code) {
+		if (!Interactive)
+			return;
+
+		if (code == ButtonCode.MouseLeft) {
+			OnMousePressed(code);
+
+			int selectSpotStart, selectSpotEnd;
+			GotoWordLeft();
+			selectSpotStart = CursorPos;
+			GotoWordRight();
+			selectSpotEnd = CursorPos;
+
+			if (CursorPos > 0 && (CursorPos - 1) < TextStream.Count) {
+				if (char.IsWhiteSpace(TextStream[CursorPos - 1])) {
+					selectSpotEnd--;
+					CursorPos--;
+				}
+			}
+
+			Select[0] = selectSpotStart;
+			Select[1] = selectSpotEnd;
+			MouseSelection = true;
+		}
+	}
+
+	public override void OnMouseCaptureLost() => MouseSelection = false;
+
+	private void GotoWordRight() {
+		while (++CursorPos < TextStream.Count)
+			if (char.IsWhiteSpace(TextStream[CursorPos]))
+				break;
+
+		while (++CursorPos < TextStream.Count)
+			if (!char.IsWhiteSpace(TextStream[CursorPos]))
+				break;
+
+		if (CursorPos > TextStream.Count)
+			CursorPos = TextStream.Count;
+
+		Repaint();
+	}
+
+	private void GotoWordLeft() {
+		if (CursorPos < 1)
+			return;
+
+		while (--CursorPos >= 0)
+			if (!char.IsWhiteSpace(TextStream[CursorPos]))
+				break;
+
+		while (--CursorPos >= 0)
+			if (char.IsWhiteSpace(TextStream[CursorPos]))
+				break;
+
+		CursorPos++;
+		Repaint();
+	}
+
 	public override void OnMouseWheeled(int delta) {
 #if GMOD_DLL
 		if (PushLuaHook(LUA_POOLEDSTRING.OnMouseWheeled)) {
@@ -1154,6 +1213,38 @@ public class RichText : Panel
 	public void SelectNone() {
 		Select[0] = -1;
 		Repaint();
+	}
+
+	[UiMessage("ScrollBarSliderMoved")]
+	public virtual void OnSliderMoved() {
+		RecalcSavedRenderState = true;
+		Repaint();
+	}
+
+	public override bool RequestInfo(KeyValues outputData) {
+		if (0 == stricmp(outputData.Name, "GetText")) {
+			Span<char> buf = stackalloc char[512];
+			GetText(0, buf);
+			outputData.SetString("text", buf);
+			return true;
+		}
+
+		return base.RequestInfo(outputData);
+	}
+
+	[UiMessage("SetText")]
+	public virtual void OnSetText(ReadOnlySpan<char> text) => SetText(text);
+
+	public override void ApplySettings(KeyValues resourceData) {
+		base.ApplySettings(resourceData);
+		SetMaximumCharCount(resourceData.GetInt("maxchars", -1));
+		SetVerticalScrollbar(resourceData.GetInt("scrollbar", 1) != 0);
+
+		ReadOnlySpan<char> text = resourceData.GetString("text", "");
+		if (!text.IsEmpty) {
+			InitialText = new(text);
+			SetText(text);
+		}
 	}
 
 	public override void ApplySchemeSettings(IScheme scheme) {

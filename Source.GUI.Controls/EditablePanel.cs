@@ -65,6 +65,7 @@ public class EditablePanel : Panel
 	public override void ApplySettings(KeyValues resourceData) {
 		base.ApplySettings(resourceData);
 		BuildGroup.ApplySettings(resourceData);
+		ShouldSkipAutoResize = resourceData.GetBool("skip_autoresize", false);
 	}
 
 	public virtual void ActivateBuildMode() {

@@ -220,17 +220,17 @@ class TextTooltip : BaseTooltip
 			double newTall = (1.0 / 2) * newWide;
 			TooltipWindow.SetMultiline(true);
 			TooltipWindow.SetSize((int)newWide, (int)newTall);
-			// TooltipWindow.SetToFullHeight(); // todo
+			TooltipWindow.SetToFullHeight();
 			TooltipWindow.GetSize(out wide, out tall);
 
-			if (wide < 100) { // && (TooltipWindow.GetNumLines() == 2) todo
+			if (wide < 100 && TooltipWindow.GetNumLines() == 2) {
 				TooltipWindow.SetMultiline(false);
 				TooltipWindow.SetToFullWidth();
 			}
 			else {
 				while (((float)wide / (float)tall) < 2.0f) {
 					TooltipWindow.SetSize(wide + 1, tall);
-					// TooltipWindow.SetToFullHeight();
+					TooltipWindow.SetToFullHeight();
 					TooltipWindow.GetSize(out wide, out tall);
 				}
 			}

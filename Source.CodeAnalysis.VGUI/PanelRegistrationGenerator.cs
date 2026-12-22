@@ -206,6 +206,7 @@ namespace Source.CodeAnalysis.VGUI
 
 		static string TypeName(ITypeSymbol type) {
 			switch (type.SpecialType) {
+				case SpecialType.System_Boolean: return "bool";
 				case SpecialType.System_SByte: return "sbyte";
 				case SpecialType.System_Byte: return "byte";
 				case SpecialType.System_Int16: return "short";

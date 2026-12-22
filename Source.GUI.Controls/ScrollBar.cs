@@ -147,6 +147,22 @@ public class ScrollBar : Panel
 		Button[index]!.SetCommand(new KeyValues("ScrollButtonPressed", "index", index));
 		Validate();
 	}
+	public override void ApplySchemeSettings(IScheme scheme) {
+		base.ApplySchemeSettings(scheme);
+
+		ReadOnlySpan<char> resourceString = scheme.GetResourceString("ScrollBar.Wide");
+		if (!resourceString.IsEmpty) {
+			int value = atoi(resourceString);
+			if (IsProportional())
+				value = SchemeManager.GetProportionalScaledValueEx(GetScheme(), value);
+
+			if (Slider != null && Slider.IsVertical())
+				SetSize(value, GetTall());
+			else
+				SetSize(GetWide(), value);
+		}
+	}
+
 	public override void PerformLayout() {
 		if (Slider != null) {
 			GetPaintSize(out int wide, out int tall);
