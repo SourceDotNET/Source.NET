@@ -83,13 +83,13 @@ class SubRectImage : Image
 		if (cwide == 0 || ctall == 0)
 			return;
 
-		float[] s = new float[2];
-		float[] t = new float[2];
+		Span<float> s = stackalloc float[2];
+		Span<float> t = stackalloc float[2];
 
-		s[0] = Sub[0] / cwide;
-		t[0] = Sub[1] / ctall;
-		s[1] = (Sub[0] + Sub[2]) / cwide;
-		t[1] = (Sub[1] + Sub[3]) / ctall;
+		s[0] = (float)Sub[0] / cwide;
+		t[0] = (float)Sub[1] / ctall;
+		s[1] = (float)(Sub[0] + Sub[2]) / cwide;
+		t[1] = (float)(Sub[1] + Sub[3]) / ctall;
 
 		Surface.DrawTexturedSubRect(Pos[0], Pos[1], Pos[0] + Wide, Pos[1] + Tall, s[0], t[0], s[1], t[1]);
 	}

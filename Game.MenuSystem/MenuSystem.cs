@@ -98,7 +98,12 @@ public class MenuSystem : IMenuSystem
 			CallHook("GameContentChanged");
 		}
 
-		WasInGame = engine.IsInGame();
+		bool inGame = engine.IsInGame();
+#if GMOD_DLL
+		if (WasInGame && !inGame)
+			Surface.GMOD_FreeFontMaterials();
+#endif
+		WasInGame = inGame;
 
 		UGCDownloadManager.Think();
 	}

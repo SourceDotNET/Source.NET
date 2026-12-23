@@ -37,7 +37,8 @@ public class MaterialDict(MaterialSystem materials) : IEnumerable<IMaterialInter
 
 	public void RemoveMaterial(IMaterialInternal material) {
 		MaterialLookup lookup = new(material, material.GetName().Hash(), material.IsManuallyCreated());
-		Dict.Remove(lookup.Hash());
+		if (Dict.TryGetValue(lookup.Hash(), out MaterialLookup mat) && mat.Material == material)
+			Dict.Remove(lookup.Hash());
 	}
 
 	public IEnumerator<IMaterialInternal> GetEnumerator() {

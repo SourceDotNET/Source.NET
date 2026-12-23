@@ -34,7 +34,7 @@ public enum FontDrawType
 	Default,
 	NonAdditive,
 	Additive,
-	Count
+	Count = 2
 }
 
 public enum SurfaceFeature

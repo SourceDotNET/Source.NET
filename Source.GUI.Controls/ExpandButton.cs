@@ -44,7 +44,7 @@ class ExpandButton : ToggleButton
 		char ch = IsSelected() ? '6' : '4';
 
 		GetSize(out int w, out int h);
-		Surface.GetTextSize(Font!, ch.ToString(), out int tw, out int th);
+		Surface.GetTextSize(Font!, [ch], out int tw, out int th);
 		Surface.DrawSetTextColor(Color);
 		Surface.DrawSetTextPos((w - tw) / 2, (h - th) / 2);
 		Surface.DrawChar(ch);

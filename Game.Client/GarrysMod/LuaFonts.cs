@@ -107,7 +107,11 @@ public static class LuaFonts
 			return;
 		}
 
+#if GMOD_DLL
+		Surface.GMOD_ClearFontCache();
+#else
 		Surface.ClearTemporaryFontCache();
+#endif
 	}
 
 	public static void RecreateFonts() {

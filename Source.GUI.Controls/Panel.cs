@@ -321,7 +321,7 @@ public class Panel : IPanel
 	BaseTooltip? Tooltips;
 	bool ToolTipOverridden;
 	readonly List<Panel> Children = [];
-	readonly List<OverrideableColorEntry> OverrideableColorEntries = [];
+	List<OverrideableColorEntry>? OverrideableColorEntries = null;
 
 	IPanel? SkipChild;
 	bool IsSilent;
@@ -339,14 +339,14 @@ public class Panel : IPanel
 	public void SetPaintBackgroundType(PaintBackgroundType type) => PaintBackgroundType = type;
 	public void SetSilentMode(bool silent) => IsSilent = silent;
 
-	List<IPanel> ActionSignalTargets = [];
-	HashSet<IPanel> ActionSignalTargetsLookup = [];
+	List<IPanel>? ActionSignalTargets;
 
 	public void AddActionSignalTarget(IPanel? messageTarget) {
 		if (messageTarget == null)
 			return;
 
-		if (ActionSignalTargetsLookup.Add(messageTarget))
+		ActionSignalTargets ??= [];
+		if (!ActionSignalTargets.Contains(messageTarget))
 			ActionSignalTargets.Add(messageTarget);
 	}
 
@@ -354,13 +354,15 @@ public class Panel : IPanel
 		if (messageTarget == null)
 			return;
 
-		if (ActionSignalTargetsLookup.Remove(messageTarget))
-			ActionSignalTargets.Remove(messageTarget);
+		ActionSignalTargets?.Remove(messageTarget);
 	}
 
 	public void PostActionSignal(KeyValues message) {
 		if (!IsSilent) {
 			message.SetPtr("panel", this);
+			if (ActionSignalTargets == null)
+				return;
+
 			int i;
 			for (i = ActionSignalTargets.Count - 1; i > 0; i--) {
 				IPanel? panel = ActionSignalTargets[i];
@@ -2164,8 +2166,9 @@ public class Panel : IPanel
 
 
 	public void SetOverridableColor(ref Color outColor, in Color color) { // is this correct?
-		for (int i = 0; i < OverrideableColorEntries.Count; i++) {
-			OverrideableColorEntry entry = OverrideableColorEntries[i];
+		Span<OverrideableColorEntry> entries = OverrideableColorEntries.AsSpan();
+		for (int i = 0; i < entries.Length; i++) {
+			ref OverrideableColorEntry entry = ref entries[i];
 			if (entry.Overridden) {
 				if (entry.Color() == outColor)
 					return;

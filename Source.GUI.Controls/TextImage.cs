@@ -60,7 +60,7 @@ public class TextImage : Image
 
 #if GMOD_DLL
 	string LocalizationToken = "";
-	[InlineArray(4096)] struct InlineArrayLocalizeBuffer { char first; }
+	[InlineArray(1024)] struct InlineArrayLocalizeBuffer { char first; }
 #endif
 
 	public void SetText(ReadOnlySpan<char> text) {
@@ -71,7 +71,7 @@ public class TextImage : Image
 		LocalizationToken = "";
 		if (text.Length > 0 && text[0] == '#') {
 			InlineArrayLocalizeBuffer buffer = default;
-			if (fileSystem.Language().GetString(text, ((Span<char>)buffer)[..1024])) {
+			if (fileSystem.Language().GetString(text, buffer)) {
 				LocalizationToken = new(text);
 				SetText(((ReadOnlySpan<char>)buffer).SliceNullTerminatedString(), false);
 				return;
@@ -105,7 +105,8 @@ public class TextImage : Image
 		if (text.IsEmpty)
 			text = "";
 
-		Text = new(text.SliceNullTerminatedString());
+		if (Text == null || strcmp(Text, text) != 0)
+			Text = new(text.SliceNullTerminatedString());
 		LineBreaks.Clear();
 		LineXIndent.Clear();
 		RecalculateTruncation = true;

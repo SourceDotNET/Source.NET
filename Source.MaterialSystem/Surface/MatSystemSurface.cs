@@ -617,7 +617,7 @@ public class MatSystemSurface : IMatSystemSurface
 
 		InternalSetMaterial();
 		meshBuilder.Begin(Mesh!, MaterialPrimitiveType.Lines, segments);
-		SurfaceVertex[] vertex = new SurfaceVertex[2];
+		Span<SurfaceVertex> vertex = stackalloc SurfaceVertex[2];
 		vertex[0].Position = new(x + radius + TranslateX, y + TranslateY);
 		vertex[0].TexCoord = new(1.0f, 0.5f);
 
