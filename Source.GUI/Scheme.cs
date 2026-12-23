@@ -47,7 +47,7 @@ public class Scheme : IScheme
 	}
 	List<SchemeBorder> BorderList = [];
 	IBorder? BaseBorder;
-	KeyValues Borders;
+	KeyValues? Borders;
 
 	Dictionary<UtlSymbol, FontAlias> FontAliases = [];
 
@@ -110,6 +110,8 @@ public class Scheme : IScheme
 
 	internal void LoadFromFile(IPanel? sizingPanel, ReadOnlySpan<char> fileName, ReadOnlySpan<char> inTag, KeyValues inKeys) {
 		inTag = inTag.SliceNullTerminatedString();
+
+		this.fileName = new(fileName.SliceNullTerminatedString());
 
 		Data = inKeys;
 		BaseSettings = Data.FindKey("BaseSettings", true)!;
@@ -503,5 +505,11 @@ public class Scheme : IScheme
 
 			Msg($"  {i++}: HFont:0x{font.GetHashCode():X}, {(trueFontName.IsStringEmpty ? "??" : trueFontName)}, {(fontAlias.IsStringEmpty ? "??" : fontAlias)}, font:{(fontName.IsStringEmpty ? "??" : fontName)}, tall:{Surface.GetFontTall(font)}({Surface.GetFontTallRequested(font)}). {fontFamilyName}\n");
 		}
+	}
+
+	public void Shutdown() {
+		BaseBorder = null;
+		BorderList.Clear();
+		Borders = null;
 	}
 }

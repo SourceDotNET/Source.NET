@@ -9,25 +9,16 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace Source.GUI;
 
-public class SchemeManager : ISchemeManager
+public class SchemeManager(IFileSystem fileSystem, IServiceProvider services) : ISchemeManager
 {
-	readonly IFileSystem fileSystem;
-	readonly IServiceProvider services;
+	readonly IFileSystem fileSystem = fileSystem;
+	readonly IServiceProvider services = services;
 	ISurface? surface;
 
 	[ConCommand("vgui_spew_fonts")]
-	void vgui_spew_fonts(){
-		SpewFonts();
-	}
-
-	public void SpewFonts(){
+	public void SpewFonts() {
 		foreach (var s in Schemes)
 			s.SpewFonts();
-	}
-
-	public SchemeManager(IFileSystem fileSystem, IServiceProvider services) {
-		this.services = services;
-		this.fileSystem = fileSystem;
 	}
 
 	[MemberNotNull(nameof(surface))]
@@ -108,7 +99,7 @@ public class SchemeManager : ISchemeManager
 
 	private int GetProportionalNormalizedValue_(int _, int rootTall, int scaled) {
 		ValidateSurface();
-		surface.GetProportionalBase(out int proW, out int proH);
+		surface.GetProportionalBase(out int _, out int proH);
 		float scale = (float)rootTall / proH;
 
 		return (int)(scaled / scale);
@@ -122,7 +113,7 @@ public class SchemeManager : ISchemeManager
 
 	private int GetProportionalScaledValue_(int _, int rootTall, int normalized) {
 		ValidateSurface();
-		surface.GetProportionalBase(out int proW, out int proH);
+		surface.GetProportionalBase(out int _, out int proH);
 		float scale = (float)rootTall / proH;
 
 		return (int)(normalized * scale);
@@ -147,10 +138,7 @@ public class SchemeManager : ISchemeManager
 			return GetProportionalScaledValue(normalizedValue);
 		}
 
-		Scheme? p = (Scheme?)scheme;
-		if (p == null)
-			throw new Exception();
-
+		Scheme? p = (Scheme?)scheme ?? throw new Exception();
 		IPanel sizing = p.GetSizingPanel();
 		if (sizing == null)
 			return GetProportionalScaledValue(normalizedValue);
@@ -173,10 +161,8 @@ public class SchemeManager : ISchemeManager
 		if (!result)
 			result = data.LoadFromFile(fileSystem, fileName, null);
 
-		if (!result) {
-			data = null;
+		if (!result)
 			return null;
-		}
 
 		Scheme newScheme = initializedFirstScheme ? new Scheme() : Schemes[0];
 		newScheme.LoadFromFile(sizingPanel, fileName, tag, data);
@@ -189,7 +175,7 @@ public class SchemeManager : ISchemeManager
 
 	readonly List<Scheme> Schemes = [];
 
-	private IScheme? FindLoadedScheme(ReadOnlySpan<char> fileName) {
+	private Scheme? FindLoadedScheme(ReadOnlySpan<char> fileName) {
 		for (int i = 0; i < Schemes.Count; i++) {
 			ReadOnlySpan<char> schemeFileName = Schemes[i].GetFileName();
 			if (stricmp(schemeFileName, fileName) == 0)
@@ -215,6 +201,10 @@ public class SchemeManager : ISchemeManager
 	}
 
 	public void Shutdown(bool full = true) {
-		// todo
+		for (int i = full ? 0 : 1; i < Schemes.Count; i++)
+			Schemes[i].Shutdown();
+
+		if (full)
+			Schemes.Clear();
 	}
 }

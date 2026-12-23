@@ -352,8 +352,7 @@ public class VGuiInput : IVGuiInput
 		throw new NotImplementedException();
 	}
 
-	// Trying not to create so many heap keyvalues... hopefully this optimization is alright...
-	KeyValues SetCursorPosKV = new("SetCursorPosInternal");
+	readonly KeyValues SetCursorPosKV = new("SetCursorPosInternal");
 
 	public bool InternalCursorMoved(int x, int y) {
 		SetCursorPosKV.SetInt("xpos", x);
@@ -639,7 +638,14 @@ public class VGuiInput : IVGuiInput
 	}
 
 	public void ReleaseModalSubTree() {
-		throw new NotImplementedException();
+		ref InputContext context = ref GetInputContext(Context);
+
+		if (context.ModalSubTree != null)
+			PostModalSubTreeMessage(context.ModalSubTree, false);
+
+		context.ModalSubTree = null;
+		context.UnhandledMouseClickListener = null;
+		context.RestrictMessagesToModalSubTree = false;
 	}
 
 	readonly static KeyValues KV_KeyFocusTicked = new("KeyFocusTicked");
@@ -722,10 +728,9 @@ public class VGuiInput : IVGuiInput
 			context.KeyFocus?.MoveToFront();
 		}
 
-		ButtonCode repeatCode = ButtonCode.None; //context.KeyRepeater?.KeyRepeated();
-		if (repeatCode != 0) {
+		ButtonCode repeatCode = context.KeyRepeater?.KeyRepeated() ?? ButtonCode.None;
+		if (repeatCode != ButtonCode.None)
 			InternalKeyCodePressed(repeatCode);
-		}
 	}
 
 	private IPanel? CalculateNewKeyFocus() {
@@ -774,8 +779,17 @@ public class VGuiInput : IVGuiInput
 		return wantedKeyFocus;
 	}
 
-	private void InternalKeyCodePressed(ButtonCode repeatCode) {
-		throw new NotImplementedException();
+	private bool InternalKeyCodePressed(ButtonCode code) {
+		ref InputContext context = ref GetInputContext(Context);
+
+		if (!code.IsKeyCode() && !code.IsJoystickCode())
+			return false;
+
+		bool filter = PostKeyMessage(new("KeyCodePressed", "code", (int)code));
+		if (filter)
+			context.KeyRepeater!.KeyDown(code);
+
+		return filter;
 	}
 
 	private bool IsChildOfModalPanel(IPanel? panel, bool checkModalSubTree = true) {
@@ -835,11 +849,37 @@ public class VGuiInput : IVGuiInput
 	}
 
 	public void SetModalSubTree(IPanel? subTree, IPanel? unhandledMouseClickListener, bool restrictMessagesToSubTree = true) {
-		throw new NotImplementedException();
+		ref InputContext context = ref GetInputContext(Context);
+
+		if (context.ModalSubTree != null && context.ModalSubTree != subTree)
+			ReleaseModalSubTree();
+
+		if (subTree == null)
+			return;
+
+		context.ModalSubTree = subTree;
+		context.UnhandledMouseClickListener = unhandledMouseClickListener;
+		context.RestrictMessagesToModalSubTree = restrictMessagesToSubTree;
+
+		PostModalSubTreeMessage(context.ModalSubTree, true);
+	}
+
+	private void PostModalSubTreeMessage(IPanel subTree, bool state) {
+		ref InputContext context = ref GetInputContext(Context);
+		if (context.ModalSubTree == null)
+			return;
+
+		vgui.PostMessage(context.ModalSubTree, new("ModalSubTree", "state", state ? 1 : 0), null);
 	}
 
 	public void SetModalSubTreeReceiveMessages(bool state) {
-		throw new NotImplementedException();
+		ref InputContext context = ref GetInputContext(Context);
+
+		Assert(context.ModalSubTree);
+		if (context.ModalSubTree == null)
+			return;
+
+		context.RestrictMessagesToModalSubTree = state;
 	}
 
 	readonly static KeyValues KV_MouseCaptureLost = new("MouseCaptureLost");
@@ -866,7 +906,14 @@ public class VGuiInput : IVGuiInput
 	}
 
 	public void SetMouseCaptureEx(IPanel? panel, ButtonCode captureStart) {
-		throw new NotImplementedException();
+		SetMouseCapture(panel);
+
+		if (!IsChildOfModalPanel(panel))
+			return;
+
+		ref InputContext context = ref GetInputContext(Context);
+		Assert(context);
+		context.MouseCaptureStartCode = captureStart;
 	}
 
 	readonly static KeyValues KV_CursorExited = new("CursorExited");
@@ -1026,8 +1073,8 @@ public class VGuiInput : IVGuiInput
 				if (focus != null)
 					break;
 			}
-			if (focus == null)
-				focus = surface.GetEmbeddedPanel().IsWithinTraverse(x, y, false);
+
+			focus ??= surface.GetEmbeddedPanel().IsWithinTraverse(x, y, false);
 		}
 
 		if (!IsChildOfModalPanel(focus))
@@ -1095,6 +1142,10 @@ public class VGuiInput : IVGuiInput
 	}
 
 	public void OnKeyCodeUnhandled(ButtonCode code) {
-
+		ref InputContext context = ref GetInputContext(Context);
+		for (int i = 0; i < context.KeyCodeUnhandledListeners?.Count; ++i) {
+			IPanel listener = context.KeyCodeUnhandledListeners[i];
+			vgui.PostMessage(listener, new("KeyCodeUnhandled", "code", (int)code), null);
+		}
 	}
 }
