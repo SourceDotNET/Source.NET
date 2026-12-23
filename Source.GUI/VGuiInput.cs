@@ -9,18 +9,23 @@ using System.Runtime.InteropServices;
 using HInputContext = int;
 namespace Source.GUI;
 
-public unsafe struct InputContext
+[InlineArray((int)ButtonCode.MouseCount)]
+public struct InlineArrayMouseCodeCount<T> { public T item; }
+[InlineArray((int)ButtonCode.Count)]
+public struct InlineArrayButtonCodeCount<T> { public T item; }
+
+public struct InputContext
 {
 	public IPanel? RootPanel;
 
-	public fixed bool MousePressed[(int)ButtonCode.MouseCount];
-	public fixed bool MouseDoublePressed[(int)ButtonCode.MouseCount];
-	public fixed bool MouseDown[(int)ButtonCode.MouseCount];
-	public fixed bool MouseReleased[(int)ButtonCode.MouseCount];
-	public fixed bool KeyPressed[(int)ButtonCode.Count];
-	public fixed bool KeyTyped[(int)ButtonCode.Count];
-	public fixed bool KeyDown[(int)ButtonCode.Count];
-	public fixed bool KeyReleased[(int)ButtonCode.Count];
+	public InlineArrayMouseCodeCount<bool> MousePressed;
+	public InlineArrayMouseCodeCount<bool> MouseDoublePressed;
+	public InlineArrayMouseCodeCount<bool> MouseDown;
+	public InlineArrayMouseCodeCount<bool> MouseReleased;
+	public InlineArrayButtonCodeCount<bool> KeyPressed;
+	public InlineArrayButtonCodeCount<bool> KeyTyped;
+	public InlineArrayButtonCodeCount<bool> KeyDown;
+	public InlineArrayButtonCodeCount<bool> KeyReleased;
 
 	public IPanel? KeyFocus;
 	public IPanel? OldMouseFocus;
@@ -511,9 +516,9 @@ public class VGuiInput : IVGuiInput
 		return filter;
 	}
 
-	public unsafe bool IsKeyDown(ButtonCode code) => GetInputContext(Context).KeyDown[code - ButtonCode.KeyFirst];
+	public bool IsKeyDown(ButtonCode code) => GetInputContext(Context).KeyDown[code - ButtonCode.KeyFirst];
 
-	public unsafe bool IsMouseDown(ButtonCode code) => GetInputContext(Context).MouseDown[code - ButtonCode.MouseFirst];
+	public bool IsMouseDown(ButtonCode code) => GetInputContext(Context).MouseDown[code - ButtonCode.MouseFirst];
 
 	public void OnButtonCodeUnhandled(int code) {
 		throw new NotImplementedException();
@@ -639,7 +644,7 @@ public class VGuiInput : IVGuiInput
 
 	readonly static KeyValues KV_KeyFocusTicked = new("KeyFocusTicked");
 	readonly static KeyValues KV_MouseFocusTicked = new("MouseFocusTicked");
-	public unsafe void RunFrame() {
+	public void RunFrame() {
 		if (DebugMessages == -1) {
 			DebugMessages = CommandLine.FindParm("-vguifocus") != 0 ? 1 : 0;
 		}
@@ -939,7 +944,7 @@ public class VGuiInput : IVGuiInput
 		}
 	}
 
-	private unsafe void SetKeyCodeState(ButtonCode code, bool pressed) {
+	private void SetKeyCodeState(ButtonCode code, bool pressed) {
 		if (!code.IsKeyCode())
 			return;
 
@@ -952,7 +957,7 @@ public class VGuiInput : IVGuiInput
 		context.KeyDown[code - ButtonCode.KeyFirst] = pressed;
 	}
 
-	public unsafe void SetMouseCodeState(ButtonCode code, MouseCodeState state) {
+	public void SetMouseCodeState(ButtonCode code, MouseCodeState state) {
 		if (!code.IsMouseCode())
 			return;
 
@@ -1032,12 +1037,12 @@ public class VGuiInput : IVGuiInput
 		SetMouseFocus(focus);
 	}
 
-	public unsafe bool WasKeyPressed(ButtonCode code) => GetInputContext(Context).KeyPressed[code - ButtonCode.KeyFirst];
-	public unsafe bool WasKeyReleased(ButtonCode code) => GetInputContext(Context).KeyReleased[code - ButtonCode.KeyFirst];
-	public unsafe bool WasKeyTyped(ButtonCode code) => GetInputContext(Context).KeyTyped[code - ButtonCode.KeyFirst];
-	public unsafe bool WasMouseDoublePressed(ButtonCode code) => GetInputContext(Context).MouseDoublePressed[code - ButtonCode.MouseFirst];
-	public unsafe bool WasMousePressed(ButtonCode code) => GetInputContext(Context).MousePressed[code - ButtonCode.MouseFirst];
-	public unsafe bool WasMouseReleased(ButtonCode code) => GetInputContext(Context).MouseReleased[code - ButtonCode.MouseFirst];
+	public bool WasKeyPressed(ButtonCode code) => GetInputContext(Context).KeyPressed[code - ButtonCode.KeyFirst];
+	public bool WasKeyReleased(ButtonCode code) => GetInputContext(Context).KeyReleased[code - ButtonCode.KeyFirst];
+	public bool WasKeyTyped(ButtonCode code) => GetInputContext(Context).KeyTyped[code - ButtonCode.KeyFirst];
+	public bool WasMouseDoublePressed(ButtonCode code) => GetInputContext(Context).MouseDoublePressed[code - ButtonCode.MouseFirst];
+	public bool WasMousePressed(ButtonCode code) => GetInputContext(Context).MousePressed[code - ButtonCode.MouseFirst];
+	public bool WasMouseReleased(ButtonCode code) => GetInputContext(Context).MouseReleased[code - ButtonCode.MouseFirst];
 
 	public bool PostKeyMessage(KeyValues message) {
 		ref InputContext context = ref GetInputContext(Context);
@@ -1061,7 +1066,7 @@ public class VGuiInput : IVGuiInput
 		return filter;
 	}
 
-	public unsafe void InternalKeyCodeTyped(ButtonCode code) {
+	public void InternalKeyCodeTyped(ButtonCode code) {
 		ref InputContext context = ref GetInputContext(Context);
 		if (!code.IsKeyCode())
 			return;
@@ -1071,7 +1076,7 @@ public class VGuiInput : IVGuiInput
 		PostKeyMessage(new KeyValues("KeyCodeTyped").AddSubKey("code", (int)code));
 	}
 
-	public unsafe void InternalKeyTyped(char ch) {
+	public void InternalKeyTyped(char ch) {
 		ref InputContext context = ref GetInputContext(Context);
 		if (ch <= (int)ButtonCode.KeyLast)
 			context.KeyTyped[ch] = true;

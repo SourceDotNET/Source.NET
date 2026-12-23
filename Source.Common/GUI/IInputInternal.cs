@@ -54,24 +54,24 @@ public interface IVGuiInput
 	void GetIMELanguageName(Span<char> buffer);
 	void GetIMELanguageShortCode(Span<char> buffer);
 
-	public unsafe struct LanguageItem
+	public struct LanguageItem
 	{
-		public fixed char ShortName[4];
-		public fixed char MenuName[128];
+		public InlineArray4<char> ShortName;
+		public InlineArray128<char> MenuName;
 		public nint HandleValue;
 		public bool Active;
 	};
 
-	public unsafe struct ConversionModeItem
+	public struct ConversionModeItem
 	{
-		public fixed char MenuName[128];
+		public InlineArray128<char> MenuName;
 		public nint HandleValue;
 		public bool Active;
 	};
 
-	public unsafe struct SentenceModeItem
+	public struct SentenceModeItem
 	{
-		public fixed char MenuName[128];
+		public InlineArray128<char> MenuName;
 		public nint HandleValue;
 		public bool Active;
 	};
