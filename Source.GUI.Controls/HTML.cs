@@ -293,6 +293,9 @@ public class HTML : Panel
 		ContextMenu?.MarkForDeletion();
 		SteamHTMLSurface.RemoveBrowser(BrowserHandle);
 		HCursor?.Clear();
+
+		if (HTMLTextureID != 0)
+			Surface.DestroyTextureID(HTMLTextureID);
 	}
 
 	void OnBrowserReady(HTML_BrowserReady_t browserReady, bool ioFailure) {

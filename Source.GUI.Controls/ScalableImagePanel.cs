@@ -39,7 +39,7 @@ class ScalableImagePanel : Panel
 		base.Dispose();
 
 		if (TextureID != TextureID.INVALID) {
-			// Surface.DeleteTextureID(TextureID);
+			Surface.DestroyTextureID(TextureID);
 			TextureID = TextureID.INVALID;
 		}
 	}

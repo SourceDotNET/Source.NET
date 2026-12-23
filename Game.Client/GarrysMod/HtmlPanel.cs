@@ -43,8 +43,8 @@ public class HtmlPanel : EditablePanel, IHtmlClientListener
 
 	public override void Dispose() {
 		Client?.Close();
-		// if (TextureID != -1)
-		// 	Surface.DestroyTextureID(TextureID); // todo, I thought we had this??
+		if (TextureID != -1)
+			Surface.DestroyTextureID(TextureID);
 		Material?.DecrementReferenceCount();
 		TextureID = -1;
 		Material = null;
