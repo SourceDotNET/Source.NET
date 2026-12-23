@@ -3191,10 +3191,6 @@ public class Panel : IPanel
 	public virtual void OnMessage(KeyValues message, IPanel? sender) {
 		if (HandlerTable.TryGetMessage(message.Name, out PanelMessageHandler handler))
 			handler(this, message, sender);
-#if DEBUG
-		else
-			DevMsg(3, $"Unhandled message '{message.Name}' from {sender}");
-#endif
 		if (vgui_print_messages.GetBool())
 			if (vgui_print_messages.GetInt() == 2 || (!message.Name.Contains("Ticked") && !message.Name.Contains("Moved")))
 				Msg($"Message from {sender} to {this}: {message.Name}\n");

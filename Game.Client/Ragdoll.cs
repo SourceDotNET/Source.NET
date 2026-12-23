@@ -209,7 +209,7 @@ public static class ClientRagdollGlobals
 		ragdoll.Init(ent, studiohdr, forceVector, forceBone, deltaBones0, deltaBones1, currentBonePosition, dt, fixedConstraints);
 
 		if (!ragdoll.IsValid()) {
-			Msg($"Bad ragdoll for {studiohdr.Name()}");
+			Msg($"Bad ragdoll for {studiohdr.Name()}\n");
 			return null;
 		}
 

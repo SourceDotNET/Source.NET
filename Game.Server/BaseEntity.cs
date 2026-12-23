@@ -2343,7 +2343,7 @@ public partial class BaseEntity : IServerEntity
 	public void SetLocalAngularVelocity(in QAngle vecAngVelocity) {
 		if (!IsEntityQAngleVelReasonable(vecAngVelocity)) {
 			if (CheckEmitReasonablePhysicsSpew())
-				Warning($"Bad SetLocalAngularVelocity({vecAngVelocity.X},{vecAngVelocity.Y},{vecAngVelocity.Z}) on {GetDebugName()}");
+				Warning($"Bad SetLocalAngularVelocity({vecAngVelocity.X},{vecAngVelocity.Y},{vecAngVelocity.Z}) on {GetDebugName()}\n");
 			Assert(false);
 			return;
 		}

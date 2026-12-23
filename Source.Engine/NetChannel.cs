@@ -525,7 +525,7 @@ public class NetChannel : INetChannelInfo, INetChannel
 
 					if (subchan.State == SubChannelState.Waiting) {
 						if (Net.net_showfragments.GetBool())
-							Msg($"Resending subchan {subchan.Index}: start {subchan.StartFragment[0]}, num {subchan.NumFragments[0]}");
+							Msg($"Resending subchan {subchan.Index}: start {subchan.StartFragment[0]}, num {subchan.NumFragments[0]}\n");
 
 						subchan.State = SubChannelState.ToSend;
 					}
@@ -1310,7 +1310,7 @@ public class NetChannel : INetChannelInfo, INetChannel
 			}
 
 			if (Net.net_showfragments.GetBool())
-				ConMsg($"Sending subchan {subChan.Index}: start {subChan.StartFragment[i]}, num {subChan.NumFragments[i]}");
+				ConMsg($"Sending subchan {subChan.Index}: start {subChan.StartFragment[i]}, num {subChan.NumFragments[i]}\n");
 
 			subChan.SendSeqNumber = OutSequence;
 			subChan.State = SubChannelState.Waiting;

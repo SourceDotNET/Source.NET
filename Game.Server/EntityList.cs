@@ -326,7 +326,7 @@ public class GlobalEntityList : BaseEntityList
 		for (; info != null; info = info.Next) {
 			BaseEntity? ent = (BaseEntity?)info.Entity;
 			if (ent == null) {
-				DevWarning("NULL entity in global entity list!");
+				DevWarning("NULL entity in global entity list!\n");
 				continue;
 			}
 

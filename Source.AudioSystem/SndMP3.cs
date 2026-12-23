@@ -133,7 +133,7 @@ public static class SndMP3
 			}
 		}
 		catch (Exception e) {
-			Warning($"Unable to get {filename} file length: {e.Message}.");
+			Warning($"Unable to get {filename} file length: {e.Message}.\n");
 		}
 
 		g_MP3Durations[h] = duration;

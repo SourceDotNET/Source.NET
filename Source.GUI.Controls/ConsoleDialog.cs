@@ -206,7 +206,6 @@ public class ConsolePanel : EditablePanel, IConsoleDisplayFunc
 			AddToHistory(incomingText, extra);
 
 		CompletionList.SetVisible(false);
-		base.OnCommand("submit");
 	}
 
 	private void AddToHistory(ReadOnlySpan<char> commandText, ReadOnlySpan<char> extraText) {

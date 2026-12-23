@@ -1747,7 +1747,7 @@ public partial class Host
 	}
 
 	public void EndGame(bool showMainMenu, ReadOnlySpan<char> message) {
-		ConMsg($"Host_EndGame: {message}");
+		ConMsg($"Host_EndGame: {message}\n");
 		Disconnect(showMainMenu);
 		if (sv.IsDedicated()) {
 			Sys.Error($"Host_EndGame: {message}\n");
