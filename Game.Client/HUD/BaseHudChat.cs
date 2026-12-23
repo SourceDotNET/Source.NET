@@ -750,8 +750,87 @@ public class BaseHudChat : EditableHudElement
 #endif
 	}
 
-	protected void TextMsg(bf_read msg) {
+	static Span<char> ConvertCRtoNL(Span<char> str) {
+		str = str.SliceNullTerminatedString();
+		str.Replace('\r', '\n');
+		return str;
+	}
 
+	static void StripEndNewlineFromString(Span<char> str) {
+		int s = (int)strlen(str) - 1;
+		if (s >= 0 && (str[s] == '\n' || str[s] == '\r'))
+			str[s] = '\0';
+	}
+
+	protected void TextMsg(bf_read msg) {
+		Span<char> str = stackalloc char[2048];
+		HudPrint dest = (HudPrint)msg.ReadByte();
+
+		Span<char> buf = stackalloc char[5 * 256];
+		Span<char> output = stackalloc char[256];
+#if GMOD_DLL
+		Span<char> phrase = stackalloc char[1024];
+#endif
+
+		for (int i = 0; i < 5; i++) {
+			Span<char> param = buf.Slice(i * 256, 256);
+			msg.ReadString(str);
+			// todo: hudtextmessage.LookupString
+
+#if GMOD_DLL
+			if (filesystem.Language().GetString(str.SliceNullTerminatedString(), phrase)) {
+				strcpy(param, phrase);
+				continue;
+			}
+#endif
+
+			ReadOnlySpan<char> localized = Localize.Find(str);
+			if (!localized.IsEmpty)
+				strcpy(param, localized);
+			else {
+				if (i != 0)
+					StripEndNewlineFromString(str);
+				strcpy(param, str);
+			}
+		}
+
+		if (cl_showtextmsg.GetInt() == 0)
+			return;
+
+		int len;
+		switch (dest) {
+			case HudPrint.Center:
+				Localize.ConstructString(output, buf[..256], buf[256..512], buf[512..768], buf[768..1024], buf[1024..]);
+				centerprint.Print(ConvertCRtoNL(output));
+				break;
+
+			case HudPrint.Notify:
+				Localize.ConstructString(output, buf[..256], buf[256..512], buf[512..768], buf[768..1024], buf[1024..]);
+				strcpy(str, output);
+				len = (int)strlen(str);
+				if (len != 0 && str[len - 1] != '\n' && str[len - 1] != '\r')
+					strcat(str, "\n");
+				Msg("%s", ConvertCRtoNL(str).ToString());
+				break;
+
+			case HudPrint.Talk:
+				Localize.ConstructString(output, buf[..256], buf[256..512], buf[512..768], buf[768..1024], buf[1024..]);
+				strcpy(str, output);
+				len = (int)strlen(str);
+				if (len != 0 && str[len - 1] != '\n' && str[len - 1] != '\r')
+					strcat(str, "\n");
+				Printf(ChatFilters.None, ConvertCRtoNL(str));
+				break;
+
+			case HudPrint.Console:
+				Localize.ConstructString(output, buf[..256], buf[256..512], buf[512..768], buf[768..1024], buf[1024..]);
+				strcpy(str, output);
+				len = (int)strlen(str);
+				if (len != 0 && str[len - 1] != '\n' && str[len - 1] != '\r')
+					strcat(str, "\n");
+				Msg("%s", ConvertCRtoNL(str).ToString());
+				break;
+		}
 	}
 
 	internal void StartMessageMode(MessageModeType messageModeType) {

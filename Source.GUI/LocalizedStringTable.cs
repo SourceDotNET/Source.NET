@@ -151,83 +151,40 @@ public class LocalizedStringTable(ISystem system, IFileSystem fileSystem) : ILoc
 		return GetValueByIndex(index);
 	}
 
-	// Untested...
 	public void ConstructString(Span<char> localized, ReadOnlySpan<char> format, ReadOnlySpan<char> s1, ReadOnlySpan<char> s2, ReadOnlySpan<char> s3, ReadOnlySpan<char> s4, ReadOnlySpan<char> s5, ReadOnlySpan<char> s6, ReadOnlySpan<char> s7, ReadOnlySpan<char> s8) {
-		const int FORMAT_NOT_MET = 0;
-		const int FORMAT_AWAITING_NEXT = 1;
-		const int FORMAT_AWAITING_STRNUM = 2;
+		if (localized.IsEmpty)
+			return;
+
+		format = format.SliceNullTerminatedString();
 
 		int writePtr = 0;
 		int readPtr = 0;
 
-		int readStrIdx = 0;
+		while (readPtr < format.Length && writePtr < localized.Length - 1) {
+			if (readPtr + 2 < format.Length && format[readPtr] == '%' && format[readPtr + 1] == 's') {
+				ReadOnlySpan<char> param;
+				switch (format[readPtr + 2]) {
+					case '1': param = s1; break;
+					case '2': param = s2; break;
+					case '3': param = s3; break;
+					case '4': param = s4; break;
+					case '5': param = s5; break;
+					case '6': param = s6; break;
+					case '7': param = s7; break;
+					case '8': param = s8; break;
+					default:
+						Warning("Bad format string in LocalizedStringTable.ConstructString\n");
+						localized[writePtr] = '\0';
+						return;
+				}
 
-		int enteringFormat = FORMAT_NOT_MET;
-		while (writePtr < localized.Length) {
-			char c;
-			if (readPtr >= format.Length) {
-				if (enteringFormat == FORMAT_AWAITING_STRNUM)
-					c = '\0';
-				else
-					break;
+				writePtr += param.SliceNullTerminatedString().ClampedCopyTo(localized[writePtr..^1]);
+				readPtr += 3;
 			}
-			else {
-				c = format[readPtr++];
-			}
-
-			switch (enteringFormat) {
-				case FORMAT_NOT_MET:
-					if (c == '%')
-						enteringFormat = FORMAT_AWAITING_NEXT;
-					else
-						localized[writePtr++] = c;
-					break;
-				case FORMAT_AWAITING_NEXT:
-					if (c == '%') {
-						localized[writePtr++] = c;
-						if (writePtr < localized.Length)
-							localized[writePtr++] = c;
-						enteringFormat = FORMAT_NOT_MET;
-					}
-					else if (c == 's') {
-						enteringFormat = FORMAT_AWAITING_STRNUM;
-						readStrIdx = 0;
-					}
-					break;
-				case FORMAT_AWAITING_STRNUM:
-					if (char.IsDigit(c)) {
-						if (readStrIdx != 0)
-							readStrIdx = readStrIdx * 10;
-
-						readStrIdx += c - '0';
-					}
-					else {
-						if (readStrIdx != 0) {
-							ReadOnlySpan<char> t;
-							switch (readStrIdx) {
-								case 1: t = s1; break;
-								case 2: t = s2; break;
-								case 3: t = s3; break;
-								case 4: t = s4; break;
-								case 5: t = s5; break;
-								case 6: t = s6; break;
-								case 7: t = s7; break;
-								case 8: t = s8; break;
-								default: t = ""; break;
-							}
-							int len = t.ClampedCopyTo(localized[writePtr..]);
-							// Go back! We need that character!
-							writePtr += len;
-							if (len != 0)
-								readPtr = readPtr - 1;
-						}
-						enteringFormat = FORMAT_NOT_MET;
-					}
-					break;
-			}
-
-			if (c == '\0')
-				break;
+			else
+				localized[writePtr++] = format[readPtr++];
 		}
+
+		localized[writePtr] = '\0';
 	}
 }
