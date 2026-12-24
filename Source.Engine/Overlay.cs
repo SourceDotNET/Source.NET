@@ -30,7 +30,8 @@ public static class OverlayMgrGlobals
 	public const OverlayFragmentHandle_t OVERLAY_FRAGMENT_INVALID = OverlayFragmentHandle_t.MaxValue;
 	public const OverlayFragmentList_t OVERLAY_FRAGMENT_LIST_INVALID = OverlayFragmentList_t.MaxValue;
 
-	public static readonly OverlayMgr g_OverlayMgr = new();
+	static readonly OverlayMgr g_OverlayMgr = new();
+	public static IOverlayMgr OverlayMgr() => g_OverlayMgr;
 }
 
 [InlineArray(NUM_OVERLAY_TEXCOORDS)] public struct InlineArrayNumOverlayTexCoords<T> { public T item; }
@@ -72,7 +73,7 @@ struct Overlay()
 	public float InvFadeRangeSq;
 }
 
-public class OverlayMgr : IOverlayMgr
+class OverlayMgr : IOverlayMgr
 {
 	const ushort RENDER_QUEUE_INVALID = ushort.MaxValue;
 

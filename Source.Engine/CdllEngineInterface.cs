@@ -544,9 +544,7 @@ public class EngineClient(Cbuf Cbuf, Scr Scr, Con Con, Key Key, IGame game, Host
 	public void SetRestrictServerCommands(bool restrict) => cl.RestrictServerCommands = restrict;
 	public void SetRestrictClientCommands(bool restrict) => cl.RestrictClientCommands = restrict;
 
-	public void SetOverlayBindProxy(int overlayID, object bindProxy) {
-		throw new NotImplementedException();
-	}
+	public void SetOverlayBindProxy(int overlayID, object bindProxy) => OverlayMgr().SetOverlayBindProxy(overlayID, bindProxy);
 
 	public bool CopyFrameBufferToMaterial(ReadOnlySpan<char> materialName) {
 		throw new NotImplementedException();

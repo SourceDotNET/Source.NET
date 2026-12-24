@@ -403,6 +403,11 @@ public partial class Render(
 		MaterialSystem.RegisterLightmapSurfaces();
 		MaterialSystem.CreateSortInfo();
 
+		// if (!modelLoader.Map_GetRenderInfoAllocated()) {
+		// 	modelLoader.Map_LoadDisplacements(MaterialSystem.MaterialSortInfoArray!, false); // FIXME
+		// 	modelLoader.Map_SetRenderInfoAllocated(true);
+		// }
+		// else
 		modelLoader.Map_LoadDisplacements(MaterialSystem.MaterialSortInfoArray!, host_state.WorldModel!);
 
 		ModelLoader.Mod_MarkWaterSurfaces(host_state.WorldModel!);

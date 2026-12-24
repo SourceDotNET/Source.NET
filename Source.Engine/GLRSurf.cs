@@ -728,7 +728,7 @@ public static class GLRSurf
 						if ((ModelLoader.MSurf_Flags(ref surface) & SurfDraw.NoShadows) == 0)
 							renderList.ShadowHandles[sortGroup].Add(ModelLoader.MSurf_ShadowDecals(ref surface));
 					}
-					// OverlayMgr().AddFragmentListToRenderList(sortGroup, MSurf_OverlayFragmentList(surface), false) // todo
+					OverlayMgr().AddFragmentListToRenderList(sortGroup, ModelLoader.MSurf_OverlayFragmentList(ref surface), false);
 				}
 			}
 		}
@@ -843,7 +843,7 @@ public static class GLRSurf
 		Render.DecalSurfacesInit(false);
 #endif
 
-		// TODO overlaymgr
+		OverlayMgr().ClearRenderLists();
 
 		g_ShadowMgr.ClearShadowRenderList();
 	}
@@ -912,9 +912,9 @@ public static class GLRSurf
 			g_ShadowMgr.SetFlashlightStencilMasks(flashlightMask);
 			g_ShadowMgr.RenderFlashlights(flashlightMask);
 
-			// overlaymgr todo
+			OverlayMgr().RenderOverlays(sortGroup);
 			g_ShadowMgr.DrawFlashlightOverlays(sortGroup, flashlightMask);
-			// overlaymgr todo
+			OverlayMgr().ClearRenderLists(sortGroup);
 
 #if !SWDS
 			Render.DecalSurfaceDraw(renderCtx.Context, sortGroup);
@@ -990,7 +990,26 @@ public static class GLRSurf
 
 				Shader_DrawSurfaceDynamic(renderContext.Context, surfID, false);
 
-				// todo
+				ShadowDecalHandle_t decalHandle = ModelLoader.MSurf_ShadowDecals(ref surface);
+				if (decalHandle != SHADOW_DECAL_HANDLE_INVALID)
+					g_ShadowMgr.AddShadowsOnSurfaceToRenderList(decalHandle);
+
+				bool flashlightMask = !((flags & (uint)DrawWorldListFlags.Refraction) != 0 || (flags & (uint)DrawWorldListFlags.Reflection) != 0);
+
+				g_ShadowMgr.RenderFlashlights(flashlightMask);
+
+				OverlayMgr().AddFragmentListToRenderList(i, ModelLoader.MSurf_OverlayFragmentList(ref surface), false);
+				OverlayMgr().RenderOverlays(i);
+
+				g_ShadowMgr.DrawFlashlightOverlays(i, flashlightMask);
+				OverlayMgr().ClearRenderLists(i);
+
+				// DrawDecalsOnSingleSurface(renderContext, surfID); // TODO
+
+				g_ShadowMgr.DrawFlashlightDecalsOnSingleSurface(surfID, flashlightMask);
+
+				g_ShadowMgr.RenderShadows();
+				g_ShadowMgr.ClearShadowRenderList();
 			}
 
 			DrawDebugInformation(surfaceList);

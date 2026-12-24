@@ -502,9 +502,9 @@ public class DispInfo : DispUtilsHelper, IDispInfo
 		// todo
 
 		g_ShadowMgr.RenderFlashlights(flashlightMask);
-		// OverlayMgr().RenderOverlays(sortGroup)
+		OverlayMgr().RenderOverlays(sortGroup);
 		g_ShadowMgr.DrawFlashlightOverlays(sortGroup, flashlightMask);
-		// OverlayMgr().ClearRenderLists(sortGroup)
+		OverlayMgr().ClearRenderLists(sortGroup);
 
 		// DispInfo_BatchDecals(visibleDisps, visibleDispCount);
 		// DispInfo_DrawDecals(visibleDisps, visibleDispCount);
@@ -539,7 +539,7 @@ public class DispInfo : DispUtilsHelper, IDispInfo
 			if (depthOnly)
 				continue;
 #if !SWDS
-			// OverlayMgr().AddFragmentListToRenderList(sortGroup, MSurf_OverlayFragmentList(list[i]), true) // todo
+			OverlayMgr().AddFragmentListToRenderList(sortGroup, ModelLoader.MSurf_OverlayFragmentList(ref ModelLoader.SurfaceHandleFromIndex(list[i])), true);
 #endif
 		}
 	}

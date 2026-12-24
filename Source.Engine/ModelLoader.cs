@@ -942,7 +942,7 @@ public class ModelLoader(IFileSystem fileSystem, Host Host,
 
 #if !SWDS
 		Common.TimestampedLog("  OverlayMgr()->LoadOverlays");
-		// todo
+		OverlayMgr().LoadOverlays();
 #endif
 
 
@@ -1279,7 +1279,7 @@ public class ModelLoader(IFileSystem fileSystem, Host Host,
 
 	bool MapRenderInfoLoaded;
 	public bool Map_GetRenderInfoAllocated() => MapRenderInfoLoaded;
-	private void Map_SetRenderInfoAllocated(bool allocated) => MapRenderInfoLoaded = allocated;
+	public void Map_SetRenderInfoAllocated(bool allocated) => MapRenderInfoLoaded = allocated;
 
 	private void Mod_LoadLeafWaterData() {
 		MapLoadHelper lh = new(LumpIndex.LeafWaterData);
@@ -2349,6 +2349,34 @@ public class ModelLoader(IFileSystem fileSystem, Host Host,
 	void Map_UnloadModel(Model mod) {
 		Assert((mod.LoadFlags & ModelLoaderFlags.ReferenceMask) == 0);
 		mod.LoadFlags &= ~ModelLoaderFlags.Loaded;
+
+#if !SWDS
+		OverlayMgr().UnloadOverlays();
+#endif
+
+		// DeallocateLightingData(ref WorldBrushData);
+
+#if !SWDS
+		// DispInfo_ReleaseMaterialSystemObjects();
+#endif
+
+		// Map_UnloadCubemapSamples();
+
+#if !SWDS
+	// R_DecalTerm(ref WorldBrushData, true);
+#endif
+
+		if (WorldBrushData.DispInfos != null) {
+			// DispInfo_DeleteArray(WorldBrushData.DispInfos);
+			WorldBrushData.DispInfos = null;
+		}
+
+		// todo unloadmaterial
+
+		matSys.DestroySortInfo();
+
+		ClearWorldModel();
+		Map_SetRenderInfoAllocated(false);
 	}
 
 	public Model? ReferenceModel(ReadOnlySpan<char> name, ModelLoaderFlags referenceType) {

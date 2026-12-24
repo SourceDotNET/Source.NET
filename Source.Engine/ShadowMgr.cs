@@ -2126,7 +2126,7 @@ public class ShadowMgr : IShadowMgrInternal, ISpatialLeafEnumerator
 
 			EnableStencilAndScissorMasking(renderContext, flashlightInfo, doMasking);
 
-			// OverlayMgr().RenderOverlays(sortGroup);
+			OverlayMgr().RenderOverlays(sortGroup);
 		}
 
 		renderContext.SetFlashlightMode(false);
