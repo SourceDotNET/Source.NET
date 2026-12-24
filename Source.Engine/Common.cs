@@ -374,11 +374,39 @@ public ref struct CLZSSProcessor
 		public lzss_node_t* pEnd;
 	}
 	unsafe void BuildHash(byte* pData) {
+		lzss_list_t* pList;
 
+		nint targetindex = (nint)pData & (m_nWindowSize - 1);
+		lzss_node_t* pTarget = &m_pHashTarget[targetindex];
+		if (pTarget->pData != null) {
+			pList = &m_pHashTable[*pTarget->pData];
+			if (pTarget->pPrev != null) {
+				pList->pEnd = pTarget->pPrev;
+				pTarget->pPrev->pNext = null;
+			}
+			else {
+				pList->pEnd = null;
+				pList->pStart = null;
+			}
+		}
+
+		pList = &m_pHashTable[*pData];
+		pTarget->pData = pData;
+		pTarget->pPrev = null;
+		pTarget->pNext = pList->pStart;
+		if (pList->pStart != null)
+			pList->pStart->pPrev = pTarget;
+		else
+			pList->pEnd = pTarget;
+		pList->pStart = pTarget;
 	}
+	const int DEFAULT_LZSS_WINDOW_SIZE = 4096;
+
 	unsafe lzss_list_t* m_pHashTable;
 	unsafe lzss_node_t* m_pHashTarget;
-	int m_nWindowSize;
+	readonly int m_nWindowSize;
+
+	public CLZSSProcessor() => m_nWindowSize = DEFAULT_LZSS_WINDOW_SIZE;
 
 	internal unsafe byte* CompressNoAlloc(byte* pInput, int inputLength, byte* pOutputBuf, ref int pOutputSize) {
 		if (inputLength <= (int)(sizeof(lzss_header_t)) + 8) {
