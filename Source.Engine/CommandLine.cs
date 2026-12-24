@@ -119,14 +119,14 @@ public class CommandLine : ICommandLine
 					}
 				}
 
-				if (*src == '*') {
-					if (src == pCommandLine || (inQuotes && char.IsWhiteSpace(src[-1])) || (inQuotes && src == inQuotesStart)) {
+				if (*src == '@') {
+					if (src == pCommandLine || (!inQuotes && char.IsWhiteSpace(src[-1])) || (inQuotes && src == inQuotesStart)) {
 						LoadParametersFromFile(src, dst, MAX_BUFFER_LEN - ((nint)dst - (nint)full), inQuotes);
 						continue;
 					}
 				}
 
-				if ((dst - full) >= (MAX_BUFFER_LEN - ((nint)dst - (nint)full) - 1))
+				if ((dst - full) >= (MAX_BUFFER_LEN - 1))
 					break;
 
 				*dst++ = *src++;
