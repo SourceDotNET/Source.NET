@@ -3,14 +3,19 @@ global using static Source.Engine.OverlayMgrGlobals;
 using OverlayFragmentList_t = ushort;
 using OverlayFragmentVector_t = System.Collections.Generic.List<Source.Engine.OverlayFragment>;
 
+using CommunityToolkit.HighPerformance;
+
 using Source.Common;
 using Source.Common.Commands;
 using Source.Common.Engine;
+using Source.Common.Formats.BSP;
 using Source.Common.MaterialSystem;
 using Source.Common.Mathematics;
 
 using System.Numerics;
 using System.Runtime.CompilerServices;
+
+using static Source.Common.Mathematics.MathLib;
 
 namespace Source.Engine;
 
@@ -122,7 +127,18 @@ class OverlayMgr : IOverlayMgr
 
 	void CleanupMaterial(ushort sortOrder) => throw new NotImplementedException();
 
-	public void ClearRenderLists() => throw new NotImplementedException();
+	public void ClearRenderLists() {
+		for (int i = 0; i < (int)MatSortGroup.Max; ++i)
+			ClearRenderLists(i);
+
+		if (r_overlayfadeenable.GetBool()) {
+			float fadeMin = r_overlayfademin.GetFloat();
+			float fadeMax = r_overlayfademax.GetFloat();
+			FadeMin2 = fadeMin * fadeMin;
+			FadeMax2 = fadeMax * fadeMax;
+			FadeDelta2 = 1.0f / (FadeMax2 - FadeMin2);
+		}
+	}
 
 	bool FadeOverlayFragmentGlobal(OverlayFragment fragment) => throw new NotImplementedException();
 
@@ -130,7 +146,22 @@ class OverlayMgr : IOverlayMgr
 
 	public void AddFragmentListToRenderList(int sortGroup, OverlayFragmentHandle_t fragment, bool bDisp) => throw new NotImplementedException();
 
-	public void ClearRenderLists(int sortGroup) => throw new NotImplementedException();
+	public void ClearRenderLists(int sortGroup) {
+		g_OverlayRenderFrameID++;
+		ushort nextRenderQueue;
+
+		for (int i = FirstRenderQueue[sortGroup]; i != RENDER_QUEUE_INVALID; i = nextRenderQueue) {
+			ref RenderQueueInfo renderQueue = ref RenderQueue[i].Queue[sortGroup];
+			nextRenderQueue = renderQueue.NextRenderQueue;
+
+			renderQueue.VertexCount = 0;
+			renderQueue.IndexCount = 0;
+			renderQueue.FirstFragment = OVERLAY_FRAGMENT_INVALID;
+			renderQueue.NextRenderQueue = RENDER_QUEUE_INVALID;
+		}
+
+		FirstRenderQueue[sortGroup] = RENDER_QUEUE_INVALID;
+	}
 
 	public void RenderOverlays(int sortGroup) => throw new NotImplementedException();
 
@@ -148,7 +179,161 @@ class OverlayMgr : IOverlayMgr
 
 	public void ReSortMaterials() => throw new NotImplementedException();
 
-	public bool LoadOverlays() => throw new NotImplementedException();
+	public bool LoadOverlays() {
+		MapLoadHelper lh = new(LumpIndex.Overlays);
+		MapLoadHelper lh2 = new(LumpIndex.WaterOverlays);
+		MapLoadHelper lhOverlayFades = new(LumpIndex.OverlayFades);
+
+		if ((lh.LumpSize % Unsafe.SizeOf<BSPOverlay>()) != 0)
+			return false;
+		BSPOverlay[] overlaysIn = lh.LoadLumpData<BSPOverlay>();
+
+		if ((lh2.LumpSize % Unsafe.SizeOf<BSPWaterOverlay>()) != 0)
+			return false;
+		BSPWaterOverlay[] waterOverlaysIn = lh2.LoadLumpData<BSPWaterOverlay>();
+
+		if ((lhOverlayFades.LumpSize % Unsafe.SizeOf<BSPOverlayFade>()) != 0)
+			return false;
+		BSPOverlayFade[] overlayFadesIn = lhOverlayFades.LoadLumpData<BSPOverlayFade>();
+
+		int overlayCount = lh.LumpSize / Unsafe.SizeOf<BSPOverlay>();
+		int waterOverlayCount = lh2.LumpSize / Unsafe.SizeOf<BSPWaterOverlay>();
+		int overlayFadeCount = lhOverlayFades.LumpSize / Unsafe.SizeOf<BSPOverlayFade>();
+
+#if DEBUG
+		Warning($"loading overlays countt: {overlayCount}, water: {waterOverlayCount}, fade: {overlayFadeCount}\n");
+#endif
+
+		Overlays.SetCount(overlayCount + waterOverlayCount);
+
+		for (int overlay = 0; overlay < overlayCount; ++overlay) {
+			ref BSPOverlay overlayIn = ref overlaysIn[overlay];
+			ref Overlay overlayOut = ref Overlays.AsSpan()[overlay];
+
+			overlayOut.Id = overlay;
+			overlayOut.TexInfo = overlayIn.TexInfo;
+			if (overlayOut.TexInfo < 0 || overlayOut.TexInfo >= lh.GetMap().NumTexInfo)
+				Error($"COverlayMgr::LoadOverlays: overlay {overlay} has invalid texinfo {overlayOut.TexInfo} ({lh.GetMap().NumTexInfo} texinfos).");
+
+			overlayOut.RenderOrder = (short)overlayIn.GetRenderOrder();
+			if (overlayOut.RenderOrder >= (short)BSPFileCommon.OVERLAY_NUM_RENDER_ORDERS)
+				Error($"COverlayMgr::LoadOverlays: invalid render order ({overlayOut.RenderOrder}) for an overlay.");
+
+			overlayOut.U[0] = overlayIn.U[0];
+			overlayOut.U[1] = overlayIn.U[1];
+			overlayOut.V[0] = overlayIn.V[0];
+			overlayOut.V[1] = overlayIn.V[1];
+
+			if (overlay < overlayFadeCount) {
+				ref BSPOverlayFade overlayFadeIn = ref overlayFadesIn[overlay];
+				overlayOut.FadeDistMinSq = overlayFadeIn.FadeDistMinSq;
+				overlayOut.FadeDistMaxSq = overlayFadeIn.FadeDistMaxSq;
+
+				float fadeRangeSq = overlayFadeIn.FadeDistMaxSq - overlayFadeIn.FadeDistMinSq;
+				overlayOut.InvFadeRangeSq = fadeRangeSq > 0.0f ? 1.0f / fadeRangeSq : 1.0f;
+			}
+			else {
+				overlayOut.FadeDistMinSq = -1.0f;
+				overlayOut.FadeDistMaxSq = 0;
+				overlayOut.InvFadeRangeSq = 1.0f;
+			}
+
+			VectorCopy(overlayIn.Origin, out overlayOut.Origin);
+
+			VectorCopy(overlayIn.UVPoints[0], out overlayOut.UVPoints[0]);
+			VectorCopy(overlayIn.UVPoints[1], out overlayOut.UVPoints[1]);
+			VectorCopy(overlayIn.UVPoints[2], out overlayOut.UVPoints[2]);
+			VectorCopy(overlayIn.UVPoints[3], out overlayOut.UVPoints[3]);
+
+			VectorCopy(overlayIn.BasisNormal, out overlayOut.Basis[2]);
+
+			overlayOut.Basis[0].X = overlayOut.UVPoints[0].Z;
+			overlayOut.Basis[0].Y = overlayOut.UVPoints[1].Z;
+			overlayOut.Basis[0].Z = overlayOut.UVPoints[2].Z;
+
+			if (overlayOut.Basis[0].X == 0.0f && overlayOut.Basis[0].Y == 0.0f && overlayOut.Basis[0].Z == 0.0f)
+				Warning($"Bad overlay basis at ({overlayOut.Origin.X:F6} {overlayOut.Origin.Y:F6} {overlayOut.Origin.Z:F6})!\n");
+
+			CrossProduct(overlayOut.Basis[2], overlayOut.Basis[0], out overlayOut.Basis[1]);
+			VectorNormalize(ref overlayOut.Basis[1]);
+
+			overlayOut.UVPoints[0].Z = 0.0f;
+			overlayOut.UVPoints[1].Z = 0.0f;
+			overlayOut.UVPoints[2].Z = 0.0f;
+
+			if (overlayIn.GetFaceCount() > BSPFileCommon.OVERLAY_BSP_FACE_COUNT)
+				Error($"COverlayMgr::LoadOverlays: overlay {overlay} has {overlayIn.GetFaceCount()} faces, max is {BSPFileCommon.OVERLAY_BSP_FACE_COUNT}.");
+
+			overlayOut.Faces.SetCount(overlayIn.GetFaceCount());
+			for (int face = 0; face < overlayIn.GetFaceCount(); ++face) {
+				if (overlayIn.Faces[face] < 0 || overlayIn.Faces[face] >= lh.GetMap().NumSurfaces)
+					Error($"COverlayMgr::LoadOverlays: overlay {overlay} face {face} refers to surface {overlayIn.Faces[face]} ({lh.GetMap().NumSurfaces} surfaces).");
+
+				overlayOut.Faces[face] = overlayIn.Faces[face];
+			}
+
+			overlayOut.FirstFragment = OVERLAY_FRAGMENT_LIST_INVALID;
+			overlayOut.BindProxy = null;
+		}
+
+		for (int waterOverlay = 0; waterOverlay < waterOverlayCount; ++waterOverlay) {
+			ref BSPWaterOverlay waterOverlayIn = ref waterOverlaysIn[waterOverlay];
+			ref Overlay overlayOut = ref Overlays.AsSpan()[overlayCount + waterOverlay];
+
+			overlayOut.Id = overlayCount + waterOverlay;
+			overlayOut.TexInfo = waterOverlayIn.TexInfo;
+			if (overlayOut.TexInfo < 0 || overlayOut.TexInfo >= lh2.GetMap().NumTexInfo)
+				Error($"COverlayMgr::LoadOverlays: water overlay {waterOverlay} has invalid texinfo {overlayOut.TexInfo} ({lh2.GetMap().NumTexInfo} texinfos).");
+
+			overlayOut.RenderOrder = (short)waterOverlayIn.GetRenderOrder();
+			if (overlayOut.RenderOrder >= (short)BSPFileCommon.OVERLAY_NUM_RENDER_ORDERS)
+				Error($"COverlayMgr::LoadOverlays: invalid render order ({overlayOut.RenderOrder}) for an overlay.");
+
+			overlayOut.U[0] = waterOverlayIn.U[0];
+			overlayOut.U[1] = waterOverlayIn.U[1];
+			overlayOut.V[0] = waterOverlayIn.V[0];
+			overlayOut.V[1] = waterOverlayIn.V[1];
+
+			VectorCopy(waterOverlayIn.Origin, out overlayOut.Origin);
+
+			VectorCopy(waterOverlayIn.UVPoints[0], out overlayOut.UVPoints[0]);
+			VectorCopy(waterOverlayIn.UVPoints[1], out overlayOut.UVPoints[1]);
+			VectorCopy(waterOverlayIn.UVPoints[2], out overlayOut.UVPoints[2]);
+			VectorCopy(waterOverlayIn.UVPoints[3], out overlayOut.UVPoints[3]);
+
+			VectorCopy(waterOverlayIn.BasisNormal, out overlayOut.Basis[2]);
+
+			overlayOut.Basis[0].X = overlayOut.UVPoints[0].Z;
+			overlayOut.Basis[0].Y = overlayOut.UVPoints[1].Z;
+			overlayOut.Basis[0].Z = overlayOut.UVPoints[2].Z;
+
+			if (overlayOut.Basis[0].X == 0.0f && overlayOut.Basis[0].Y == 0.0f && overlayOut.Basis[0].Z == 0.0f)
+				Warning($"Bad overlay basis at ({overlayOut.Origin.X:F6} {overlayOut.Origin.Y:F6} {overlayOut.Origin.Z:F6})!\n");
+
+			CrossProduct(overlayOut.Basis[2], overlayOut.Basis[0], out overlayOut.Basis[1]);
+			VectorNormalize(ref overlayOut.Basis[1]);
+
+			overlayOut.UVPoints[0].Z = 0.0f;
+			overlayOut.UVPoints[1].Z = 0.0f;
+			overlayOut.UVPoints[2].Z = 0.0f;
+
+			if (waterOverlayIn.GetFaceCount() > BSPFileCommon.WATEROVERLAY_BSP_FACE_COUNT)
+				Error($"COverlayMgr::LoadOverlays: water overlay {waterOverlay} has {waterOverlayIn.GetFaceCount()} faces, max is {BSPFileCommon.WATEROVERLAY_BSP_FACE_COUNT}.");
+
+			overlayOut.Faces.SetCount(waterOverlayIn.GetFaceCount());
+			for (int face = 0; face < waterOverlayIn.GetFaceCount(); ++face) {
+				if (waterOverlayIn.Faces[face] < 0 || waterOverlayIn.Faces[face] >= lh2.GetMap().NumSurfaces)
+					Error($"COverlayMgr::LoadOverlays: water overlay {waterOverlay} face {face} refers to surface {waterOverlayIn.Faces[face]} ({lh2.GetMap().NumSurfaces} surfaces).");
+
+				overlayOut.Faces[face] = waterOverlayIn.Faces[face];
+			}
+
+			overlayOut.FirstFragment = OVERLAY_FRAGMENT_LIST_INVALID;
+			overlayOut.BindProxy = null;
+		}
+
+		return true;
+	}
 
 	void Disp_CreateFragments(ref Overlay overlay, SurfaceHandle_t surfID) => throw new NotImplementedException();
 

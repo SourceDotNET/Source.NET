@@ -1128,8 +1128,8 @@ public struct BSPOverlayFade
 /// </summary>
 public struct BSPWaterOverlay
 {
-	int nId;
-	short nTexInfo;
+	public int Id;
+	public short TexInfo;
 
 	public void SetFaceCount(ushort count) {
 		FaceCountAndRenderOrder &= unchecked((ushort)~BSPFileCommon.WATEROVERLAY_RENDER_ORDER_MASK);
