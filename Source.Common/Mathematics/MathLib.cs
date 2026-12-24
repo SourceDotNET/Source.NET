@@ -200,10 +200,10 @@ public record struct Matrix3x4
 	public float M00, M01, M02, M03;
 	public float M10, M11, M12, M13;
 	public float M20, M21, M22, M23;
-	public unsafe Span<float> this[int row] {
+	public Span<float> this[int row] {
 		get {
 			if (row < 0 || row >= 3) throw new ArgumentOutOfRangeException(nameof(row));
-			return new(Unsafe.AsPointer(ref Unsafe.Add(ref M00, (row * 4))), 4);
+			return MemoryMarshal.CreateSpan(ref Unsafe.Add(ref M00, (row * 4)), 4);
 		}
 	}
 	public float this[int row, int col] {
