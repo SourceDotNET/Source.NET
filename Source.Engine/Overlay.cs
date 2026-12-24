@@ -125,7 +125,29 @@ class OverlayMgr : IOverlayMgr
 
 	[MethodImpl(MethodImplOptions.AggressiveInlining)] OverlayFragment GetOverlayFragment(OverlayFragmentHandle_t fragment) => Fragments[fragment];
 
-	public void UnloadOverlays() => throw new NotImplementedException();
+	public void UnloadOverlays() {
+		for (int i = RenderQueue.Head(); i != PooledLinkedList<RenderQueueHead>.INVALID_INDEX; i = RenderQueue.Next(i))
+			RenderQueue[i].Material!.DecrementReferenceCount();
+
+		int overlayCount = Overlays.Count;
+		for (int overlay = 0; overlay < overlayCount; ++overlay) {
+			ref Overlay pOverlay = ref Overlays.AsSpan()[overlay];
+			OverlayFragmentList_t frag = pOverlay.FirstFragment;
+			while (frag != OVERLAY_FRAGMENT_INVALID) {
+				OverlayFragmentHandle_t iFrag = OverlayFragments[frag];
+				Fragments.Remove(iFrag);
+				frag = (OverlayFragmentList_t)OverlayFragments.Next(frag);
+			}
+		}
+
+		Overlays.Clear();
+		Fragments.Clear();
+		OverlayFragments.Clear();
+		RenderQueue.Clear();
+
+		for (int i = 0; i < (int)MatSortGroup.Max; ++i)
+			FirstRenderQueue[i] = RENDER_QUEUE_INVALID;
+	}
 
 	ushort GetMaterialSortID(IMaterial material, int lightmapPage) {
 		int i;
