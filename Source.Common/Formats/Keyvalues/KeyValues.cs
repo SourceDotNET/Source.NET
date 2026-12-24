@@ -5,6 +5,7 @@ using System.Collections;
 using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
+using System.Text;
 
 namespace Source.Common.Formats.Keyvalues;
 
@@ -106,6 +107,14 @@ public class KeyValues : IEnumerable<KeyValues>
 			byte[] data = new byte[stream.Length - stream.Position];
 			stream.ReadExactly(data);
 			stream.Dispose();
+
+			if (data.Length > 0 && data[0] is not (0 or 0xFE or 0xFF)) {
+				ReadOnlySpan<byte> text = data;
+				if (text.StartsWith(Encoding.UTF8.Preamble))
+					text = text[Encoding.UTF8.Preamble.Length..];
+				return LoadFromBuffer(new KeyValuesReader(Encoding.UTF8.GetString(text)));
+			}
+
 			stream = new MemoryStream(data, false);
 		}
 

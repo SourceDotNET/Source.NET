@@ -190,7 +190,7 @@ public struct PropLightcache
 	public readonly bool HasDlights() => DLightActive != 0;
 }
 
-public class LightVecState
+public struct LightVecState
 {
 	public Ray Ray;
 	public float HitFrac;
@@ -200,7 +200,7 @@ public class LightVecState
 	public float[]? LightmapT;
 	public SurfaceHandle_t SkySurfID;
 	public bool UseLightStyles;
-	public List<IDispInfo> LightTestDisps = [];
+	public List<IDispInfo> LightTestDisps;
 }
 
 public partial class Render
@@ -546,7 +546,7 @@ public partial class Render
 		}
 	}
 
-	private bool FindIntersectionAtSurface(int surfID, float f, ref Vector3 c, LightVecState state) {
+	private bool FindIntersectionAtSurface(int surfID, float f, ref Vector3 c, ref LightVecState state) {
 		ref BSPMSurface2 surf = ref ModelLoader.SurfaceHandleFromIndex(surfID);
 
 		if ((ModelLoader.MSurf_Flags(ref surf) & SurfDraw.NoLight) != 0)
@@ -614,7 +614,7 @@ public partial class Render
 		// TODO!
 	}
 
-	private int FindIntersectionSurfaceAtNode(BSPMNode node, float t, ref Vector3 c, LightVecState state) {
+	private int FindIntersectionSurfaceAtNode(BSPMNode node, float t, ref Vector3 c, ref LightVecState state) {
 		int surfID = node.FirstSurface;
 		for (int i = 0; i < node.NumSurfaces; ++i, ++surfID) {
 			ref BSPMSurface2 surf = ref ModelLoader.SurfaceHandleFromIndex(surfID);
@@ -627,14 +627,14 @@ public partial class Render
 			if ((ModelLoader.MSurf_Flags(ref surf) & SurfDraw.WaterSurface) != 0)
 				continue;
 
-			if (FindIntersectionAtSurface(surfID, t, ref c, state))
+			if (FindIntersectionAtSurface(surfID, t, ref c, ref state))
 				return surfID;
 		}
 
 		return SURFACE_HANDLE_INVALID;
 	}
 
-	private int R_LightVecDisplacementChain(LightVecState state, bool useLightStyles, ref Vector3 c) {
+	private int R_LightVecDisplacementChain(ref LightVecState state, bool useLightStyles, ref Vector3 c) {
 		SurfaceHandle_t surfID = SURFACE_HANDLE_INVALID;
 
 		// TODO!
@@ -642,10 +642,10 @@ public partial class Render
 		return surfID;
 	}
 
-	private void AddDisplacementsInLeafToTestList(BSPMLeaf leaf, LightVecState state) {
+	private void AddDisplacementsInLeafToTestList(BSPMLeaf leaf, ref LightVecState state) {
 		for (int i = 0; i < leaf.DispCount; i++) {
 			IDispInfo dispInfo = DispInfo.MLeaf_Disaplcement(leaf, i)!;
-			BSPMSurface2 parentSurfID = dispInfo.GetParent();
+			ref BSPMSurface2 parentSurfID = ref dispInfo.GetParent();
 
 			if (ModelLoader.MSurf_VisFrame(ref parentSurfID) != r_surfacevisframe) {
 				ModelLoader.MSurf_VisFrame(ref parentSurfID) = r_surfacevisframe;
@@ -654,10 +654,10 @@ public partial class Render
 		}
 	}
 
-	private int FindIntersectionSurfaceAtLeaf(BSPMLeaf leaf, float start, float end, ref Vector3 c, LightVecState state) {
+	private int FindIntersectionSurfaceAtLeaf(BSPMLeaf leaf, float start, float end, ref Vector3 c, ref LightVecState state) {
 		SurfaceHandle_t closestSurfID = SURFACE_HANDLE_INVALID;
 
-		AddDisplacementsInLeafToTestList(leaf, state);
+		AddDisplacementsInLeafToTestList(leaf, ref state);
 
 		WorldBrushData brushData = host_state.WorldBrush!;
 		for (int i = leaf.NumMarkNodeSurfaces; i < leaf.NumMarkSurfaces; i++) {
@@ -693,16 +693,16 @@ public partial class Render
 
 			float mid = start * (1.0f - frac) + end * frac;
 
-			if (FindIntersectionAtSurface(surfID, mid, ref c, state))
+			if (FindIntersectionAtSurface(surfID, mid, ref c, ref state))
 				closestSurfID = surfID;
 		}
 
 		return closestSurfID;
 	}
 
-	private int RecursiveLightPoint(BSPMNode node, float start, float end, ref Vector3 c, LightVecState state) {
+	private int RecursiveLightPoint(BSPMNode node, float start, float end, ref Vector3 c, ref LightVecState state) {
 		if (node.Contents >= 0)
-			return FindIntersectionSurfaceAtLeaf((BSPMLeaf)node, start, end, ref c, state);
+			return FindIntersectionSurfaceAtLeaf((BSPMLeaf)node, start, end, ref c, ref state);
 
 		ref CollisionPlane plane = ref node.Plane;
 
@@ -715,25 +715,26 @@ public partial class Render
 
 		int surfID;
 		if ((back < 0 ? 1 : 0) == side) {
-			surfID = RecursiveLightPoint(node.Children[side]!, start, end, ref c, state);
+			surfID = RecursiveLightPoint(node.Children[side]!, start, end, ref c, ref state);
 			return surfID;
 		}
 
 		float frac = front / (front - back);
 		float mid = start * (1.0f - frac) + end * frac;
 
-		surfID = RecursiveLightPoint(node.Children[side]!, start, mid, ref c, state);
+		surfID = RecursiveLightPoint(node.Children[side]!, start, mid, ref c, ref state);
 		if (IS_SURF_VALID(surfID))
 			return surfID;
 
-		surfID = FindIntersectionSurfaceAtNode(node, mid, ref c, state);
+		surfID = FindIntersectionSurfaceAtNode(node, mid, ref c, ref state);
 		if (IS_SURF_VALID(surfID))
 			return surfID;
 
-		surfID = RecursiveLightPoint(node.Children[side == 0 ? 1 : 0]!, mid, end, ref c, state);
+		surfID = RecursiveLightPoint(node.Children[side == 0 ? 1 : 0]!, mid, end, ref c, ref state);
 		return surfID;
 	}
 
+	readonly List<IDispInfo> LightTestDisps = [];
 	private int R_LightVec(in Vector3 start, in Vector3 end, bool useLightStyles, out Vector3 c) {
 		int retSurfID;
 		int dispSurfID;
@@ -745,13 +746,15 @@ public partial class Render
 		state.Ray.Init(start, end);
 		state.SkySurfID = SURFACE_HANDLE_INVALID;
 		state.UseLightStyles = useLightStyles;
+		state.LightTestDisps = LightTestDisps;
 
 		c = new(0.0f, 0.0f, 0.0f);
 
 		Model model = host_state.WorldModel!; // toto LightVecModel
-		retSurfID = RecursiveLightPoint(host_state.WorldBrush!.Nodes![model.Brush.FirstNode], 0.0f, 1.0f, ref c, state);
+		retSurfID = RecursiveLightPoint(host_state.WorldBrush!.Nodes![model.Brush.FirstNode], 0.0f, 1.0f, ref c, ref state);
 
-		dispSurfID = R_LightVecDisplacementChain(state, useLightStyles, ref c);
+		dispSurfID = R_LightVecDisplacementChain(ref state, useLightStyles, ref c);
+		LightTestDisps.Clear();
 
 		//r_visualizelighttraces
 
