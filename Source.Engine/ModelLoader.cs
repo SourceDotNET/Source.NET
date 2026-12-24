@@ -2099,7 +2099,7 @@ public class ModelLoader(IFileSystem fileSystem, Host Host,
 			surfID.ShadowDecals = SHADOW_DECAL_HANDLE_INVALID;
 			// _out2.Decals = WORLD_DECAL_HANDLE_INVALID;
 
-			// out2.FirstOverlayFragment = OVERLAY_FRAGMENT_INVALID;
+			_out2.FirstOverlayFragment = OVERLAY_FRAGMENT_INVALID;
 
 			CalcSurfaceExtents(in lh, ref surfID);
 		}

@@ -327,7 +327,7 @@ public partial class Render(
 	}
 #endif
 
-	public void LevelInit() {
+	public void LevelInit() { // todo: remaining calls/chceks here
 		ConDMsg("Initializing renderer...\n");
 
 		FrameCount = 1;
@@ -338,7 +338,7 @@ public partial class Render(
 		LoadSkys();
 		InitStudio();
 
-		// FIXME: Is this the best place to initialize the kd tree when we're client-only?
+		// S-FIXME: Is this the best place to initialize the kd tree when we're client-only?
 		if (!sv.IsActive()) {
 			g_ShadowMgr.LevelShutdown();
 			StaticPropMgr().LevelShutdown();
@@ -353,6 +353,10 @@ public partial class Render(
 
 		Surface_LevelInit();
 		Areaportal_LevelInit();
+
+		OverlayMgr().CreateFragments();
+
+		Common.TimestampedLog("R_LevelInit: Finish");
 	}
 
 	private void ResetLightStyles() {

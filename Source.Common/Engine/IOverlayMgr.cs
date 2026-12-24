@@ -11,4 +11,7 @@ public interface IOverlayMgr
 	void AddFragmentListToRenderList(int sortGroup, OverlayFragmentHandle_t fragment, bool disp);
 	void RenderOverlays(int sortGroup);
 	void SetOverlayBindProxy(int overlayId, object? bindProxy);
+#if DEBUG
+	void DrawDebugOverlays();
+#endif
 }

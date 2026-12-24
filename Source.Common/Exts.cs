@@ -147,6 +147,8 @@ public sealed class PooledLinkedList<T>
 
 	Node[] _nodes;
 	int _freeHead = -1;
+	int _head = -1;
+	int _tail = -1;
 	int _capacity;
 	int _count;
 	int _growSize;
@@ -182,6 +184,19 @@ public sealed class PooledLinkedList<T>
 		return idx;
 	}
 
+	public int Head() => _head;
+
+	public int AddToTail() {
+		int idx = Alloc();
+		_nodes[idx].Prev = _tail;
+		if (_tail != -1)
+			_nodes[_tail].Next = idx;
+		else
+			_head = idx;
+		_tail = idx;
+		return idx;
+	}
+
 	public void LinkBefore(int beforeIdx, int newIdx) {
 		int prev = _nodes[beforeIdx].Prev;
 		_nodes[newIdx].Next = beforeIdx;
@@ -189,6 +204,8 @@ public sealed class PooledLinkedList<T>
 		_nodes[beforeIdx].Prev = newIdx;
 		if (prev != -1)
 			_nodes[prev].Next = newIdx;
+		if (beforeIdx == _head)
+			_head = newIdx;
 	}
 
 	public void Remove(int index) {
@@ -196,6 +213,8 @@ public sealed class PooledLinkedList<T>
 		int next = _nodes[index].Next;
 		if (prev != -1) _nodes[prev].Next = next;
 		if (next != -1) _nodes[next].Prev = prev;
+		if (index == _head) _head = next;
+		if (index == _tail) _tail = prev;
 		_nodes[index].Next = _freeHead;
 		_nodes[index].Prev = index;
 		_nodes[index].Data = default!;
@@ -215,6 +234,8 @@ public sealed class PooledLinkedList<T>
 	public void Clear() {
 		_count = 0;
 		_freeHead = -1;
+		_head = -1;
+		_tail = -1;
 		for (int i = _capacity - 1; i >= 0; --i) {
 			_nodes[i] = default;
 			_nodes[i].Next = _freeHead;

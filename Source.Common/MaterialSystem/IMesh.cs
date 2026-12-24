@@ -768,6 +768,28 @@ public struct IndexBuilder
 		AdvanceIndices(triangleCount * 3);
 	}
 
+	public unsafe void FastPolygonList(int startVert, ReadOnlySpan<int> vertexCounts, int polygonCount) {
+		ushort* index = &Desc.Indices[CurrentIndex];
+		startVert += IndexOffset;
+		int indexOut = 0;
+
+		Assert(Desc.IndexSize == 0 || Desc.IndexSize == 1);
+		polygonCount *= (int)Desc.IndexSize;
+
+		for (int i = 0; i < polygonCount; i++) {
+			int vertexCount = vertexCounts[i];
+			int triangleCount = vertexCount - 2;
+			for (int v = 0; v < triangleCount; ++v) {
+				*index++ = (ushort)startVert;
+				*index++ = (ushort)(startVert + v + 1);
+				*index++ = (ushort)(startVert + v + 2);
+			}
+			startVert += vertexCount;
+			indexOut += triangleCount * 3;
+		}
+		AdvanceIndices(indexOut);
+	}
+
 	public unsafe void FastQuad(int startVert) {
 		startVert += IndexOffset;
 		Desc.Indices[CurrentIndex + 0] = (ushort)startVert;
@@ -1064,6 +1086,7 @@ public unsafe struct MeshBuilder : IDisposable
 
 	public void FastIndex(ushort index) => IndexBuilder.FastIndex(index);
 	public void FastPolygon(int startVert, int triangleCount) => IndexBuilder.FastPolygon(startVert, triangleCount);
+	public void FastPolygonList(int startVert, ReadOnlySpan<int> vertexCounts, int polygonCount) => IndexBuilder.FastPolygonList(startVert, vertexCounts, polygonCount);
 	public void FastTriangle(int startVert) => IndexBuilder.FastTriangle(startVert);
 
 

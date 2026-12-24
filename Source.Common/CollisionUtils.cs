@@ -16,8 +16,17 @@ public struct BoxTraceInfo
 	public bool StartSolid;
 }
 
+public enum QuadBarycentricRetval
+{
+	False = 0,
+	True = 1,
+	NegativeDiscriminant = 2
+}
+
 public static class CollisionUtils
 {
+	const double UNINIT = -99999.0;
+
 	public static void Collision_ClearTrace(in Vector3 rayStart, in Vector3 rayDelta, ref GameTrace trace) {
 		trace.StartPos = rayStart;
 		trace.EndPos = rayStart;
@@ -729,5 +738,226 @@ public static class CollisionUtils
 		bool bFoundPlane = ComputeSeparatingPlane(vecOrigin1, vecAngles1, boxMin1, boxMax1,
 			vecOrigin2, vecAngles2, boxMin2, boxMax2, flTolerance, out _);
 		return (bFoundPlane == false);
+	}
+
+	public static void GetNonMajorAxes(in Vector3 normal, out Vector2 axes) {
+		axes = new(0, 1);
+
+		if (FloatMakePositive(normal.X) > FloatMakePositive(normal.Y)) {
+			if (FloatMakePositive(normal.X) > FloatMakePositive(normal.Z)) {
+				axes[0] = 1;
+				axes[1] = 2;
+			}
+		}
+		else {
+			if (FloatMakePositive(normal.Y) > FloatMakePositive(normal.Z)) {
+				axes[0] = 0;
+				axes[1] = 2;
+			}
+		}
+	}
+
+	public static QuadBarycentricRetval QuadWithParallelEdges(in Vector3 origin, in Vector3 u, float lengthU, in Vector3 v, float lengthV, in Vector3 pt, out Vector2 outUV) {
+		if (!(lengthU > 0.0f) || !(lengthV > 0.0f)) {
+			outUV = new((float)UNINIT);
+			return QuadBarycentricRetval.False;
+		}
+
+		Vector3 d = pt - origin;
+		float uu = Vector3.Dot(u, u);
+		float vv = Vector3.Dot(v, v);
+		float uv = Vector3.Dot(u, v);
+		MathLib.CrossProduct(u, v, out Vector3 cross);
+		float det = cross.LengthSquared();
+		if (!(det > 1e-12f * uu * vv)) {
+			outUV = new((float)UNINIT);
+			return QuadBarycentricRetval.False;
+		}
+
+		float ud = Vector3.Dot(u, d);
+		float vd = Vector3.Dot(v, d);
+		float invDet = 1.0f / det;
+		outUV.X = ((vv * ud - uv * vd) * invDet) / lengthU;
+		outUV.Y = ((uu * vd - uv * ud) * invDet) / lengthV;
+
+		if ((outUV.X < 0.0f) || (outUV.X > 1.0f) || (outUV.Y < 0.0f) || (outUV.Y > 1.0f))
+			return QuadBarycentricRetval.False;
+
+		return QuadBarycentricRetval.True;
+	}
+
+	static void ResolveQuadratic(double tPlus, double tMinus, in Vector3 axisU0, in Vector3 axisU1, in Vector3 axisV0, in Vector3 axisV1, in Vector3 axisOrigin, in Vector3 pt, int projU, out double s, out double t) {
+		double denomPlus = (axisU0[projU] * (1 - tPlus)) + (axisU1[projU] * tPlus);
+		double denomMinus = (axisU0[projU] * (1 - tMinus)) + (axisU1[projU] * tMinus);
+
+		double sPlus = UNINIT, sMinus = UNINIT;
+		double denomEpsilon = 1e-6 * Math.Max(Math.Abs(axisU0[projU]), Math.Abs(axisU1[projU]));
+		if (Math.Abs(denomPlus) > denomEpsilon)
+			sPlus = (pt[projU] - axisOrigin[projU] - (axisV0[projU] * tPlus)) / denomPlus;
+
+		if (Math.Abs(denomMinus) > denomEpsilon)
+			sMinus = (pt[projU] - axisOrigin[projU] - (axisV0[projU] * tMinus)) / denomMinus;
+
+		if ((tPlus >= 0.0) && (tPlus <= 1.0) && (sPlus >= 0.0) && (sPlus <= 1.0)) {
+			s = sPlus;
+			t = tPlus;
+			return;
+		}
+
+		if ((tMinus >= 0.0) && (tMinus <= 1.0) && (sMinus >= 0.0) && (sMinus <= 1.0)) {
+			s = sMinus;
+			t = tMinus;
+			return;
+		}
+
+		double s0, t0, s1, t1;
+
+		s0 = sPlus;
+		t0 = tPlus;
+		if (s0 >= 1.0) s0 -= 1.0;
+		if (t0 >= 1.0) t0 -= 1.0;
+
+		s1 = sMinus;
+		t1 = tMinus;
+		if (s1 >= 1.0) s1 -= 1.0;
+		if (t1 >= 1.0) t1 -= 1.0;
+
+		s0 = Math.Abs(s0);
+		t0 = Math.Abs(t0);
+		s1 = Math.Abs(s1);
+		t1 = Math.Abs(t1);
+
+		double max0, max1;
+		max0 = s0;
+		if (t0 > max0) max0 = t0;
+		max1 = s1;
+		if (t1 > max1) max1 = t1;
+
+		if (max0 > max1) {
+			s = sMinus;
+			t = tMinus;
+		}
+		else {
+			s = sPlus;
+			t = tPlus;
+		}
+	}
+
+	public static QuadBarycentricRetval PointInQuadToBarycentric(in Vector3 v1, in Vector3 v2, in Vector3 v3, in Vector3 v4, in Vector3 point, out Vector2 uv) {
+		const float PIQ_DOT_EPSILON = 0.99f;
+
+		Span<Vector3> axisU = stackalloc Vector3[2], axisV = stackalloc Vector3[2];
+		Span<Vector3> axisUNorm = stackalloc Vector3[2], axisVNorm = stackalloc Vector3[2];
+		axisU[0] = axisUNorm[0] = v2 - v1;
+		axisU[1] = axisUNorm[1] = v3 - v4;
+		axisV[0] = axisVNorm[0] = v4 - v1;
+		axisV[1] = axisVNorm[1] = v3 - v2;
+
+		Span<float> lengthU = stackalloc float[2], lengthV = stackalloc float[2];
+		lengthU[0] = MathLib.VectorNormalize(ref axisUNorm[0]);
+		lengthU[1] = MathLib.VectorNormalize(ref axisUNorm[1]);
+		lengthV[0] = MathLib.VectorNormalize(ref axisVNorm[0]);
+		lengthV[1] = MathLib.VectorNormalize(ref axisVNorm[1]);
+
+		if (Vector3.Dot(axisUNorm[0], axisUNorm[1]) > PIQ_DOT_EPSILON) {
+			if (FloatMakePositive(lengthU[0] - lengthU[1]) < 1e-3f * Math.Max(lengthU[0], lengthU[1]))
+				return QuadWithParallelEdges(v1, axisUNorm[0], lengthU[0], axisVNorm[0], lengthV[0], point, out uv);
+		}
+
+		bool flipped = false;
+		if (Vector3.Dot(axisVNorm[0], axisVNorm[1]) > PIQ_DOT_EPSILON) {
+			Span<Vector3> tmp = stackalloc Vector3[2];
+			tmp[0] = axisV[0];
+			tmp[1] = axisV[1];
+			axisV[0] = axisU[0];
+			axisV[1] = axisU[1];
+			axisU[0] = tmp[0];
+			axisU[1] = tmp[1];
+			flipped = true;
+		}
+
+		Span<int> projAxes = stackalloc int[2];
+		MathLib.CrossProduct(axisU[0], axisV[0], out Vector3 normal);
+		GetNonMajorAxes(normal, out Vector2 projAxesF);
+		projAxes[0] = (int)projAxesF[0];
+		projAxes[1] = (int)projAxesF[1];
+
+		if (FloatMakePositive(axisU[0][projAxes[0]]) < FloatMakePositive(axisU[0][projAxes[1]]))
+			(projAxes[0], projAxes[1]) = (projAxes[1], projAxes[0]);
+
+		double s, t;
+		double A, negB, C;
+
+		A = (axisU[0][projAxes[1]] * axisV[0][projAxes[0]]) -
+			(axisU[0][projAxes[0]] * axisV[0][projAxes[1]]) -
+			(axisU[1][projAxes[1]] * axisV[0][projAxes[0]]) +
+			(axisU[1][projAxes[0]] * axisV[0][projAxes[1]]);
+		C = (v1[projAxes[1]] * axisU[0][projAxes[0]]) -
+			(point[projAxes[1]] * axisU[0][projAxes[0]]) -
+			(v1[projAxes[0]] * axisU[0][projAxes[1]]) +
+			(point[projAxes[0]] * axisU[0][projAxes[1]]);
+		negB = C -
+			(v1[projAxes[1]] * axisU[1][projAxes[0]]) +
+			(point[projAxes[1]] * axisU[1][projAxes[0]]) +
+			(v1[projAxes[0]] * axisU[1][projAxes[1]]) -
+			(point[projAxes[0]] * axisU[1][projAxes[1]]) +
+			(axisU[0][projAxes[1]] * axisV[0][projAxes[0]]) -
+			(axisU[0][projAxes[0]] * axisV[0][projAxes[1]]);
+
+		double scaleA = ((double)axisU[0].Length() + axisU[1].Length()) * axisV[0].Length();
+		if (FloatMakePositive((float)A) <= 1e-6 * scaleA) {
+			Vector3 uAvg, vAvg;
+			uAvg = (axisUNorm[0] + axisUNorm[1]) * 0.5f;
+			vAvg = (axisVNorm[0] + axisVNorm[1]) * 0.5f;
+
+			float lengthUAvg = (lengthU[0] + lengthU[1]) * 0.5f;
+			float lengthVAvg = (lengthV[0] + lengthV[1]) * 0.5f;
+
+			return QuadWithParallelEdges(v1, uAvg, lengthUAvg, vAvg, lengthVAvg, point, out uv);
+		}
+		else {
+			double discriminant = (negB * negB) - (4.0f * A * C);
+			if (discriminant < 0.0f) {
+				uv.X = -99999.0f;
+				uv.Y = -99999.0f;
+				return QuadBarycentricRetval.NegativeDiscriminant;
+			}
+
+			double quad = Math.Sqrt(discriminant);
+			double qPlus, qMinus;
+			double q = 0.5 * (negB + Math.CopySign(quad, negB));
+			if (q == 0.0)
+				qPlus = qMinus = 0.0;
+			else if (negB >= 0.0) {
+				qPlus = q / A;
+				qMinus = C / q;
+			}
+			else {
+				qPlus = C / q;
+				qMinus = q / A;
+			}
+
+			ResolveQuadratic(qPlus, qMinus, axisU[0], axisU[1], axisV[0], axisV[1], v1, point, projAxes[0], out s, out t);
+		}
+
+		if (!flipped) {
+			uv.X = (float)s;
+			uv.Y = (float)t;
+		}
+		else {
+			uv.X = (float)t;
+			uv.Y = (float)s;
+		}
+
+		if ((uv.X < 0.0f) || (uv.X > 1.0f) || (uv.Y < 0.0f) || (uv.Y > 1.0f))
+			return QuadBarycentricRetval.False;
+
+		return QuadBarycentricRetval.True;
+	}
+
+	public static void TexCoordInQuadFromBarycentric(in Vector2 v1, in Vector2 v2, in Vector2 v3, in Vector2 v4, in Vector2 uv, out Vector2 texCoord) {
+		MathLib.Vector2DLerp(v1, v4, uv.Y, out Vector2 coord0);
+		MathLib.Vector2DLerp(v2, v3, uv.Y, out Vector2 coord1);
+		MathLib.Vector2DLerp(coord0, coord1, uv.X, out texCoord);
 	}
 }

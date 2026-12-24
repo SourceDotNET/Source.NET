@@ -168,6 +168,9 @@ public class RenderView(EngineVGui EngineVGui, Render engineRenderer) : IRenderV
 
 
 	public void Draw3DDebugOverlays() {
+#if DEBUG
+		OverlayMgr().DrawDebugOverlays();
+#endif
 		DebugOverlay.DrawAllOverlays();
 	}
 }

@@ -1620,7 +1620,7 @@ public static class MathLib
 	}
 
 	[MethodImpl(MethodImplOptions.AggressiveInlining)] public static bool IsValid(this ref Vector2 v) => Vector2.AllWhereAllBitsSet(Vector2.IsFinite(v));
-	[MethodImpl(MethodImplOptions.AggressiveInlining)] public static bool IsValid(this ref Vector3 v) => Vector3.AllWhereAllBitsSet(Vector3.IsFinite(v));
+	[MethodImpl(MethodImplOptions.AggressiveInlining)] public static bool IsValid(this in Vector3 v) => Vector3.AllWhereAllBitsSet(Vector3.IsFinite(v));
 	[MethodImpl(MethodImplOptions.AggressiveInlining)] public static bool IsValid(this ref Vector4 v) => Vector4.AllWhereAllBitsSet(Vector4.IsFinite(v));
 
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
