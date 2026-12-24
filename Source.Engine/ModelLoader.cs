@@ -940,7 +940,10 @@ public class ModelLoader(IFileSystem fileSystem, Host Host,
 		Common.TimestampedLog("  Mod_LoadCubemapSamples");
 		Mod_LoadCubemapSamples();
 
-		// TODO: Load overlays
+#if !SWDS
+		Common.TimestampedLog("  OverlayMgr()->LoadOverlays");
+		// todo
+#endif
 
 
 		Common.TimestampedLog("  Mod_LoadLeafMinDistToWater");

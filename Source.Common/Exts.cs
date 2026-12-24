@@ -136,7 +136,7 @@ public class PooledValueDictionary<V> : IEnumerable<V> where V : IPoolableObject
 	public V this[ulong index] => dict[index];
 }
 
-public sealed class PooledLinkedList<T> where T : struct
+public sealed class PooledLinkedList<T>
 {
 	struct Node
 	{
@@ -177,7 +177,7 @@ public sealed class PooledLinkedList<T> where T : struct
 		_freeHead = _nodes[idx].Next;
 		_nodes[idx].Next = -1;
 		_nodes[idx].Prev = -1;
-		_nodes[idx].Data = default;
+		_nodes[idx].Data = default!;
 		_count++;
 		return idx;
 	}
@@ -198,7 +198,7 @@ public sealed class PooledLinkedList<T> where T : struct
 		if (next != -1) _nodes[next].Prev = prev;
 		_nodes[index].Next = _freeHead;
 		_nodes[index].Prev = index;
-		_nodes[index].Data = default;
+		_nodes[index].Data = default!;
 		_freeHead = index;
 		_count--;
 	}
