@@ -23,6 +23,11 @@ public static class Disp
 	public static readonly List<byte> g_DispLMAlpha = [];
 	public static readonly List<byte> g_DispLightmapSamplePositions = [];
 	public static readonly List<DispGroup> g_DispGroups = [];
+
+	public static Vector3 GetOverlayPos(MeshReader reader, int vertIndex) {
+		reader.Normal(vertIndex, out Vector3 normal);
+		return reader.Position(vertIndex) + normal * OVERLAY_AVOID_FLICKER_NORMAL_OFFSET;
+	}
 }
 
 public class DispArray(nint elements)

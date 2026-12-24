@@ -330,7 +330,20 @@ public class DispInfo : DispUtilsHelper, IDispInfo
 
 	public int NumLightmaps() => (ModelLoader.MSurf_Flags(ref ParentSurfID) & SurfDraw.BumpLight) != 0 ? Constants.NUM_BUMP_VECTS + 1 : 1;
 
-	public Vector3 GetFlatVert(int vertex) => throw new NotImplementedException();
+	public Vector3 GetFlatVert(int vertex) {
+		int sideLength = PowerInfo!.GetSideLength();
+		int x = vertex % sideLength;
+		int y = vertex / sideLength;
+
+		float ooInt = 1.0f / (sideLength - 1);
+
+		MathLib.VectorLerp(BaseSurfacePositions[0], BaseSurfacePositions[1], y * ooInt, out Vector3 endPt0);
+		MathLib.VectorLerp(BaseSurfacePositions[3], BaseSurfacePositions[2], y * ooInt, out Vector3 endPt1);
+
+		MathLib.VectorLerp(endPt0, endPt1, x * ooInt, out Vector3 outputPos);
+
+		return outputPos;
+	}
 
 	internal void UpdateBoundingBox() {
 		BBoxMin.Init(1e24f, 1e24f, 1e24f);

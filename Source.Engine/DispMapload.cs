@@ -7,6 +7,7 @@ using Source.Common.MaterialSystem;
 
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Source.Common.Engine;
 using CommunityToolkit.HighPerformance;
 using Source.Common.Mathematics;
@@ -327,22 +328,23 @@ public static class DispMapload
 		BuildTagData(coreDispInfo, dsp);
 	}
 
-	static unsafe void SetupMeshReaders(Model world, nint numDisplacements) {
+	static void SetupMeshReaders(Model world, nint numDisplacements) {
 		for (int iDisp = 0; iDisp < numDisplacements; iDisp++) {
 			DispInfo pDisp = DispInfo.GetModelDisp(world, iDisp)!;
 
-			MeshDesc desc = default;
+			MeshReaderDesc desc = default;
 
-			desc.Vertex.PositionSize = sizeof(DispRenderVert);
-			desc.Vertex.TexCoordSize[0] = sizeof(DispRenderVert);
-			desc.Vertex.TexCoordSize[DISP_LMCOORDS_STAGE] = sizeof(DispRenderVert);
-			desc.Vertex.NormalSize = sizeof(DispRenderVert);
-			desc.Vertex.TangentSSize = sizeof(DispRenderVert);
-			desc.Vertex.TangentTSize = sizeof(DispRenderVert);
+			desc.VertexSize = Unsafe.SizeOf<DispRenderVert>();
 
-			DispRenderVert[] pBaseVert = pDisp.Verts;
+			desc.Vertices = pDisp.Verts.AsMemory().AsBytes();
+			desc.PositionOffset = (int)Marshal.OffsetOf<DispRenderVert>(nameof(DispRenderVert.Pos));
+			desc.TexCoordOffset[0] = (int)Marshal.OffsetOf<DispRenderVert>(nameof(DispRenderVert.TexCoord));
+			desc.TexCoordOffset[DISP_LMCOORDS_STAGE] = (int)Marshal.OffsetOf<DispRenderVert>(nameof(DispRenderVert.LMCoords));
+			desc.NormalOffset = (int)Marshal.OffsetOf<DispRenderVert>(nameof(DispRenderVert.Normal));
+			desc.TangentSOffset = (int)Marshal.OffsetOf<DispRenderVert>(nameof(DispRenderVert.SVector));
+			desc.TangentTOffset = (int)Marshal.OffsetOf<DispRenderVert>(nameof(DispRenderVert.TVector));
 
-			desc.Index.IndexSize = 1;
+			desc.Indices = pDisp.Indices;
 
 			pDisp.MeshReader.BeginRead_Direct(desc, pDisp.NumVerts(), pDisp.NumIndices);
 		}

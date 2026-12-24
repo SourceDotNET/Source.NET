@@ -507,7 +507,70 @@ public partial class Render
 
 	public static void Shader_DecalDrawPoly(Span<DecalVert> v, IMaterial material, SurfaceHandle_t surfID, int vertCount, Decal decal, float fade) {
 #if !SWDS
-		throw new NotImplementedException();
+		VertexFormat vertexFormat = 0;
+		using MatRenderContextPtr renderContext = new(materials);
+
+		ref BSPMSurface2 surf = ref ModelLoader.SurfaceHandleFromIndex(surfID);
+
+		if (ShouldDrawInWireFrameMode())
+			renderContext.Bind(MatSys.MaterialDecalWireframe!, null);
+		else {
+			Assert(ModelLoader.MSurf_MaterialSortID(ref surf) >= 0 && ModelLoader.MSurf_MaterialSortID(ref surf) < MatSys.WorldStaticMeshes.Count);
+			renderContext.BindLightmapPage(MatSys.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surf)].LightmapPageID);
+			renderContext.Bind(material, decal.UserData);
+			vertexFormat = GetUncompressedFormat(material);
+		}
+
+		IMesh mesh = renderContext.GetDynamicMesh()!;
+		MeshBuilder meshBuilder = new();
+		meshBuilder.Begin(mesh, MaterialPrimitiveType.Polygon, vertCount);
+
+		Span<byte> color = [decal.Color.R, decal.Color.G, decal.Color.B, decal.Color.A];
+		if (fade != 1.0f)
+			color[3] = (byte)(color[3] * fade);
+
+		if ((decal.Flags & FDecal.Dynamic) != 0) {
+			float fadeValue;
+
+			if (decal.FadeDuration < 0)
+				fadeValue = -(float)(cl.GetTime() - decal.FadeStartTime) / decal.FadeDuration;
+			else
+				fadeValue = 1.0f - (float)(cl.GetTime() - decal.FadeStartTime) / decal.FadeDuration;
+
+			fadeValue = Math.Clamp(fadeValue, 0.0f, 1.0f);
+			color[3] = (byte)(color[3] * fadeValue);
+		}
+
+		Vector3 normal = new(0.0f, 0.0f, 1.0f), tangentS = new(1.0f, 0.0f, 0.0f), tangentT = new(0.0f, 1.0f, 0.0f);
+
+		if ((vertexFormat & (VertexFormat.Normal | VertexFormat.TangentSpace)) != 0) {
+			normal = ModelLoader.MSurf_Plane(ref surf).Normal;
+			if ((vertexFormat & VertexFormat.TangentSpace) != 0) {
+				bool negate = MatSysInterface.TangentSpaceSurfaceSetup(ref surf, out Vector3 tVect);
+				MatSysInterface.TangentSpaceComputeBasis(out tangentS, out tangentT, normal, ref tVect, negate);
+			}
+		}
+
+		float offset = decal.LightmapOffset;
+
+		for (int i = 0; i < vertCount; i++) {
+			meshBuilder.Position3f(v[i].Pos.X, v[i].Pos.Y, v[i].Pos.Z);
+			if ((vertexFormat & VertexFormat.Normal) != 0)
+				meshBuilder.Normal3f(normal.X, normal.Y, normal.Z);
+			meshBuilder.Color4ubv(color);
+
+			meshBuilder.TexCoord2f(0, v[i].CtCoords.X, v[i].CtCoords.Y);
+			meshBuilder.TexCoord2f(1, v[i].CLMCoords.X, v[i].CLMCoords.Y);
+			meshBuilder.TexCoord1f(2, offset);
+			if ((vertexFormat & VertexFormat.TangentSpace) != 0) {
+				meshBuilder.TangentS3f(tangentS.X, tangentS.Y, tangentS.Z);
+				meshBuilder.TangentT3f(tangentT.X, tangentT.Y, tangentT.Z);
+			}
+			meshBuilder.AdvanceVertex();
+		}
+
+		meshBuilder.End();
+		mesh.Draw();
 #endif
 	}
 
@@ -1290,19 +1353,55 @@ public partial class Render
 	}
 
 	public static void DecalUpdateAndDrawSingle(ref DecalContext context, SurfaceHandle_t surfID, Decal decal) {
-		throw new NotImplementedException();
+		if (decal.Material == null)
+			return;
+
+		bool retire = false;
+		if ((decal.Flags & FDecal.Dynamic) != 0)
+			retire = DecalUpdate(decal);
+
+		if (!ModelLoader.SurfaceHasDispInfo(ref ModelLoader.SurfaceHandleFromIndex(surfID))) {
+			Span<DecalVert> v = DecalSetupVerts(ref context, decal, surfID, decal.Material);
+
+			if (!v.IsEmpty)
+				Shader_DecalDrawPoly(v, decal.Material, surfID, decal.ClippedVertCount, decal, 1.0f);
+		}
+
+		if (retire)
+			DecalUnlink(decal, SourceDllMain.host_state.WorldBrush);
 	}
 
 	public static void DrawDecalsOnSingleSurface_NonQueued(IMatRenderContext renderContext, SurfaceHandle_t surfID, in Vector3 modelOrg) {
-		throw new NotImplementedException();
+		Decal? list = MSurf_DecalPointer(surfID);
+		DecalContext context = new(renderContext, in modelOrg);
+		context.InitSurface(surfID);
+		while (list != null) {
+			Decal? next = list.Next;
+
+			if ((list.Flags & FDecal.SecondPass) == 0)
+				DecalUpdateAndDrawSingle(ref context, surfID, list);
+			list = next;
+		}
+		while (list != null) {
+			Decal? next = list.Next;
+
+			if ((list.Flags & FDecal.SecondPass) != 0)
+				DecalUpdateAndDrawSingle(ref context, surfID, list);
+			list = next;
+		}
 	}
 
 	public static void DrawDecalsOnSingleSurface_QueueHelper(SurfaceHandle_t surfID, Vector3 modelOrg) {
-		throw new NotImplementedException();
+		using MatRenderContextPtr renderContext = new(materials);
+		DrawDecalsOnSingleSurface_NonQueued(renderContext.Context, surfID, in modelOrg);
 	}
 
 	public static void DrawDecalsOnSingleSurface(IMatRenderContext renderContext, SurfaceHandle_t surfID) {
-		throw new NotImplementedException();
+		ICallQueue? callQueue;
+		if (r_queued_decals.GetBool() && (callQueue = renderContext.GetCallQueue()) != null)
+			callQueue.QueueCall(static s => DrawDecalsOnSingleSurface_QueueHelper(s.SurfID, s.ModelOrg), (SurfID: surfID, ModelOrg: ModelOrg));
+		else
+			DrawDecalsOnSingleSurface_NonQueued(renderContext, surfID, in ModelOrg);
 	}
 
 	public static void DrawDecalsAllImmediate_GatherDecals(IMatRenderContext renderContext, int group, int treeType, List<Decal> drawDecals) {

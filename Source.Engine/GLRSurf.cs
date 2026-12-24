@@ -1004,7 +1004,9 @@ public static class GLRSurf
 				g_ShadowMgr.DrawFlashlightOverlays(i, flashlightMask);
 				OverlayMgr().ClearRenderLists(i);
 
-				// DrawDecalsOnSingleSurface(renderContext, surfID); // TODO
+#if !SWDS
+				Render.DrawDecalsOnSingleSurface(renderContext.Context, surfID);
+#endif
 
 				g_ShadowMgr.DrawFlashlightDecalsOnSingleSurface(surfID, flashlightMask);
 

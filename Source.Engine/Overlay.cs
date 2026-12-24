@@ -764,18 +764,213 @@ class OverlayMgr : IOverlayMgr
 	}
 
 	void Disp_CreateFragments(ref Overlay overlay, SurfaceHandle_t surfID) {
-		OverlayFragmentVector_t dispFragments;
+		OverlayFragmentVector_t dispFragments = [];
 
-		throw new NotImplementedException();
+		if (Disp_PreClipFragment(ref overlay, dispFragments, surfID)) {
+			DispInfo? disp = (DispInfo?)ModelLoader.SurfaceHandleFromIndex(surfID).DispInfo;
+			if (disp != null) {
+				Disp_ClipFragment(disp, dispFragments);
+				Disp_PostClipFragment(disp, disp.MeshReader, ref overlay, dispFragments, surfID);
+			}
+		}
+
+		for (int i = dispFragments.Count; --i >= 0;)
+			DestroyTempFragment(dispFragments[i]);
 	}
 
-	bool Disp_PreClipFragment(ref Overlay overlay, OverlayFragmentVector_t dispFragments, SurfaceHandle_t surfID) => throw new NotImplementedException();
+	bool Disp_PreClipFragment(ref Overlay overlay, OverlayFragmentVector_t dispFragments, SurfaceHandle_t surfID) {
+		ref BSPMSurface2 surface = ref ModelLoader.SurfaceHandleFromIndex(surfID);
 
-	void Disp_PostClipFragment(DispInfo disp, MeshReader reader, ref Overlay overlay, OverlayFragmentVector_t dispFragments, SurfaceHandle_t surfID) => throw new NotImplementedException();
+		int firstVert = ModelLoader.MSurf_FirstVertIndex(ref surface);
 
-	void Disp_ClipFragment(DispInfo disp, OverlayFragmentVector_t dispFragments) => throw new NotImplementedException();
+		OverlayFragment surfaceFrag = new();
+		surfaceFrag.PrimVerts.SetCount(4);
+		Span<OverlayVert> surfaceVerts = surfaceFrag.PrimVerts.AsSpan();
+		for (int vert = 0; vert < 4; ++vert) {
+			int vertex = host_state.WorldBrush!.VertIndices![firstVert + vert];
+			surfaceVerts[vert].Pos = host_state.WorldBrush!.Vertexes![vertex].Position;
+		}
 
-	void Disp_DoClip(DispInfo disp, OverlayFragmentVector_t dispFragments, ref CollisionPlane clipPlane, float clipDistStart, int interval, int loopStart, int loopEnd, int loopInc) => throw new NotImplementedException();
+		OverlayFragment overlayFrag = new();
+		if (!Surf_PreClipFragment(ref overlay, overlayFrag, surfID, surfaceFrag))
+			return false;
+
+		Surf_ClipFragment(ref overlay, overlayFrag, surfID, surfaceFrag);
+
+		int vertCount = overlayFrag.PrimVerts.Count;
+		if (vertCount == 0)
+			return false;
+
+		OverlayFragment fragment = CopyTempFragment(overlayFrag);
+		dispFragments.Add(fragment);
+
+		DispInfo dispInfo = (DispInfo)surface.DispInfo!;
+		int pointStart = dispInfo.PointStart;
+
+		Span<OverlayVert> overlayVerts = overlayFrag.PrimVerts.AsSpan();
+		Span<OverlayVert> fragmentVerts = fragment.PrimVerts.AsSpan();
+		for (int vert = 0; vert < vertCount; ++vert) {
+			PointInQuadToBarycentric(surfaceVerts[pointStart].Pos,
+				surfaceVerts[(pointStart + 3) % 4].Pos,
+				surfaceVerts[(pointStart + 2) % 4].Pos,
+				surfaceVerts[(pointStart + 1) % 4].Pos,
+				overlayVerts[vert].Pos,
+				out Vector2 tmpUV);
+
+			if (!tmpUV.IsValid()) {
+				ref ModelTexInfo texInfo = ref host_state.WorldBrush!.TexInfo![overlay.TexInfo];
+				DevWarning(1, $"Bad overlay geometry at ({overlay.Origin.X:F6}, {overlay.Origin.Y:F6}, {overlay.Origin.Z:F6}) with material '{(texInfo.Material != null ? texInfo.Material.GetName() : "")}'\n");
+				return false;
+			}
+
+			fragmentVerts[vert].Pos.X = tmpUV.X;
+			fragmentVerts[vert].Pos.Y = tmpUV.Y;
+			fragmentVerts[vert].Pos.Z = 0.0f;
+		}
+
+		return true;
+	}
+
+	void Disp_PostClipFragment(DispInfo disp, MeshReader reader, ref Overlay overlay, OverlayFragmentVector_t dispFragments, SurfaceHandle_t surfID) {
+#if !SWDS
+		if (dispFragments.Count == 0)
+			return;
+
+		ref BSPMSurface2 surface = ref ModelLoader.SurfaceHandleFromIndex(surfID);
+
+		MatSysInterface.SurfaceCtx ctx = default;
+		MatSys.SurfSetupSurfaceContext(ref ctx, ref surface);
+
+		int firstVert = ModelLoader.MSurf_FirstVertIndex(ref surface);
+
+		OverlayFragment surfaceFrag = new();
+		surfaceFrag.PrimVerts.SetCount(4);
+		Span<OverlayVert> surfaceVerts = surfaceFrag.PrimVerts.AsSpan();
+		for (int vert = 0; vert < 4; ++vert) {
+			int vertex = host_state.WorldBrush!.VertIndices![firstVert + vert];
+			surfaceVerts[vert].Pos = host_state.WorldBrush!.Vertexes![vertex].Position;
+		}
+
+		Span<Vector2> lightCoords = stackalloc Vector2[4];
+		int interval = disp.GetSideLength();
+
+		reader.TexCoord2F(0, DISP_LMCOORDS_STAGE, out lightCoords[0].X, out lightCoords[0].Y);
+		reader.TexCoord2F(interval - 1, DISP_LMCOORDS_STAGE, out lightCoords[1].X, out lightCoords[1].Y);
+		reader.TexCoord2F((interval * interval) - 1, DISP_LMCOORDS_STAGE, out lightCoords[2].X, out lightCoords[2].Y);
+		reader.TexCoord2F(interval * (interval - 1), DISP_LMCOORDS_STAGE, out lightCoords[3].X, out lightCoords[3].Y);
+
+		int fragCount = dispFragments.Count;
+		for (int iFrag = 0; iFrag < fragCount; ++iFrag) {
+			OverlayFragment dispFragment = dispFragments[iFrag];
+			if (dispFragment == null)
+				continue;
+
+			int vertCount = dispFragment.PrimVerts.Count;
+			if (vertCount < 3)
+				continue;
+
+			OverlayFragmentHandle_t fragmentHandle = AddFragmentToFragmentList(vertCount);
+			OverlayFragment fragment = GetOverlayFragment(fragmentHandle);
+
+			fragment.Overlay = overlay.Id;
+			fragment.SurfID = surfID;
+
+			Span<OverlayVert> dispVerts = dispFragment.PrimVerts.AsSpan();
+			Span<OverlayVert> fragmentVerts = fragment.PrimVerts.AsSpan();
+
+			Vector2 tmpUV;
+			for (int vert = 0; vert < vertCount; ++vert) {
+				tmpUV.X = dispVerts[vert].Pos.X;
+				tmpUV.Y = dispVerts[vert].Pos.Y;
+
+				tmpUV.X = Math.Clamp(tmpUV.X, 0.0f, 1.0f);
+				tmpUV.Y = Math.Clamp(tmpUV.Y, 0.0f, 1.0f);
+
+				Overlay_DispUVToWorld(disp, reader, tmpUV, ref fragmentVerts[vert].Pos, surfaceFrag);
+
+				fragmentVerts[vert].TexCoord[0] = dispVerts[vert].TexCoord[0];
+				fragmentVerts[vert].TexCoord[1] = dispVerts[vert].TexCoord[1];
+
+				TexCoordInQuadFromBarycentric(lightCoords[0], lightCoords[1], lightCoords[2], lightCoords[3], tmpUV, out Vector2 uv);
+				fragmentVerts[vert].LightCoord[0] = uv.X;
+				fragmentVerts[vert].LightCoord[1] = uv.Y;
+			}
+
+			VectorSubtract(fragmentVerts[1].Pos, fragmentVerts[0].Pos, out Vector3 edge0);
+			VectorSubtract(fragmentVerts[2].Pos, fragmentVerts[0].Pos, out Vector3 edge1);
+			CrossProduct(edge1, edge0, out Vector3 fragmentNormal);
+			if (VectorNormalize(ref fragmentNormal) < 1e-3) {
+				fragmentNormal = new(-edge1.Y, edge1.X, 0.0f);
+				if (VectorNormalize(ref fragmentNormal) < 1e-3)
+					fragmentNormal = new(0.0f, 0.0f, 1.0f);
+			}
+
+			for (int vert = 0; vert < vertCount; ++vert)
+				fragmentVerts[vert].Normal = fragmentNormal;
+
+			ref MaterialSystem_SortInfo sortInfo = ref MatSys.MaterialSortInfoArray![ModelLoader.MSurf_MaterialSortID(ref surface)];
+			ref ModelTexInfo texInfo = ref host_state.WorldBrush!.TexInfo![overlay.TexInfo];
+			fragment.MaterialSortID = GetMaterialSortID(texInfo.Material!, sortInfo.LightmapPageID);
+
+			OverlayFragmentList_t i = (OverlayFragmentList_t)OverlayFragments.Alloc();
+			OverlayFragments[i] = fragmentHandle;
+			if (overlay.FirstFragment != OVERLAY_FRAGMENT_LIST_INVALID)
+				OverlayFragments.LinkBefore(overlay.FirstFragment, i);
+			overlay.FirstFragment = i;
+
+			if (ModelLoader.MSurf_OverlayFragmentList(ref surface) != OVERLAY_FRAGMENT_INVALID)
+				Fragments.LinkBefore(ModelLoader.MSurf_OverlayFragmentList(ref surface), fragmentHandle);
+			ModelLoader.MSurf_OverlayFragmentList(ref surface) = fragmentHandle;
+		}
+#endif
+	}
+
+	void Disp_ClipFragment(DispInfo disp, OverlayFragmentVector_t dispFragments) {
+		CollisionPlane clipPlane = default;
+
+		PowerInfo powerInfo = disp.GetPowerInfo();
+		int interval = 1 << powerInfo.GetPower();
+
+		clipPlane.Normal = new(1.0f, 0.0f, 0.0f);
+		Disp_DoClip(disp, dispFragments, ref clipPlane, 1.0f, interval, 1, interval, 1);
+
+		clipPlane.Normal = new(0.0f, 1.0f, 0.0f);
+		Disp_DoClip(disp, dispFragments, ref clipPlane, 1.0f, interval, 1, interval, 1);
+
+		clipPlane.Normal = new(0.707f, 0.707f, 0.0f);
+		Disp_DoClip(disp, dispFragments, ref clipPlane, 0.707f, interval, 2, interval * 2 - 1, 2);
+
+		clipPlane.Normal = new(-0.707f, 0.707f, 0.0f);
+		Disp_DoClip(disp, dispFragments, ref clipPlane, 0.707f, interval, -(interval - 2), interval - 1, 2);
+	}
+
+	void Disp_DoClip(DispInfo disp, OverlayFragmentVector_t dispFragments, ref CollisionPlane clipPlane, float clipDistStart, int interval, int loopStart, int loopEnd, int loopInc) {
+		float ooInterval = 1.0f / interval;
+
+		OverlayFragmentVector_t clippedFragments = [];
+
+		for (int iInterval = loopStart; iInterval < loopEnd; iInterval += loopInc) {
+			clippedFragments.Clear();
+			clippedFragments.AddRange(dispFragments);
+			dispFragments.Clear();
+
+			int fragCount = clippedFragments.Count;
+			for (int iFrag = 0; iFrag < fragCount; iFrag++) {
+				OverlayFragment clipFrag = clippedFragments[iFrag];
+				if (clipFrag != null) {
+					clipPlane.Dist = clipDistStart * (iInterval * ooInterval);
+					DoClipFragment(clipFrag, ref clipPlane, out OverlayFragment? front, out OverlayFragment? back);
+					DestroyTempFragment(clipFrag);
+
+					if (front != null)
+						dispFragments.Add(front);
+
+					if (back != null)
+						dispFragments.Add(back);
+				}
+			}
+		}
+	}
 
 	void InitTexCoords(ref Overlay overlay, OverlayFragment overlayFrag) {
 		Span<OverlayVert> verts = overlayFrag.PrimVerts.AsSpan();
@@ -953,11 +1148,319 @@ class OverlayMgr : IOverlayMgr
 			basisV.Negate();
 	}
 
-	static void Overlay_TriTLToBR(DispInfo disp, MeshReader reader, ref Vector3 world, float u, float v, int width, in Vector3 intersectPoint) => throw new NotImplementedException();
+	static void Overlay_TriTLToBR(DispInfo disp, MeshReader reader, ref Vector3 world, float u, float v, int width, in Vector3 intersectPoint) {
+		const float TRIEDGE_EPSILON = 0.000001f;
 
-	static void Overlay_TriBLToTR(DispInfo disp, MeshReader reader, ref Vector3 world, float u, float v, int width, in Vector3 intersectPoint) => throw new NotImplementedException();
+		int height = width;
 
-	static void Overlay_DispUVToWorld(DispInfo disp, MeshReader reader, in Vector2 uv, ref Vector3 world, OverlayFragment surfaceFrag) => throw new NotImplementedException();
+		int snapU = (int)u;
+		int snapV = (int)v;
+		int nextU = snapU + 1;
+		int nextV = snapV + 1;
+		if (nextU == width)
+			--nextU;
+		if (nextV == height)
+			--nextV;
+
+		float fracU = u - snapU;
+		float fracV = v - snapV;
+
+		Span<int> indices = stackalloc int[3];
+		Span<Vector3> verts = stackalloc Vector3[3], flatVerts = stackalloc Vector3[3];
+		if ((fracU + fracV) >= (1.0f + TRIEDGE_EPSILON)) {
+			indices[0] = nextV * width + snapU;
+			indices[1] = nextV * width + nextU;
+			indices[2] = snapV * width + nextU;
+
+			for (int vert = 0; vert < 3; ++vert) {
+				verts[vert] = GetOverlayPos(reader, indices[vert]);
+				flatVerts[vert] = disp.GetFlatVert(indices[vert]);
+			}
+
+			if (snapU == nextU) {
+				if (snapV == nextV)
+					world = verts[0];
+				else {
+					float frac = (intersectPoint - flatVerts[0]).Length() / (flatVerts[2] - flatVerts[0]).Length();
+					world = verts[0] + (frac * (verts[2] - verts[0]));
+				}
+			}
+			else if (snapV == nextV) {
+				if (snapU == nextU)
+					world = verts[0];
+				else {
+					float frac = (intersectPoint - flatVerts[0]).Length() / (flatVerts[2] - flatVerts[0]).Length();
+					world = verts[0] + (frac * (verts[2] - verts[0]));
+				}
+			}
+			else {
+				if (CoreDispInfo.CalcBarycentricCooefs(flatVerts[0], flatVerts[1], flatVerts[2], intersectPoint, out float cf0, out float cf1, out float cf2))
+					world = (verts[0] * cf0) + (verts[1] * cf1) + (verts[2] * cf2);
+				else {
+					indices[0] = snapV * width + snapU;
+					indices[1] = nextV * width + snapU;
+					indices[2] = snapV * width + nextU;
+
+					for (int vert = 0; vert < 3; ++vert) {
+						verts[vert] = GetOverlayPos(reader, indices[vert]);
+						flatVerts[vert] = disp.GetFlatVert(indices[vert]);
+					}
+
+					if (snapU == nextU) {
+						if (snapV == nextV)
+							world = verts[0];
+						else {
+							float frac = (intersectPoint - flatVerts[0]).Length() / (flatVerts[1] - flatVerts[0]).Length();
+							world = verts[0] + (frac * (verts[1] - verts[0]));
+						}
+					}
+					else if (snapV == nextV) {
+						if (snapU == nextU)
+							world = verts[0];
+						else {
+							float frac = (intersectPoint - flatVerts[0]).Length() / (flatVerts[2] - flatVerts[0]).Length();
+							world = verts[0] + (frac * (verts[2] - verts[0]));
+						}
+					}
+					else {
+						CoreDispInfo.CalcBarycentricCooefs(flatVerts[0], flatVerts[1], flatVerts[2], intersectPoint, out cf0, out cf1, out cf2);
+						world = (verts[0] * cf0) + (verts[1] * cf1) + (verts[2] * cf2);
+					}
+				}
+			}
+		}
+		else {
+			indices[0] = snapV * width + snapU;
+			indices[1] = nextV * width + snapU;
+			indices[2] = snapV * width + nextU;
+
+			for (int vert = 0; vert < 3; ++vert) {
+				verts[vert] = GetOverlayPos(reader, indices[vert]);
+				flatVerts[vert] = disp.GetFlatVert(indices[vert]);
+			}
+
+			if (snapU == nextU) {
+				if (snapV == nextV)
+					world = verts[0];
+				else {
+					float frac = (intersectPoint - flatVerts[0]).Length() / (flatVerts[1] - flatVerts[0]).Length();
+					world = verts[0] + (frac * (verts[1] - verts[0]));
+				}
+			}
+			else if (snapV == nextV) {
+				if (snapU == nextU)
+					world = verts[0];
+				else {
+					float frac = (intersectPoint - flatVerts[0]).Length() / (flatVerts[2] - flatVerts[0]).Length();
+					world = verts[0] + (frac * (verts[2] - verts[0]));
+				}
+			}
+			else {
+				if (CoreDispInfo.CalcBarycentricCooefs(flatVerts[0], flatVerts[1], flatVerts[2], intersectPoint, out float cf0, out float cf1, out float cf2))
+					world = (verts[0] * cf0) + (verts[1] * cf1) + (verts[2] * cf2);
+				else {
+					indices[0] = nextV * width + snapU;
+					indices[1] = nextV * width + nextU;
+					indices[2] = snapV * width + nextU;
+
+					for (int vert = 0; vert < 3; ++vert) {
+						verts[vert] = GetOverlayPos(reader, indices[vert]);
+						flatVerts[vert] = disp.GetFlatVert(indices[vert]);
+					}
+
+					if (snapU == nextU) {
+						if (snapV == nextV)
+							world = verts[0];
+						else {
+							float frac = (intersectPoint - flatVerts[0]).Length() / (flatVerts[2] - flatVerts[0]).Length();
+							world = verts[0] + (frac * (verts[2] - verts[0]));
+						}
+					}
+					else if (snapV == nextV) {
+						if (snapU == nextU)
+							world = verts[0];
+						else {
+							float frac = (intersectPoint - flatVerts[0]).Length() / (flatVerts[2] - flatVerts[0]).Length();
+							world = verts[0] + (frac * (verts[2] - verts[0]));
+						}
+					}
+					else {
+						CoreDispInfo.CalcBarycentricCooefs(flatVerts[0], flatVerts[1], flatVerts[2], intersectPoint, out cf0, out cf1, out cf2);
+						world = (verts[0] * cf0) + (verts[1] * cf1) + (verts[2] * cf2);
+					}
+				}
+			}
+		}
+	}
+
+	static void Overlay_TriBLToTR(DispInfo disp, MeshReader reader, ref Vector3 world, float u, float v, int width, in Vector3 intersectPoint) {
+		int height = width;
+
+		int snapU = (int)u;
+		int snapV = (int)v;
+		int nextU = snapU + 1;
+		int nextV = snapV + 1;
+		if (nextU == width)
+			--nextU;
+		if (nextV == height)
+			--nextV;
+
+		float fracU = u - snapU;
+		float fracV = v - snapV;
+
+		Span<int> indices = stackalloc int[3];
+		Span<Vector3> verts = stackalloc Vector3[3], flatVerts = stackalloc Vector3[3];
+		if (fracU < fracV) {
+			indices[0] = snapV * width + snapU;
+			indices[1] = nextV * width + snapU;
+			indices[2] = nextV * width + nextU;
+
+			for (int vert = 0; vert < 3; ++vert) {
+				verts[vert] = GetOverlayPos(reader, indices[vert]);
+				flatVerts[vert] = disp.GetFlatVert(indices[vert]);
+			}
+
+			if (snapU == nextU) {
+				if (snapV == nextV)
+					world = verts[0];
+				else {
+					float frac = (intersectPoint - flatVerts[0]).Length() / (flatVerts[2] - flatVerts[0]).Length();
+					world = verts[0] + (frac * (verts[2] - verts[0]));
+				}
+			}
+			else if (snapV == nextV) {
+				if (snapU == nextU)
+					world = verts[0];
+				else {
+					float frac = (intersectPoint - flatVerts[0]).Length() / (flatVerts[2] - flatVerts[0]).Length();
+					world = verts[0] + (frac * (verts[2] - verts[0]));
+				}
+			}
+			else {
+				if (CoreDispInfo.CalcBarycentricCooefs(flatVerts[0], flatVerts[1], flatVerts[2], intersectPoint, out float cf0, out float cf1, out float cf2))
+					world = (verts[0] * cf0) + (verts[1] * cf1) + (verts[2] * cf2);
+				else {
+					indices[0] = snapV * width + snapU;
+					indices[1] = nextV * width + nextU;
+					indices[2] = snapV * width + nextU;
+
+					for (int vert = 0; vert < 3; ++vert) {
+						verts[vert] = GetOverlayPos(reader, indices[vert]);
+						flatVerts[vert] = disp.GetFlatVert(indices[vert]);
+					}
+
+					if (snapU == nextU) {
+						if (snapV == nextV)
+							world = verts[0];
+						else {
+							float frac = (intersectPoint - flatVerts[0]).Length() / (flatVerts[1] - flatVerts[0]).Length();
+							world = verts[0] + (frac * (verts[1] - verts[0]));
+						}
+					}
+					else if (snapV == nextV) {
+						if (snapU == nextU)
+							world = verts[0];
+						else {
+							float frac = (intersectPoint - flatVerts[0]).Length() / (flatVerts[2] - flatVerts[0]).Length();
+							world = verts[0] + (frac * (verts[2] - verts[0]));
+						}
+					}
+					else {
+						CoreDispInfo.CalcBarycentricCooefs(flatVerts[0], flatVerts[1], flatVerts[2], intersectPoint, out cf0, out cf1, out cf2);
+						world = (verts[0] * cf0) + (verts[1] * cf1) + (verts[2] * cf2);
+					}
+				}
+			}
+		}
+		else {
+			indices[0] = snapV * width + snapU;
+			indices[1] = nextV * width + nextU;
+			indices[2] = snapV * width + nextU;
+
+			for (int vert = 0; vert < 3; ++vert) {
+				verts[vert] = GetOverlayPos(reader, indices[vert]);
+				flatVerts[vert] = disp.GetFlatVert(indices[vert]);
+			}
+
+			if (snapU == nextU) {
+				if (snapV == nextV)
+					world = verts[0];
+				else {
+					float frac = (intersectPoint - flatVerts[0]).Length() / (flatVerts[1] - flatVerts[0]).Length();
+					world = verts[0] + (frac * (verts[1] - verts[0]));
+				}
+			}
+			else if (snapV == nextV) {
+				if (snapU == nextU)
+					world = verts[0];
+				else {
+					float frac = (intersectPoint - flatVerts[0]).Length() / (flatVerts[2] - flatVerts[0]).Length();
+					world = verts[0] + (frac * (verts[2] - verts[0]));
+				}
+			}
+			else {
+				if (CoreDispInfo.CalcBarycentricCooefs(flatVerts[0], flatVerts[1], flatVerts[2], intersectPoint, out float cf0, out float cf1, out float cf2))
+					world = (verts[0] * cf0) + (verts[1] * cf1) + (verts[2] * cf2);
+				else {
+					indices[0] = snapV * width + snapU;
+					indices[1] = nextV * width + snapU;
+					indices[2] = nextV * width + nextU;
+
+					for (int vert = 0; vert < 3; ++vert) {
+						verts[vert] = GetOverlayPos(reader, indices[vert]);
+						flatVerts[vert] = disp.GetFlatVert(indices[vert]);
+					}
+
+					if (snapU == nextU) {
+						if (snapV == nextV)
+							world = verts[0];
+						else {
+							float frac = (intersectPoint - flatVerts[0]).Length() / (flatVerts[2] - flatVerts[0]).Length();
+							world = verts[0] + (frac * (verts[2] - verts[0]));
+						}
+					}
+					else if (snapV == nextV) {
+						if (snapU == nextU)
+							world = verts[0];
+						else {
+							float frac = (intersectPoint - flatVerts[0]).Length() / (flatVerts[2] - flatVerts[0]).Length();
+							world = verts[0] + (frac * (verts[2] - verts[0]));
+						}
+					}
+					else {
+						CoreDispInfo.CalcBarycentricCooefs(flatVerts[0], flatVerts[1], flatVerts[2], intersectPoint, out cf0, out cf1, out cf2);
+						world = (verts[0] * cf0) + (verts[1] * cf1) + (verts[2] * cf2);
+					}
+				}
+			}
+		}
+	}
+
+	static void Overlay_DispUVToWorld(DispInfo disp, MeshReader reader, in Vector2 uv, ref Vector3 world, OverlayFragment surfaceFrag) {
+		PowerInfo powerInfo = disp.GetPowerInfo();
+		int width = (1 << powerInfo.GetPower()) + 1;
+		int height = width;
+
+		Span<OverlayVert> surfaceVerts = surfaceFrag.PrimVerts.AsSpan();
+		PointInQuadFromBarycentric(surfaceVerts[(0 + disp.PointStart) % 4].Pos,
+			surfaceVerts[(3 + disp.PointStart) % 4].Pos,
+			surfaceVerts[(2 + disp.PointStart) % 4].Pos,
+			surfaceVerts[(1 + disp.PointStart) % 4].Pos,
+			uv, out Vector3 intersectPoint);
+
+		float u = uv.X * (width - 1.000001f);
+		float v = uv.Y * (height - 1.000001f);
+
+		int snapU = (int)u;
+		int snapV = (int)v;
+
+		bool odd = ((snapV * width) + snapU) % 2 == 1;
+
+		if (odd)
+			Overlay_TriTLToBR(disp, reader, ref world, u, v, width, intersectPoint);
+		else
+			Overlay_TriBLToTR(disp, reader, ref world, u, v, width, intersectPoint);
+	}
 
 	static void Overlay_OverlayUVToOverlayPlane(in Vector3 basisOrigin, in Vector3 basisU, in Vector3 basisV, in Vector3 uvPoint, ref Vector3 planePoint) {
 		planePoint = (uvPoint.X * basisU) + (uvPoint.Y * basisV);

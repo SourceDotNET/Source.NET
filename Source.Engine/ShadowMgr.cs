@@ -2104,7 +2104,32 @@ public class ShadowMgr : IShadowMgrInternal, ISpatialLeafEnumerator
 		DisableStencilAndScissorMasking(renderContext);
 	}
 
-	public void DrawFlashlightDecalsOnSingleSurface(SurfaceHandle_t surfID, bool doMasking) => throw new NotImplementedException();
+	public void DrawFlashlightDecalsOnSingleSurface(SurfaceHandle_t surfID, bool doMasking) {
+		if (r_flashlight_version2.GetInt() != 0)
+			return;
+
+		if (FlashlightStates.Count == 0)
+			return;
+
+		using MatRenderContextPtr renderContext = new(materials);
+
+		renderContext.SetFlashlightMode(true);
+
+		foreach (FlashlightHandle_t flashlightID in ValidFlashlightHandles) {
+			ref FlashlightInfo flashlightInfo = ref FlashlightStates[flashlightID].Info;
+			renderContext.SetFlashlightState(flashlightInfo.FlashlightState, Shadows[flashlightInfo.Shadow].Info.WorldToShadow);
+
+			EnableStencilAndScissorMasking(renderContext, flashlightInfo, doMasking);
+
+#if !SWDS
+			Render.DrawDecalsOnSingleSurface(renderContext.Context, surfID);
+#endif
+		}
+
+		renderContext.SetFlashlightMode(false);
+
+		DisableStencilAndScissorMasking(renderContext);
+	}
 
 	public void DrawFlashlightOverlays(int sortGroup, bool doMasking) {
 		if (r_flashlight_version2.GetInt() != 0)

@@ -1,10 +1,24 @@
 ﻿using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Source.Common.MaterialSystem;
+
+public struct MeshReaderDesc
+{
+	public ReadOnlyMemory<byte> Vertices;
+	public ReadOnlyMemory<ushort> Indices;
+	public int VertexSize;
+	public int PositionOffset;
+	public int NormalOffset;
+	public int TangentSOffset;
+	public int TangentTOffset;
+	public InlineArray8<int> TexCoordOffset;
+}
 
 public class BaseMeshReader
 {
 	protected MeshDesc Desc;
+	protected MeshReaderDesc ReaderDesc;
 	protected IMesh? Mesh;
 	protected int MaxVertices = -1;
 	protected int MaxIndices = -1;
@@ -27,8 +41,8 @@ public class BaseMeshReader
 		Mesh = null;
 	}
 
-	public void BeginRead_Direct(in MeshDesc desc, int numVertices, int numIndices) {
-		Desc = desc;
+	public void BeginRead_Direct(in MeshReaderDesc desc, int numVertices, int numIndices) {
+		ReaderDesc = desc;
 
 		MaxVertices = numVertices;
 		MaxIndices = numIndices;
@@ -39,15 +53,16 @@ public class BaseMeshReader
 	}
 }
 
-public unsafe class MeshReader : BaseMeshReader
+public class MeshReader : BaseMeshReader
 {
 	public int NumIndices() => MaxIndices;
 	public ushort Index(int index) {
 		Assert((index >= 0) && (index < MaxIndices));
-		return Desc.Index.Indices[index * Desc.Index.IndexSize];
+		return ReaderDesc.Indices.Span[index];
 	}
 	public ref readonly Vector3 Position(int vertex) {
-		throw new NotImplementedException();
+		Assert(vertex >= 0 && vertex < MaxVertices);
+		return ref MemoryMarshal.AsRef<Vector3>(ReaderDesc.Vertices.Span[(vertex * ReaderDesc.VertexSize + ReaderDesc.PositionOffset)..]);
 	}
 	public uint Color(int vertex) {
 		throw new NotImplementedException();
@@ -56,10 +71,13 @@ public unsafe class MeshReader : BaseMeshReader
 		throw new NotImplementedException();
 	}
 	public void TexCoord2F(int vertex, int stage, out float s, out float t) {
-		throw new NotImplementedException();
+		ref readonly Vector2 texCoord = ref TexCoord2F(vertex, stage);
+		s = texCoord.X;
+		t = texCoord.Y;
 	}
 	public ref readonly Vector2 TexCoord2F(int vertex, int stage) {
-		throw new NotImplementedException();
+		Assert(vertex >= 0 && vertex < MaxVertices);
+		return ref MemoryMarshal.AsRef<Vector2>(ReaderDesc.Vertices.Span[(vertex * ReaderDesc.VertexSize + ReaderDesc.TexCoordOffset[stage])..]);
 	}
 	public int NumBoneWeights(){
 		throw new NotImplementedException();
@@ -68,8 +86,10 @@ public unsafe class MeshReader : BaseMeshReader
 		throw new NotImplementedException();
 	}
 	public ref readonly Vector3 Normal(int vertex){
-		throw new NotImplementedException();
+		Assert(vertex >= 0 && vertex < MaxVertices);
+		return ref MemoryMarshal.AsRef<Vector3>(ReaderDesc.Vertices.Span[(vertex * ReaderDesc.VertexSize + ReaderDesc.NormalOffset)..]);
 	}
+	public void Normal(int vertex, out Vector3 normal) => normal = Normal(vertex);
 	public float BoneWeight(int vertex){
 		throw new NotImplementedException();
 	}

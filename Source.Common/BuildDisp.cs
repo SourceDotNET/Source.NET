@@ -572,6 +572,39 @@ public class CoreDispInfo : DispUtilsHelper
 
 	public static CoreDispInfo FromDispUtils(DispUtilsHelper p) => throw new NotImplementedException();
 
+	public static bool CalcBarycentricCooefs(in Vector3 v0, in Vector3 v1, in Vector3 v2, in Vector3 pt, out float c0, out float c1, out float c2) {
+		Vector3 seg0 = v1 - v0;
+		Vector3 seg1 = v2 - v0;
+
+		Vector3 cross = seg0.Cross(seg1);
+		float totalArea = cross.Length() * 0.5f;
+		float ooTotalArea = totalArea != 0.0f ? 1.0f / totalArea : 0.0f;
+
+		seg0 = v1 - pt;
+		seg1 = v2 - pt;
+		cross = seg0.Cross(seg1);
+		float subArea = cross.Length() * 0.5f;
+		c0 = subArea * ooTotalArea;
+
+		seg0 = v2 - pt;
+		seg1 = v0 - pt;
+		cross = seg0.Cross(seg1);
+		subArea = cross.Length() * 0.5f;
+		c1 = subArea * ooTotalArea;
+
+		seg0 = v0 - pt;
+		seg1 = v1 - pt;
+		cross = seg0.Cross(seg1);
+		subArea = cross.Length() * 0.5f;
+		c2 = subArea * ooTotalArea;
+
+		float total = c0 + c1 + c2;
+		if (FloatMakePositive(1.0f - total) < 1e-3)
+			return true;
+
+		return false;
+	}
+
 	public override DispNeighbor GetEdgeNeighbor(int index) => GetSurface().GetEdgeNeighbor(index);
 	public override DispCornerNeighbors GetCornerNeighbors(int index) => GetSurface().GetCornerNeighbors(index);
 	public override PowerInfo GetPowerInfo() => PowerInfo.GetPowerInfo(Power);

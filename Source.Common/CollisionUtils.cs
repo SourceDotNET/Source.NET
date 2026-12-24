@@ -955,6 +955,12 @@ public static class CollisionUtils
 		return QuadBarycentricRetval.True;
 	}
 
+	public static void PointInQuadFromBarycentric(in Vector3 v1, in Vector3 v2, in Vector3 v3, in Vector3 v4, in Vector2 uv, out Vector3 point) {
+		MathLib.VectorLerp(v1, v4, uv.Y, out Vector3 pt0);
+		MathLib.VectorLerp(v2, v3, uv.Y, out Vector3 pt1);
+		MathLib.VectorLerp(pt0, pt1, uv.X, out point);
+	}
+
 	public static void TexCoordInQuadFromBarycentric(in Vector2 v1, in Vector2 v2, in Vector2 v3, in Vector2 v4, in Vector2 uv, out Vector2 texCoord) {
 		MathLib.Vector2DLerp(v1, v4, uv.Y, out Vector2 coord0);
 		MathLib.Vector2DLerp(v2, v3, uv.Y, out Vector2 coord1);
