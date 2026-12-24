@@ -263,7 +263,7 @@ public sealed class VTFTexture : IVTFTexture
 			return;
 		}
 
-		memcpy<byte>(ImageData, convertedImage[..(int)convertedSize]);
+		memcpy<byte>(ImageData, convertedImage.AsSpan(0, (int)convertedSize));
 		Format = fmt;
 
 		if (!ImageLoader.IsCompressed(fmt)) {
@@ -966,8 +966,11 @@ public sealed class VTFTexture : IVTFTexture
 	}
 
 	private static bool GenericAllocateReusableData(ref byte[]? imageData, nint numRequested) {
-		if (imageData == null || imageData.Length < numRequested || (numRequested > 0 && imageData.Length > 16 * numRequested))
-			imageData = new byte[numRequested];
+		if (imageData == null || imageData.Length < numRequested || (numRequested > 0 && imageData.Length > 16 * numRequested)) {
+			if (imageData != null)
+				ArrayPool<byte>.Shared.Return(imageData);
+			imageData = ArrayPool<byte>.Shared.Rent((int)numRequested);
+		}
 		return true;
 	}
 

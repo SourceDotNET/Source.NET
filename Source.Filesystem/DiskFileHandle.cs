@@ -17,6 +17,23 @@ public sealed class DiskFileStream(BaseFileSystem? filesystem, string path, stri
 		return bytesRead;
 	}
 
+	public override int Read(Span<byte> buffer) {
+		byte[] chunk = ArrayPool<byte>.Shared.Rent(Math.Min(buffer.Length, 1024 * 1024));
+		try {
+			int total = 0;
+			int bytesRead;
+			while (total < buffer.Length && (bytesRead = base.Read(chunk, 0, Math.Min(chunk.Length, buffer.Length - total))) != 0) {
+				chunk.AsSpan(0, bytesRead).CopyTo(buffer[total..]);
+				total += bytesRead;
+			}
+			filesystem?.Trace_FRead(total, this, traceName);
+			return total;
+		}
+		finally {
+			ArrayPool<byte>.Shared.Return(chunk);
+		}
+	}
+
 	public override int ReadByte() {
 		int value = base.ReadByte();
 		filesystem?.Trace_FRead(value < 0 ? 0 : 1, this, traceName);

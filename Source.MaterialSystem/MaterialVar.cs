@@ -10,7 +10,6 @@ public sealed class MaterialVar : IMaterialVar
 {
 	IMaterialInternal owningMaterial;
 	MaterialSystem? materials;
-	Matrix4x4 MatrixVal = Matrix4x4.Identity;
 
 	void VarChanged() => owningMaterial?.ReportVarChanged(this);
 
@@ -155,7 +154,7 @@ public sealed class MaterialVar : IMaterialVar
 
 	public override Matrix4x4 GetMatrixValue() {
 		if (Type == MaterialVarType.Matrix)
-			return Matrix.Matrix;
+			return Matrix!.Matrix;
 
 		return Matrix4x4.Identity;
 	}
@@ -222,7 +221,7 @@ public sealed class MaterialVar : IMaterialVar
 		if (Type != MaterialVarType.Matrix)
 			return true;
 
-		return Matrix.IsIdent;
+		return Matrix!.IsIdent;
 	}
 
 	void FlushIfCurrentMaterial() {
@@ -292,6 +291,7 @@ public sealed class MaterialVar : IMaterialVar
 		FlushIfCurrentMaterial();
 
 		CleanUpData();
+		Matrix ??= new();
 		Matrix.Matrix = matrix;
 		Type = MaterialVarType.Matrix;
 		Matrix.IsIdent = matrix.IsIdentity;

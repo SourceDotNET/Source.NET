@@ -18,12 +18,6 @@ public enum MaterialVarType : ushort
 	Material
 }
 
-public struct MaterialVarGPU
-{
-	public nint Program;
-	public int Location;
-}
-
 public struct TokenCache
 {
 	public ulong Symbol;
@@ -31,7 +25,7 @@ public struct TokenCache
 	public bool Cached;
 }
 
-public struct MaterialVarMatrix
+public class MaterialVarMatrix
 {
 	public Matrix4x4 Matrix;
 	public bool IsIdent;
@@ -39,7 +33,7 @@ public struct MaterialVarMatrix
 
 public abstract class IMaterialVar
 {
-	protected MaterialVarMatrix Matrix;
+	protected MaterialVarMatrix? Matrix;
 	protected string StringVal = "";
 	protected int IntVal;
 	protected Vector4 VecVal;
@@ -49,7 +43,6 @@ public abstract class IMaterialVar
 	protected bool FakeMaterialVar;
 	protected byte TempIndex = 0xFF;
 	protected UtlSymbol Name = new();
-	public MaterialVarGPU GPU;
 
 	public override string ToString() {
 		return $"Material Var '{Name}', typeof {Type}";

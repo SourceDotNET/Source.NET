@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -42,8 +43,12 @@ public static class LZMA
 			return 0;
 		}
 
+		byte[] properties = ((ReadOnlySpan<byte>)header.Properties).ToArray();
+		uint dictionarySize = BinaryPrimitives.ReadUInt32LittleEndian(properties.AsSpan(1));
+		BinaryPrimitives.WriteUInt32LittleEndian(properties.AsSpan(1), Math.Min(dictionarySize, actualSize));
+
 		SevenZip.Compression.LZMA.Decoder decoder = new();
-		decoder.SetDecoderProperties(((ReadOnlySpan<byte>)header.Properties).ToArray());
+		decoder.SetDecoderProperties(properties);
 
 		fixed (byte* inputPtr = input)
 		fixed (byte* outputPtr = output) {

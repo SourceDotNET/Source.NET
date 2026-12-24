@@ -1,10 +1,25 @@
 ﻿using SharpCompress.Archives.Zip;
+using SharpCompress.Common;
+using SharpCompress.Compressors.LZMA;
+using SharpCompress.Providers;
 
 using Source.Common.Filesystem;
 using Source.Common.Formats.BSP;
 using Source.FileSystem;
 
+using System.Buffers;
+
 namespace Source.Filesystem;
+
+// todo: remove once SharpCompress 0.51 is released
+sealed class BufferedLzmaProvider : DecompressionOnlyProviderBase
+{
+	public override CompressionType CompressionType => CompressionType.LZMA;
+	protected override string CompressionNotSupportedMessage => "LZMA compression is not supported";
+	public override Stream CreateDecompressStream(Stream source) => throw new NotSupportedException();
+	public override Stream CreateDecompressStream(Stream source, CompressionContext context)
+		=> LzmaStream.Create(context.Properties!, new BufferedStream(source), context.InputSize, context.OutputSize);
+}
 
 public class ZipArchiveEntryHandle : IFileHandle
 {
@@ -12,6 +27,7 @@ public class ZipArchiveEntryHandle : IFileHandle
 	// can we read the uncompressed stream into a scratch buffer which is pulled from a stack in case of multiple
 	// active ziparchiveentryhandles at a time?
 	readonly Stream? stream;
+	byte[]? buffer;
 
 	IFileSystem filesystem;
 	FileNameHandle_t fileName;
@@ -21,13 +37,16 @@ public class ZipArchiveEntryHandle : IFileHandle
 		this.filesystem = filesystem;
 		this.fileName = fileName;
 		this.entry = entry;
-		Stream? incoming = entry?.OpenEntryStream();
+		using Stream? incoming = entry?.OpenEntryStream();
 		if (incoming == null)
 			return;
 
 
-		stream = new MemoryStream();
+		int size = (int)entry!.Size;
+		buffer = ArrayPool<byte>.Shared.Rent(size);
+		stream = new MemoryStream(buffer, 0, size);
 		incoming.CopyTo(stream);
+		stream.SetLength(stream.Position);
 		stream.Position = 0; // << Prepares it for reading
 	}
 
@@ -37,6 +56,10 @@ public class ZipArchiveEntryHandle : IFileHandle
 
 	public void Dispose() {
 		stream?.Dispose();
+		if (buffer != null) {
+			ArrayPool<byte>.Shared.Return(buffer);
+			buffer = null;
+		}
 	}
 
 	public bool IsOK() => entry != null && stream != null;
@@ -55,7 +78,7 @@ public class ZipPackFileSearchPath : BaseSearchPath
 		byte[] data = lump.ReadBytes(stream);
 
 		// Unpack the zip
-		archive = (ZipArchive)ZipArchive.OpenArchive(new MemoryStream(data), new());
+		archive = (ZipArchive)ZipArchive.OpenArchive(new MemoryStream(data), new() { Providers = CompressionProviderRegistry.Default.With(new BufferedLzmaProvider()) });
 		// Create optimized lookup
 		foreach(var entry in archive.Entries) {
 			Entries[filesystem.FindOrAddFileName(entry.Key)] = entry;
