@@ -10,35 +10,18 @@ namespace Source.Common;
 
 public static unsafe class MemUtils
 {
-	public static void memset<T>(T* field, byte data, nuint size) where T : unmanaged {
-		byte* write = (byte*)field;
-		for (nuint i = 0; i < size; i++)
-			write[i] = data;
-	}
-
-	public static void memset<T>(Span<T> field, T data) where T : unmanaged {
-		fixed (T* ptr = field)
-			for (nuint i = 0; i < (nuint)field.Length; i++)
-				ptr[i] = data;
-	}
-	public static void memset<T>(Memory<T> field, T data) where T : unmanaged {
-		fixed (T* ptr = field.Span)
-			for (nuint i = 0; i < (nuint)field.Length; i++)
-				ptr[i] = data;
-	}
+	public static void memset<T>(T* field, byte data, nuint size) where T : unmanaged => NativeMemory.Fill(field, size, data);
+	public static void memset<T>(Span<T> field, T data) where T : unmanaged => field.Fill(data);
+	public static void memset<T>(Memory<T> field, T data) where T : unmanaged => field.Span.Fill(data);
 	/// <summary>
 	/// This honestly might not be faster.
 	/// </summary>
 	/// <typeparam name="T"></typeparam>
 	/// <param name="field"></param>
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
-	public static void memreset<T>(Span<T> field) where T : struct {
-		for (int i = 0; i < field.Length; i++) field[i] = default;
-	}
+	public static void memreset<T>(Span<T> field) where T : struct => field.Clear();
 	[MethodImpl(MethodImplOptions.AggressiveInlining)]
-	public static void memcreset<T>(Span<T?> field) where T : class {
-		for (int i = 0; i < field.Length; i++) field[i] = null;
-	}
+	public static void memcreset<T>(Span<T?> field) where T : class => field.Clear();
 	/// <summary>
 	/// This honestly might not be faster.
 	/// </summary>

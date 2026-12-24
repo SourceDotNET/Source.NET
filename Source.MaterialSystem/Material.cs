@@ -212,14 +212,14 @@ public class Material : IMaterialInternal
 	public IMaterialVar FindVar(ReadOnlySpan<char> varName, out bool found, bool complain = true) {
 		PrecacheVars();
 
-		Span<char> lowercased = stackalloc char[varName.Length];
-		varName.ToLowerInvariant(lowercased);
-		ReadOnlySpan<char> lowercasedROS = lowercased; // Need to make a version of that that works on Span...
-		Span<IMaterialVar> vars = Vars;
-		for (int i = vars.Length; --i >= 0;) {
-			if (vars[i].GetName().Hash() == lowercasedROS.Hash()) {
-				found = true;
-				return vars[i];
+		UtlSymId_t sym = IMaterialVar.FindSymbol(varName);
+		if (sym != UTL_INVAL_SYMBOL) {
+			Span<IMaterialVar> vars = Vars;
+			for (int i = vars.Length; --i >= 0;) {
+				if (vars[i].GetNameAsSymbol() == sym) {
+					found = true;
+					return vars[i];
+				}
 			}
 		}
 		found = false;

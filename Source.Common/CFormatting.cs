@@ -1128,7 +1128,7 @@ public static class CFormatting
 
 
 	public static void strlower(Span<char> str) {
-		for (int i = 0; i < str.Length; i++)
+		for (int i = 0; i < str.Length && str[i] != '\0'; i++)
 			str[i] = char.ToLower(str[i]);
 	}
 
@@ -1141,11 +1141,11 @@ public static class CFormatting
 	public static int strncmp(scoped ReadOnlySpan<char> a, scoped ReadOnlySpan<char> b, int c) => a.SliceNullTerminatedString().SliceSafe(c).CompareTo(b.SliceNullTerminatedString().SliceSafe(c), StringComparison.Ordinal);
 	public static int strnicmp(scoped ReadOnlySpan<char> a, scoped ReadOnlySpan<char> b, int c) => stricmp(a.SliceNullTerminatedString().SliceSafe(c), b.SliceNullTerminatedString().SliceSafe(c));
 	public static int stricmp(scoped ReadOnlySpan<char> a, scoped ReadOnlySpan<char> b) {
-		a = a.SliceNullTerminatedString(); b = b.SliceNullTerminatedString();
-		for (int i = 0; i < a.Length && i < b.Length; i++)
-			if (char.ToLowerInvariant(a[i]) != char.ToLowerInvariant(b[i]))
+		int i = 0;
+		for (; i < a.Length && i < b.Length && a[i] != '\0' && b[i] != '\0'; i++)
+			if (a[i] != b[i] && char.ToLowerInvariant(a[i]) != char.ToLowerInvariant(b[i]))
 				return char.ToLowerInvariant(a[i]) - char.ToLowerInvariant(b[i]);
-		return a.Length - b.Length;
+		return a[i..].SliceNullTerminatedString().Length - b[i..].SliceNullTerminatedString().Length;
 	}
 	public static int stricmp(scoped ReadOnlySpan<byte> a, scoped ReadOnlySpan<byte> b) {
 		a = a.SliceNullTerminatedString(); b = b.SliceNullTerminatedString();
