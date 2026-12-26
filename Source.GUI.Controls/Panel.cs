@@ -329,7 +329,7 @@ public class Panel : IPanel
 	Color BgColor;
 	Color FgColor;
 
-	PaintBackgroundType PaintBackgroundType;
+	[PanelAnimationVar("PaintBackgroundType", "0", "int")] PaintBackgroundType PaintBackgroundType;
 	[PanelAnimationVarAliasType("Texture1", "vgui/hud/800corner1", "textureid")] public int BgTextureId1;
 	[PanelAnimationVarAliasType("Texture2", "vgui/hud/800corner2", "textureid")] public int BgTextureId2;
 	[PanelAnimationVarAliasType("Texture3", "vgui/hud/800corner3", "textureid")] public int BgTextureId3;
