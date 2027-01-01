@@ -12,7 +12,11 @@ public static class BuiltinParticleConstraints
 {
 	public static void AddBuiltInParticleConstraints(ParticleSystemMgr mgr) {
 		mgr.AddParticleOperator(ParticleFunctionType.Constraint, C_OP_ConstrainDistance.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Constraint, C_OP_ConstrainDistanceToPath.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Constraint, C_OP_PlanarConstraint.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Constraint, C_OP_WorldCollideConstraint.Definition);
 		mgr.AddParticleOperator(ParticleFunctionType.Constraint, C_OP_WorldTraceConstraint.Definition);
+		mgr.AddParticleOperator(ParticleFunctionType.Constraint, C_OP_BoxConstraint.Definition);
 	}
 }
 
@@ -192,6 +196,197 @@ public sealed class C_OP_ConstrainDistance : ParticleOperatorInstance
 				changed = true;
 				pts *= ParticleConstraintUtil.RSqrtSaturate(distSq);
 				ParticleConstraintUtil.Store(memory, xyz, lane, pts * (tooClose ? MinDistance : MaxDistance) + center);
+			}
+		}
+		return changed;
+	}
+}
+
+public sealed class C_OP_ConstrainDistanceToPath : ParticleOperatorInstance
+{
+	public float MinDistance;
+	public float MaxDistance0;
+	public float MaxDistanceMid;
+	public float MaxDistance1;
+	public PathParameters PathParameters;
+	public float TravelTime;
+
+	public static readonly ParticleOperatorDefinition<C_OP_ConstrainDistanceToPath> Definition = new("Constrain distance to path between two control points", ParticleOperatorId.Generic, true,
+		ParticleOperatorUnpack.Begin<C_OP_ConstrainDistanceToPath>()
+			.Float("minimum distance", "0", (o, v) => o.MinDistance = v)
+			.Float("maximum distance", "100", (o, v) => o.MaxDistance0 = v)
+			.Float("maximum distance middle", "-1", (o, v) => o.MaxDistanceMid = v)
+			.Float("maximum distance end", "-1", (o, v) => o.MaxDistance1 = v)
+			.Float("travel time", "10", (o, v) => o.TravelTime = v)
+			.Float("random bulge", "0", (o, v) => o.PathParameters.Bulge = v)
+			.Int("start control point number", "0", (o, v) => o.PathParameters.StartControlPointNumber = v)
+			.Int("end control point number", "0", (o, v) => o.PathParameters.EndControlPointNumber = v)
+			.Int("bulge control 0=random 1=orientation of start pnt 2=orientation of end point", "0", (o, v) => o.PathParameters.BulgeControl = v)
+			.Float("mid point position", "0.5", (o, v) => o.PathParameters.MidPoint = v));
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK | PARTICLE_ATTRIBUTE_CREATION_TIME_MASK;
+	public override ulong GetReadControlPointMask() => (1UL << PathParameters.StartControlPointNumber) | (1UL << PathParameters.EndControlPointNumber);
+
+	public override bool EnforceConstraint(int startBlock, int numBlocks, ParticleCollection particles, Span<byte> context, int activeParticles) {
+		particles.CalculatePathValues(PathParameters, particles.CurTime, out Vector3 startPnt, out Vector3 midP, out Vector3 endPnt);
+
+		float curTime = particles.CurTime;
+		float timeScale = 1.0f / MathF.Max(0.001f, TravelTime);
+
+		bool constantRadius = true;
+		float rad0 = MaxDistance0;
+		float radm = rad0;
+		if (MaxDistanceMid >= 0.0f) {
+			constantRadius = MaxDistanceMid == MaxDistance0;
+			radm = MaxDistanceMid;
+		}
+		float rad1 = radm;
+		if (MaxDistance1 >= 0.0f) {
+			constantRadius &= MaxDistance1 == MaxDistance0;
+			rad1 = MaxDistance1;
+		}
+
+		float radmMinusRad0 = radm - rad0;
+		float rad1MinusRadm = rad1 - radm;
+		float minDist2 = MinDistance * MinDistance;
+		float initialMaxDist = MathF.Max(rad0, MathF.Max(radm, rad1));
+		float maxDist2 = initialMaxDist * initialMaxDist;
+		Vector4 maxDist = new(initialMaxDist);
+
+		Vector3 delta0 = midP - startPnt;
+		Vector3 delta1 = endPnt - midP;
+
+		Span<float> memory = particles.AttributeMemory;
+		int xyz = particles.GetAttributeOffset(PARTICLE_ATTRIBUTE_XYZ, out int xyzStride) + xyzStride * startBlock;
+		int creationTime = particles.GetAttributeOffset(PARTICLE_ATTRIBUTE_CREATION_TIME, out int ctStride) + ctStride * startBlock;
+		bool changed = false;
+		Span<Vector3> centers = stackalloc Vector3[4];
+		Span<Vector3> pts = stackalloc Vector3[4];
+		Span<float> distSq = stackalloc float[4];
+		Span<float> tScale = stackalloc float[4];
+		Span<bool> tooFar = stackalloc bool[4];
+		for (int block = 0; block < numBlocks; block++, xyz += xyzStride, creationTime += ctStride) {
+			bool anyTooFar = false;
+			for (int lane = 0; lane < 4; lane++) {
+				float t = MathF.Min(1.0f, timeScale * (curTime - memory[creationTime + lane]));
+				Vector3 l0 = delta0 * t + startPnt;
+				Vector3 l1 = delta1 * t + midP;
+				Vector3 center = (l1 - l0) * t + l0;
+				tScale[lane] = t;
+				centers[lane] = center;
+				pts[lane] = ParticleConstraintUtil.Load(memory, xyz, lane) - center;
+				distSq[lane] = pts[lane].LengthSquared();
+				tooFar[lane] = distSq[lane] > maxDist2;
+				anyTooFar |= tooFar[lane];
+			}
+
+			if (!constantRadius && !anyTooFar) {
+				for (int lane = 0; lane < 4; lane++) {
+					float t = tScale[lane];
+					float r0 = rad0 + radmMinusRad0 * t;
+					float r1 = radm + rad1MinusRadm * t;
+					float radius = r0 + (r1 - r0) * t;
+					maxDist[lane] = radius;
+					tooFar[lane] = distSq[lane] > radius * radius;
+				}
+			}
+
+			for (int lane = 0; lane < 4; lane++) {
+				bool tooClose = distSq[lane] < minDist2;
+				if (!tooFar[lane] && !tooClose)
+					continue;
+				changed = true;
+				Vector3 dir = pts[lane] * ParticleConstraintUtil.RSqrt(distSq[lane]);
+				ParticleConstraintUtil.Store(memory, xyz, lane, dir * (tooClose ? MinDistance : maxDist[lane]) + centers[lane]);
+			}
+		}
+		return changed;
+	}
+}
+
+public sealed class C_OP_PlanarConstraint : ParticleOperatorInstance
+{
+	public Vector3 PointOnPlane;
+	public Vector3 PlaneNormal;
+	public int ControlPointNumber;
+	public bool GlobalOrigin;
+	public bool GlobalNormal;
+
+	public static readonly ParticleOperatorDefinition<C_OP_PlanarConstraint> Definition = new("Prevent passing through a plane", ParticleOperatorId.Generic, false,
+		ParticleOperatorUnpack.Begin<C_OP_PlanarConstraint>()
+			.Int("control point number", "0", (o, v) => o.ControlPointNumber = v)
+			.Vector3("plane point", "0 0 0", (o, v) => o.PointOnPlane = v)
+			.Vector3("plane normal", "0 0 1", (o, v) => o.PlaneNormal = v)
+			.Bool("global origin", "0", (o, v) => o.GlobalOrigin = v)
+			.Bool("global normal", "0", (o, v) => o.GlobalNormal = v));
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK | PARTICLE_ATTRIBUTE_RADIUS_MASK;
+	public override ulong GetReadControlPointMask() => 1UL << ControlPointNumber;
+
+	public override bool EnforceConstraint(int startBlock, int numBlocks, ParticleCollection particles, Span<byte> context, int activeParticles) {
+		Vector3 planeNormal = Vector3.Normalize(particles.TransformAxis(PlaneNormal, !GlobalNormal, ControlPointNumber));
+		Vector3 planePoint;
+		if (GlobalOrigin)
+			planePoint = PointOnPlane;
+		else {
+			Vector3 ofs = particles.TransformAxis(PointOnPlane, true, ControlPointNumber);
+			particles.GetControlPointAtTime(ControlPointNumber, particles.CurTime, out Vector3 center);
+			planePoint = ofs + center;
+		}
+
+		Span<float> memory = particles.AttributeMemory;
+		int xyz = particles.GetAttributeOffset(PARTICLE_ATTRIBUTE_XYZ, out int xyzStride) + xyzStride * startBlock;
+		int radius = particles.GetAttributeOffset(PARTICLE_ATTRIBUTE_RADIUS, out int radiusStride) + radiusStride * startBlock;
+		bool changed = false;
+		for (int block = 0; block < numBlocks; block++, xyz += xyzStride, radius += radiusStride) {
+			for (int lane = 0; lane < 4; lane++) {
+				Vector3 pos = ParticleConstraintUtil.Load(memory, xyz, lane);
+				float planeEq = Vector3.Dot(pos - planePoint, planeNormal) - memory[radius + lane];
+				if (planeEq < 0.0f) {
+					changed = true;
+					ParticleConstraintUtil.Store(memory, xyz, lane, pos - planeNormal * planeEq);
+				}
+			}
+		}
+		return changed;
+	}
+}
+
+public sealed class C_OP_WorldCollideConstraint : ParticleOperatorInstance
+{
+	public static readonly ParticleOperatorDefinition<C_OP_WorldCollideConstraint> Definition = new("Prevent passing through static part of world", ParticleOperatorId.Generic, true,
+		ParticleOperatorUnpack.Begin<C_OP_WorldCollideConstraint>());
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK | PARTICLE_ATTRIBUTE_RADIUS_MASK;
+	public override ulong GetReadControlPointMask() => 1UL;
+	public override int GetRequiredContextBytes() => Unsafe.SizeOf<WorldCollideContextData>();
+
+	public override void SetupConstraintPerFrameData(ParticleCollection particles, Span<byte> context)
+		=> ParticleOpUtil.Context<WorldCollideContextData>(context).CalculatePlanes(particles, CollisionMode.PER_FRAME_PLANESET, 0, Vector3.Zero, 0.0f);
+
+	public override bool EnforceConstraint(int startBlock, int numBlocks, ParticleCollection particles, Span<byte> context, int activeParticles) {
+		ref WorldCollideContextData ctx = ref ParticleOpUtil.Context<WorldCollideContextData>(context);
+		Span<float> memory = particles.AttributeMemory;
+		int xyz = particles.GetAttributeOffset(PARTICLE_ATTRIBUTE_XYZ, out int xyzStride) + xyzStride * startBlock;
+		int radius = particles.GetAttributeOffset(PARTICLE_ATTRIBUTE_RADIUS, out int radiusStride) + radiusStride * startBlock;
+		bool changed = false;
+		for (int block = 0; block < numBlocks; block++, xyz += xyzStride, radius += radiusStride) {
+			for (int i = 0; i < ctx.ActivePlanes; i++) {
+				if (!ctx.PlaneActive[i])
+					continue;
+				Vector3 point = ctx.PointOnPlane[i];
+				Vector3 normal = ctx.PlaneNormal[i];
+				for (int lane = 0; lane < 4; lane++) {
+					Vector3 pos = ParticleConstraintUtil.Load(memory, xyz, lane);
+					float planeEq = Vector3.Dot(pos - point, normal) - memory[radius + lane];
+					if (planeEq < 0.0f) {
+						changed = true;
+						ParticleConstraintUtil.Store(memory, xyz, lane, pos - normal * planeEq);
+					}
+				}
 			}
 		}
 		return changed;
@@ -462,6 +657,38 @@ public sealed class C_OP_WorldTraceConstraint : ParticleOperatorInstance
 					ParticleConstraintUtil.Store(memory, prevXyz, lane, ParticleConstraintUtil.Blend(didHit[lane], newPnt - newVel, prevPnt[lane]));
 				}
 				ParticleConstraintUtil.Store(memory, xyz, lane, ParticleConstraintUtil.Blend(didHit[lane], newPnt, ParticleConstraintUtil.Load(memory, xyz, lane)));
+			}
+		}
+		return changed;
+	}
+}
+
+public sealed class C_OP_BoxConstraint : ParticleOperatorInstance
+{
+	public Vector3 Min;
+	public Vector3 Max;
+
+	public static readonly ParticleOperatorDefinition<C_OP_BoxConstraint> Definition = new("Constrain particles to a box", ParticleOperatorId.Generic, false,
+		ParticleOperatorUnpack.Begin<C_OP_BoxConstraint>()
+			.Vector3("min coords", "0 0 0", (o, v) => o.Min = v)
+			.Vector3("max coords", "0 0 0", (o, v) => o.Max = v));
+
+	public override uint GetWrittenAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK;
+	public override uint GetReadAttributes() => PARTICLE_ATTRIBUTE_XYZ_MASK;
+
+	public override bool EnforceConstraint(int startBlock, int numBlocks, ParticleCollection particles, Span<byte> context, int activeParticles) {
+		Span<float> memory = particles.AttributeMemory;
+		int xyz = particles.GetAttributeOffset(PARTICLE_ATTRIBUTE_XYZ, out int stride) + stride * startBlock;
+		bool changed = false;
+		for (int block = 0; block < numBlocks; block++, xyz += stride) {
+			for (int lane = 0; lane < 4; lane++) {
+				for (int axis = 0; axis < 3; axis++) {
+					ref float value = ref memory[xyz + axis * 4 + lane];
+					float clamped = ParticleConstraintUtil.MinPs(ParticleConstraintUtil.MaxPs(value, Min[axis]), Max[axis]);
+					if (clamped != value)
+						changed = true;
+					value = clamped;
+				}
 			}
 		}
 		return changed;
