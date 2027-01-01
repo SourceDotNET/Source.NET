@@ -296,9 +296,9 @@ public unsafe struct VertexBuilder
 		fixed (float* cptr = rgb) {
 			float* cp = cptr;
 			byte* pDst = CurrColor;
-			*pDst++ = (byte)Math.Clamp(*cp++, 0, 255);
-			*pDst++ = (byte)Math.Clamp(*cp++, 0, 255);
-			*pDst++ = (byte)Math.Clamp(*cp++, 0, 255);
+			*pDst++ = (byte)Math.Clamp(*cp++ * 255, 0, 255);
+			*pDst++ = (byte)Math.Clamp(*cp++ * 255, 0, 255);
+			*pDst++ = (byte)Math.Clamp(*cp++ * 255, 0, 255);
 			*pDst = 255;
 		}
 	}
@@ -315,10 +315,10 @@ public unsafe struct VertexBuilder
 		fixed (float* cptr = rgba) {
 			float* cp = cptr;
 			byte* pDst = CurrColor;
-			*pDst++ = (byte)Math.Clamp(*cp++, 0, 255);
-			*pDst++ = (byte)Math.Clamp(*cp++, 0, 255);
-			*pDst++ = (byte)Math.Clamp(*cp++, 0, 255);
-			*pDst = (byte)Math.Clamp(*cp, 0, 255);
+			*pDst++ = (byte)Math.Clamp(*cp++ * 255, 0, 255);
+			*pDst++ = (byte)Math.Clamp(*cp++ * 255, 0, 255);
+			*pDst++ = (byte)Math.Clamp(*cp++ * 255, 0, 255);
+			*pDst = (byte)Math.Clamp(*cp * 255, 0, 255);
 		}
 	}
 
