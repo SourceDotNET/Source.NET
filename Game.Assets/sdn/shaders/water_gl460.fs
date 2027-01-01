@@ -89,9 +89,9 @@ void main()
 
     vec4 vN;
     vN.x = vNormal.x;
-    vN.y = -vNormal.y;
+    vN.y = vNormal.y;
     vN.w = vNormal.x;
-    vN.z = -vNormal.y;
+    vN.z = vNormal.y;
     vec4 vDependentTexCoords = vN * vNormal.a * reflectRefractScale;
 
     vDependentTexCoords += (vs_ReflectXY_RefractYX * ooW);

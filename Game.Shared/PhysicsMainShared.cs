@@ -690,7 +690,62 @@ namespace Game.Server
 		}
 
 		public void UpdateWaterState() {
-			// todo
+			Vector3 point = CollisionProp().NormalizedToWorldSpace(new Vector3(0.5f, 0.5f, 0.0f));
+
+			SetWaterLevel(Game.Shared.WaterLevel.NotInWater);
+			SetWaterType(Contents.Empty);
+			Contents cont = Util.PointContents(point);
+
+			if ((cont & (Contents)Mask.Water) == 0)
+				return;
+
+			SetWaterType(cont);
+			SetWaterLevel(Game.Shared.WaterLevel.Feet);
+
+			if (IsPointSized()) {
+				SetWaterLevel(Game.Shared.WaterLevel.Eyes);
+			}
+			else {
+				point.Z = WorldSpaceCenter().Z;
+
+				Contents midcont = Util.PointContents(point);
+				if ((midcont & (Contents)Mask.Water) != 0) {
+					SetWaterLevel(Game.Shared.WaterLevel.Waist);
+					point.Z = EyePosition().Z;
+
+					Contents eyecont = Util.PointContents(point);
+					if ((eyecont & (Contents)Mask.Water) != 0)
+						SetWaterLevel(Game.Shared.WaterLevel.Eyes);
+				}
+			}
+		}
+
+		public void PhysicsCheckWaterTransition() {
+			Contents oldcont = GetWaterType();
+			UpdateWaterState();
+			Contents cont = GetWaterType();
+
+			if (GetMoveParent() != null)
+				return;
+
+			if ((cont & (Contents)Mask.Water) != 0) {
+				if (oldcont == Contents.Empty) {
+#if !CLIENT_DLL
+					Splash();
+#endif
+					EmitSound("BaseEntity.EnterWater");
+
+					if (!IsEFlagSet(EFL.NoWaterVelocityChange)) {
+						Vector3 vecAbsVelocity = GetAbsVelocity();
+						vecAbsVelocity.Z *= 0.5f;
+						SetAbsVelocity(vecAbsVelocity);
+					}
+				}
+			}
+			else {
+				if (oldcont != Contents.Empty)
+					EmitSound("BaseEntity.ExitWater");
+			}
 		}
 
 		public int PhysicsClipVelocity(in Vector3 inVec, in Vector3 normal, out Vector3 outVec, float overbounce) {

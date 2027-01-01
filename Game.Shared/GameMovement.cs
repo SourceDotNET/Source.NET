@@ -887,7 +887,7 @@ public class GameMovement : IGameMovement
 			  (OldWaterLevel != WaterLevel.NotInWater && Player.GetWaterLevel() == WaterLevel.NotInWater)) {
 			PlaySwimSound();
 #if !CLIENT_DLL
-			// todo: player.Splash();
+			Player.Splash();
 #endif
 		}
 	}

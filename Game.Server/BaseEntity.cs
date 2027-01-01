@@ -1771,6 +1771,7 @@ public partial class BaseEntity : IServerEntity
 	public virtual bool ForceVPhysicsCollide(BaseEntity entity) => false;
 
 	public virtual bool PhysicsSplash(in Vector3 centerPoint, in Vector3 normal, float rawSpeed, float scaledSpeed) => false;
+	public virtual void Splash() { }
 
 	public IPhysicsObject? VPhysicsGetObject() => PhysicsObject;
 #if GMOD_DLL

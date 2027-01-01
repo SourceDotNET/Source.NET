@@ -376,13 +376,93 @@ public abstract class EngineTrace : IEngineTrace
 		throw new NotImplementedException();
 	}
 
+	const Contents MASK_CURRENT = Contents.Current0 | Contents.Current90 | Contents.Current180 | Contents.Current270 | Contents.CurrentUp | Contents.CurrentDown;
+
 	public Contents GetPointContents(in Vector3 absPosition, out IHandleEntity? entity) {
-		entity = null;
-		return 0; // todo
+		Contents contents = CM.PointContents(in absPosition, 0);
+		if ((contents & MASK_CURRENT) != 0)
+			contents = Contents.Water;
+
+		if (contents != Contents.Solid) {
+			PointContentsEnum contentsEnum = new(this, absPosition);
+			SpatialPartition().EnumerateElementsAtPoint(SpatialPartitionMask(), in absPosition, false, ref contentsEnum);
+
+			Contents entityContents = contentsEnum.Contents;
+			if ((entityContents & MASK_CURRENT) != 0)
+				contents = Contents.Water;
+			if (entityContents != Contents.Empty) {
+				entity = contentsEnum.Collide?.GetEntityHandle();
+				return entityContents;
+			}
+		}
+
+		entity = GetWorldCollideable()?.GetEntityHandle();
+		return contents;
 	}
 
 	public Contents GetPointContents_Collideable(ICollideable? collide, in Vector3 absPosition) {
-		throw new NotImplementedException();
+		Contents contents = Contents.Empty;
+		PointContentsEnum.TestEntity(this, collide!, in absPosition, ref contents, out _);
+		return contents;
+	}
+
+	public struct PointContentsEnum(EngineTrace engineTrace, Vector3 pos) : IPartitionEnumerator
+	{
+		public Contents Contents;
+		public ICollideable? Collide;
+
+		public static bool TestEntity(EngineTrace engineTrace, ICollideable collide, in Vector3 pos, ref Contents contents, out ICollideable? worldCollideable) {
+			worldCollideable = null;
+
+			if (StaticPropMgr().IsStaticProp(collide.GetEntityHandle())) {
+				Ray ray = default;
+				ray.Init(in pos, in pos);
+				Trace trace = default;
+				engineTrace.ClipRayToCollideable(in ray, Mask.All, collide, ref trace);
+				if (trace.StartSolid) {
+					contents = Contents.Solid;
+					worldCollideable = engineTrace.GetWorldCollideable();
+					return true;
+				}
+				return false;
+			}
+
+			if ((collide.GetSolidFlags() & (int)SolidFlags.VolumeContents) == 0)
+				return false;
+
+			Model? model = collide.GetCollisionModel();
+			if (model != null && model.Type == ModelType.Brush) {
+				int headNode = GetModelHeadNode(collide);
+				Contents entityContents = CM.TransformedPointContents(in pos, headNode, in collide.GetCollisionOrigin(), in collide.GetCollisionAngles());
+				if (entityContents != Contents.Empty) {
+					contents = entityContents;
+					worldCollideable = collide;
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		static int GetModelHeadNode(ICollideable collide) {
+			int modelIndex = collide.GetCollisionModelIndex();
+			if ((uint)modelIndex >= PrecacheItem.MAX_MODELS || collide.GetCollisionModel() == null)
+				return -1;
+
+			CollisionModel? cmodel = CM.InlineModelNumber(modelIndex - 1);
+			if (cmodel == null)
+				return -1;
+
+			return cmodel.HeadNode;
+		}
+
+		public IterationRetval EnumElement(IHandleEntity? handleEntity) {
+			engineTrace.HandleEntityToCollideable(handleEntity, out ICollideable? collide, out _);
+			if (collide != null && TestEntity(engineTrace, collide, in pos, ref Contents, out Collide))
+				return IterationRetval.Stop;
+
+			return IterationRetval.Continue;
+		}
 	}
 
 	public int GetStatByIndex(int index, bool clear) {

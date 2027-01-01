@@ -5,6 +5,7 @@ using System.Numerics;
 using Source.Common;
 using Source.Common.Commands;
 using Source.Common.Engine;
+using Source.Common.Formats.BSP;
 using Source.Common.GarrysMod.Lua;
 using Source.Common.Mathematics;
 using Source.Common.Physics;
@@ -683,7 +684,26 @@ public partial class HL2_Player : BaseMultiplayerPlayer
 
 	//  impactdamagetable_t GetPhysicsImpactDamageTable() { }
 
-	void Splash() { }
+	public override void Splash() {
+		EffectData data = new();
+		data.Flags = 0;
+		data.Origin = GetAbsOrigin();
+		data.Normal = new(0, 0, 1);
+		data.Angles = new(0, 0, 0);
+
+		if ((GetWaterType() & Contents.Slime) != 0)
+			data.Flags |= (int)WaterSplashFlags.InSlime;
+
+		float speed = GetAbsVelocity().Length();
+		if (speed < 300) {
+			data.Scale = random.RandomFloat(10, 12);
+			DispatchEffect("waterripple", data);
+		}
+		else {
+			data.Scale = random.RandomFloat(6, 8);
+			DispatchEffect("watersplash", data);
+		}
+	}
 
 	// LogicPlayerProxy GetPlayerProxy() { }
 

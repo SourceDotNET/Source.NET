@@ -397,7 +397,7 @@ public partial class BaseEntity
 
 		if (thinkTime <= 0 || deltaThink > 0.5) {
 			PhysicsStepRunTimestep(gpGlobals.FrameTime);
-			// PhysicsCheckWaterTransition();
+			PhysicsCheckWaterTransition();
 			SetLastThink(-1, gpGlobals.CurTime);
 			UpdatePhysicsShadowToCurrentPosition(gpGlobals.FrameTime);
 			PhysicsRelinkChildren(gpGlobals.FrameTime);
@@ -443,7 +443,7 @@ public partial class BaseEntity
 
 		StepSimulationThink(dt);
 
-		// PhysicsCheckWaterTransition();
+		PhysicsCheckWaterTransition();
 
 		if (VPhysicsGetObject() != null) {
 			if (!MathLib.VectorCompare(oldOrigin, GetAbsOrigin()))
